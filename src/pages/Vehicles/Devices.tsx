@@ -158,7 +158,7 @@ export default function Devices() {
 				client: clientNameById.get(clientId) || clientId || "—",
 				password: device.password || "",
 				status: inactive ? "Inactive" : "Active",
-				reason: String(device.reason ?? "").trim(),
+				reason: inactive ? String(device.reason ?? "").trim() : "",
 				ignitionWire: device.ignitionWireConnected ? "C" : "P",
 				assigned: "N",
 				addedMonth,
@@ -257,13 +257,17 @@ export default function Devices() {
 			return;
 		}
 		try {
-			await updateDeviceStatus({
+			const updated = await updateDeviceStatus({
 				externalId: pendingStatusDevice.externalId,
 				status: selectedStatus,
 				reason: selectedStatus === Status.INACTIVE ? statusReason.trim() : "",
 			}).unwrap();
+			const nextStatus =
+				String(updated.status ?? selectedStatus).trim().toLowerCase() === Status.INACTIVE
+					? Status.INACTIVE
+					: Status.ACTIVE;
 			toast.success(
-				`${pendingStatusDevice.imei} is now ${statusLabel(selectedStatus).toLowerCase()}.`,
+				`${pendingStatusDevice.imei} is now ${statusLabel(nextStatus).toLowerCase()}.`,
 			);
 			closeStatusDialog();
 		} catch (error) {
@@ -511,9 +515,9 @@ export default function Devices() {
 														) : column.key === "reason" ? (
 															<span
 																className={`block max-w-[220px] truncate ${isDark ? "text-slate-400" : "text-slate-600"}`}
-																title={device.reason || undefined}
+																title={device.status === "Inactive" && device.reason ? device.reason : undefined}
 															>
-																{device.reason || "—"}
+																{device.status === "Inactive" ? device.reason || "—" : "—"}
 															</span>
 														) : column.key === "ignitionWire" || column.key === "assigned" ? (
 															<span className={`inline-flex min-w-5 justify-center rounded px-1.5 py-0.5 text-[9px] font-bold ${device[column.key] === "C" || device[column.key] === "Y" ? (isDark ? "bg-emerald-300/20 text-emerald-200" : "bg-emerald-100 text-emerald-700") : (isDark ? "bg-amber-300/20 text-amber-200" : "bg-amber-100 text-amber-700")}`}>

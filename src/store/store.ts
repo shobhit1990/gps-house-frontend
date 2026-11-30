@@ -14,6 +14,7 @@ import "./services/api/Menu";
 import "./services/api/Owner";
 import "./services/api/PaymentDetails";
 import "./services/api/Policy";
+import "./services/api/ContactUs";
 import "./services/api/Technician";
 import "./services/api/Transporter";
 import "./services/api/User";

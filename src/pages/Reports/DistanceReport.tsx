@@ -169,8 +169,8 @@ export default function DistanceReport() {
 	const [from, setFrom] = useState(initialRange.from);
 	const [to, setTo] = useState(initialRange.to);
 	const [applied, setApplied] = useState<AppliedFilters>({ days: [] });
-	const [reportType, setReportType] = useState<ReportType>(ReportType.VEHICLE_WISE);
-	const [sortOrder, setSortOrder] = useState<SortOrder>(SortOrder.ASCENDING);
+	const [reportType, setReportType] = useState<ReportType | "">("");
+	const [sortOrder, setSortOrder] = useState<SortOrder | "">("");
 
 	const {
 		data: transporters = [],
@@ -207,7 +207,7 @@ export default function DistanceReport() {
 			const dayText = applied.days.map((day) => formatKm(row.byDay[day] ?? 0)).join(" ");
 			return [row.vehicle, row.alias, dayText, formatKm(row.total)].join(" ").toLowerCase().includes(query);
 		});
-		const direction = sortOrder === SortOrder.ASCENDING ? 1 : -1;
+		const direction = sortOrder === SortOrder.DESCENDING ? -1 : 1;
 		return [...matched].sort((left, right) => (left.total - right.total) * direction || left.vehicle.localeCompare(right.vehicle));
 	}, [applied.days, rows, search, sortOrder]);
 
@@ -221,7 +221,7 @@ export default function DistanceReport() {
 					}))
 				: filteredRows.map((row) => ({ id: row.id, label: row.vehicle, km: row.total }));
 		if (reportType !== ReportType.DAY_WISE) return items;
-		const direction = sortOrder === SortOrder.ASCENDING ? 1 : -1;
+		const direction = sortOrder === SortOrder.DESCENDING ? -1 : 1;
 		return [...items].sort((left, right) => (left.km - right.km) * direction || left.label.localeCompare(right.label));
 	}, [applied.days, filteredRows, reportType, sortOrder]);
 
@@ -256,6 +256,14 @@ export default function DistanceReport() {
 	const applyFilters = async () => {
 		if (!client || !transporter || vehicles.length === 0) {
 			toast.error("Select client, transporter, and at least one vehicle.");
+			return;
+		}
+		if (!reportType) {
+			toast.error("Select type.");
+			return;
+		}
+		if (!sortOrder) {
+			toast.error("Select sort order.");
 			return;
 		}
 		if (!from || !to) {
@@ -344,8 +352,8 @@ export default function DistanceReport() {
 		setFrom(range.from);
 		setTo(range.to);
 		setApplied({ days: [] });
-		setReportType(ReportType.VEHICLE_WISE);
-		setSortOrder(SortOrder.ASCENDING);
+		setReportType("");
+		setSortOrder("");
 		setPage(0);
 		setPageSize(25);
 	};
@@ -493,41 +501,43 @@ export default function DistanceReport() {
 						</button>
 					</div>
 
-					<div className="mt-3 grid gap-2 sm:grid-cols-2">
+					<div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto]">
 						<label className="relative block min-w-0">
-							<span className={`mb-1.5 block text-[11px] ${isDark ? "text-slate-400" : "text-slate-500"}`}>Select Type</span>
+							<span className="sr-only">Select Type</span>
 							<select
 								aria-label="Select Type"
 								value={reportType}
-								onChange={(event) => setReportType(event.target.value as ReportType)}
-								className={selectClass}
+								onChange={(event) => setReportType(event.target.value as ReportType | "")}
+								className={`${selectClass} ${reportType ? "" : isDark ? "text-slate-400" : "text-slate-400"}`}
 							>
+								<option value="">Select Type</option>
 								{reportTypes.map((type) => (
 									<option key={type} value={type}>
 										{type}
 									</option>
 								))}
 							</select>
-							<ChevronDown className="pointer-events-none absolute right-3 bottom-3 h-3.5 w-3.5 text-slate-500" />
+							<ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 						</label>
 						<label className="relative block min-w-0">
-							<span className={`mb-1.5 block text-[11px] ${isDark ? "text-slate-400" : "text-slate-500"}`}>Sort By</span>
+							<span className="sr-only">Sort By</span>
 							<select
 								aria-label="Sort By"
 								value={sortOrder}
 								onChange={(event) => {
-									setSortOrder(event.target.value as SortOrder);
+									setSortOrder(event.target.value as SortOrder | "");
 									setPage(0);
 								}}
-								className={selectClass}
+								className={`${selectClass} ${sortOrder ? "" : isDark ? "text-slate-400" : "text-slate-400"}`}
 							>
+								<option value="">Sort By</option>
 								{sortOptions.map((order) => (
 									<option key={order} value={order}>
 										{order}
 									</option>
 								))}
 							</select>
-							<ChevronDown className="pointer-events-none absolute right-3 bottom-3 h-3.5 w-3.5 text-slate-500" />
+							<ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 						</label>
 					</div>
 				</section>

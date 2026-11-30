@@ -607,7 +607,30 @@ export default function ServiceAndMaintenance() {
 							<option value="">Select Vehicle</option>
 							{filterVehicles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
 						</select>
-						<button type="button" onClick={() => { setApplied({ client, transporter, vehicle }); setPage(0); }} className={primaryButtonClass(isDark)}>
+						<button
+							type="button"
+							onClick={() => {
+								const next = { client, transporter, vehicle };
+								setApplied(next);
+								setPage(0);
+								const query = search.trim().toLowerCase();
+								const matched = rows.filter((row) => {
+									const matchesFilters =
+										(!next.client || row.client === next.client) &&
+										(!next.transporter || row.transporter === next.transporter) &&
+										(!next.vehicle || row.vehicleId === next.vehicle);
+									const matchesSearch =
+										!query || Object.values(row).join(" ").toLowerCase().includes(query);
+									return matchesFilters && matchesSearch;
+								});
+								if (matched.length === 0) {
+									toast.message("No services for this filter.");
+								} else {
+									toast.success("Service & maintenance loaded");
+								}
+							}}
+							className={primaryButtonClass(isDark)}
+						>
 							<Search className="h-3.5 w-3.5" /> Search
 						</button>
 					</div>

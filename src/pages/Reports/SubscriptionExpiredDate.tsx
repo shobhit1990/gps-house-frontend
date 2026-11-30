@@ -367,6 +367,11 @@ export default function SubscriptionExpiredDate() {
 			setRows(matched);
 			setSearched(true);
 			setPage(0);
+			if (matched.length === 0) {
+				toast.message("No expired subscriptions for this filter.");
+			} else {
+				toast.success("Subscription expired report loaded");
+			}
 		} catch (error) {
 			console.error("Failed to load subscription expired report.", error);
 			toast.error(apiErrorMessage(error, "Could not load subscription expired report."));

@@ -98,6 +98,11 @@ export default function VehicleLogReport() {
 			setRows(matched);
 			setSearched(true);
 			setPage(0);
+			if (matched.length === 0) {
+				toast.message("No vehicle logs for this filter.");
+			} else {
+				toast.success("Vehicle log report loaded");
+			}
 		} catch (error) {
 			toast.error(apiErrorMessage(error, "Could not load vehicle log report."));
 		}

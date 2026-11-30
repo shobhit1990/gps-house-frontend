@@ -30,8 +30,6 @@ type InventoryRecord = InventoryFormValues & {
 	deviceTypeId?: string;
 	technician: string;
 	inventoryStatus: string;
-	transferBy: string;
-	transferTime: string;
 	added: string;
 	packet: string;
 	prt: string;
@@ -50,9 +48,6 @@ type ColumnKey =
 	| "client"
 	| "technician"
 	| "inventoryStatus"
-	| "transferBy"
-	| "transferTime"
-	| "password"
 	| "status"
 	| "reason"
 	| "wirePlus"
@@ -80,9 +75,6 @@ const columns: { key: ColumnKey; label: string }[] = [
 	{ key: "client", label: "Client" },
 	{ key: "technician", label: "Technician" },
 	{ key: "inventoryStatus", label: "Inventory Status" },
-	{ key: "transferBy", label: "Transfer By" },
-	{ key: "transferTime", label: "Transfer Time" },
-	{ key: "password", label: "Password" },
 	{ key: "wirePlus", label: "Wire+" },
 	{ key: "assigned", label: "Assigned" },
 	{ key: "added", label: "Added" },
@@ -200,15 +192,12 @@ export default function DeviceInventory() {
 			client: clientName || "",
 			clientId: text(item.client),
 			deviceTypeId: text(item.deviceType),
-			password: text(item.password),
 			active: item.status === "active",
 			ignitionWire: Boolean(item.ignitionWireConnected),
 			airConditionWire: Boolean(item.airConditionWireConnected),
 			analogSensor: Boolean(item.analogSensor),
 			technician: technicianName,
 			inventoryStatus: assignType ? "Used" : "In Stock",
-			transferBy: "",
-			transferTime: "",
 			added,
 			packet: "",
 			prt: "",
@@ -226,7 +215,7 @@ export default function DeviceInventory() {
 			if (statusFilter !== "All" && row.inventoryStatus !== statusFilter) return false;
 			if (month && row.added !== month) return false;
 			if (!query) return true;
-			return [row.inventoryType, row.imei, row.sim, row.operator, row.deviceType, row.client, row.technician, row.inventoryStatus, row.password].join(" ").toLowerCase().includes(query);
+			return [row.inventoryType, row.imei, row.sim, row.operator, row.deviceType, row.client, row.technician, row.inventoryStatus].join(" ").toLowerCase().includes(query);
 		});
 	}, [clientFilter, month, rows, search, statusFilter]);
 	const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
@@ -275,7 +264,6 @@ export default function DeviceInventory() {
 			deviceType: text(values.deviceType),
 			assignType: text(values.assignType),
 			client: text(values.client),
-			password: text(values.password),
 			ignitionWireConnected: Boolean(values.ignitionWire),
 			airConditionWireConnected: Boolean(values.airConditionWire),
 			analogSensor: Boolean(values.analogSensor),
@@ -471,7 +459,6 @@ export default function DeviceInventory() {
 		if (key === "wirePlus") return row.ignitionWire ? "Yes" : "No";
 		if (key === "assigned") return textValue(assignTypeLabel(row.assignType) || row.assignType);
 		if (key === "added") return displayMonth(row.added);
-		if (key === "password") return textValue(row.password);
 		return textValue(String(row[key] ?? ""));
 	};
 
@@ -750,7 +737,6 @@ export default function DeviceInventory() {
 						deviceType: editingInventory.deviceTypeId || editingInventory.deviceType || "",
 						assignType: editingInventory.assignType || "",
 						client: editingInventory.clientId || editingInventory.client || "",
-						password: editingInventory.password || "",
 						active: editingInventory.active,
 						ignitionWire: editingInventory.ignitionWire,
 						airConditionWire: editingInventory.airConditionWire,

@@ -3,6 +3,7 @@ import { Minus, Plus } from "lucide-react";
 import type { VehicleFieldConfig } from "@/interfaces/AddVehicleFields";
 import { addVehicleFields } from "@/interfaces/AddVehicleFields";
 import type { MasterOption } from "@/interfaces/EntityMaster";
+import { OwnedBy, ownedByLabels } from "@/enums/OwnedBy";
 import { useGetClientMasterQuery, useGetDeviceMasterQuery, useGetTransporterMasterQuery } from "@/store/services/api/Master";
 import { digitsOnly } from "@/lib/formValidation";
 
@@ -12,11 +13,10 @@ type AddVehicleProps = {
 	onChange: (name: string, value: string) => void;
 };
 
-/** Backend accepts only these lowercase values for ownedBy. */
-const ownedByOptions = [
-	{ value: "market", label: "Market" },
-	{ value: "example", label: "Example" },
-] as const;
+const ownedByOptions = Object.values(OwnedBy).map((value) => ({
+	value,
+	label: ownedByLabels[value],
+}));
 const bodyOptions = ["Lowbed", "Open", "Container", "Trailer"];
 
 export const vehicleDetailDefaults = {

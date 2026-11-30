@@ -62,6 +62,7 @@ import GeoType from "@/pages/Geofence/GeoType";
 import RaisedTicket from "@/pages/Support/RaisedTicket";
 import AnsweredTickets from "@/pages/Support/AnsweredTickets";
 import Policy from "@/pages/Support/Policy";
+import Contact from "@/pages/Support/Contact";
 
 const queryClient = new QueryClient();
 
@@ -134,6 +135,7 @@ const AppContent = () => {
         <Route path="/raise-ticket" element={<RaisedTicket />} />
         <Route path="/answer-tickets" element={<AnsweredTickets />} />
         <Route path="/policy" element={<Policy />} />
+        <Route path="/contact" element={<Contact />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>

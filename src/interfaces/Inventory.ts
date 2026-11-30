@@ -22,7 +22,7 @@ export interface CreateInventoryRequest {
 	assignType: string;
 	client: string;
 	technician?: string | null;
-	password: string;
+	password?: string;
 	ignitionWireConnected: boolean;
 	airConditionWireConnected: boolean;
 	analogSensor: boolean;

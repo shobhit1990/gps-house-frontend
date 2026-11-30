@@ -18,7 +18,6 @@ export type InventoryFormValues = {
 	deviceType: string;
 	assignType: string;
 	client: string;
-	password: string;
 	active: boolean;
 	ignitionWire: boolean;
 	airConditionWire: boolean;
@@ -52,7 +51,6 @@ const emptyValues = (): InventoryFormValues => ({
 	deviceType: "",
 	assignType: "",
 	client: "",
-	password: "",
 	active: true,
 	ignitionWire: false,
 	airConditionWire: false,
@@ -85,7 +83,6 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 			deviceType: incoming.deviceType ?? base.deviceType,
 			assignType: incoming.assignType ?? base.assignType,
 			client: incoming.client ?? base.client,
-			password: incoming.password ?? base.password,
 			active: incoming.active ?? base.active,
 			ignitionWire: incoming.ignitionWire ?? base.ignitionWire,
 			airConditionWire: incoming.airConditionWire ?? base.airConditionWire,
@@ -223,7 +220,6 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 						)}
 						{field("Select Assign Type", select("assignType", "Select", assignTypes, true), true)}
 						{field("Client", select("client", "Select Client", clients.map((client) => ({ value: client.id, label: client.name })), true), true)}
-						{field("Password", <input type="password" value={values.password ?? ""} placeholder="Password" onChange={(event) => update("password", event.target.value)} className={inputClass} />, false, undefined, true)}
 					</div>
 					<div className="mt-5 flex flex-col gap-2.5">
 						{check("ignitionWire", "Ignition wire connected in power(+)")}

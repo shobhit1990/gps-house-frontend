@@ -288,20 +288,24 @@ export default function StoppageSummaryReport() {
 				endDate,
 			}).unwrap();
 			const vehicleName = vehicleOptions.find((option) => option.id === vehicles[0])?.name ?? "";
-			setRows(
-				data.map((row, index) => {
-					const vehicleText = displayText(row.vehicle);
-					return {
-						...row,
-						id: row.id || `${vehicleParam}-${index}`,
-						vehicle: vehicleText === "—" ? vehicleName : vehicleText,
-					};
-				}),
-			);
+			const nextRows = data.map((row, index) => {
+				const vehicleText = displayText(row.vehicle);
+				return {
+					...row,
+					id: row.id || `${vehicleParam}-${index}`,
+					vehicle: vehicleText === "—" ? vehicleName : vehicleText,
+				};
+			});
+			setRows(nextRows);
 			setSearched(true);
 			setOpenMenu(null);
 			setPage(0);
-			openPlaybackMap();
+			if (nextRows.length === 0) {
+				toast.message("No stoppages for this range.");
+			} else {
+				toast.success("Stoppage summary report loaded");
+				openPlaybackMap();
+			}
 		} catch (error) {
 			toast.error(apiErrorMessage(error, "Could not load stoppage summary report."));
 		}
@@ -327,7 +331,7 @@ export default function StoppageSummaryReport() {
 		setPageSize(10);
 	};
 
-	const menuClass = `absolute left-0 top-12 z-40 w-full min-w-[200px] overflow-hidden rounded-xl border shadow-[0_18px_40px_rgba(0,0,0,0.4)] ${isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"}`;
+	const menuClass = `absolute left-0 top-12 z-[60] w-full min-w-[200px] overflow-hidden rounded-xl border shadow-[0_18px_40px_rgba(0,0,0,0.4)] ${isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"}`;
 	const controlClass = `flex h-10 w-full items-center justify-between rounded-lg border px-3 text-left text-xs outline-none transition ${isDark ? "border-white/[0.08] bg-[#03091c]/65 text-slate-300 hover:border-cyan-300/35" : "border-slate-200 bg-white text-slate-700 hover:border-cyan-400"}`;
 	const optionClass = (selected: boolean) =>
 		`w-full rounded-md px-2.5 py-2 text-left text-xs leading-5 transition ${selected ? (isDark ? "bg-cyan-300/[0.16] text-cyan-50" : "bg-cyan-50 text-cyan-800") : isDark ? "text-slate-300 hover:bg-white/[0.04]" : "text-slate-700 hover:bg-slate-100"}`;
@@ -449,7 +453,7 @@ export default function StoppageSummaryReport() {
 					</button>
 				</section>
 
-				<section className={`mb-4 rounded-xl border p-3 shadow-[0_24px_80px_rgba(0,0,0,0.18)] sm:p-4 ${isDark ? "border-white/[0.09] bg-gradient-to-br from-[#0b1835]/95 via-[#08142e]/95 to-[#10102d]/90" : "border-slate-200 bg-white/90"}`}>
+				<section className={`relative z-30 mb-4 rounded-xl border p-3 shadow-[0_24px_80px_rgba(0,0,0,0.18)] sm:p-4 ${isDark ? "border-white/[0.09] bg-gradient-to-br from-[#0b1835]/95 via-[#08142e]/95 to-[#10102d]/90" : "border-slate-200 bg-white/90"}`}>
 					<div className="flex flex-col gap-2 xl:flex-row xl:items-center">
 						{singleSelect("client", clientRef, "Select Client", client, onClientChange, visibleClients, clientQuery, setClientQuery)}
 						{singleSelect(
@@ -524,8 +528,8 @@ export default function StoppageSummaryReport() {
 					</div>
 				</section>
 
-				<section className={`overflow-hidden rounded-xl border shadow-[0_24px_80px_rgba(0,0,0,0.24)] ${isDark ? "border-white/[0.09] bg-gradient-to-br from-[#0b1835]/95 via-[#08142e]/95 to-[#10102d]/90" : "border-slate-200 bg-white/90 shadow-[0_20px_50px_rgba(15,23,42,0.06)]"}`}>
-					<div className={`flex flex-col gap-3 border-b p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4 ${isDark ? "border-white/[0.07]" : "border-slate-200"}`}>
+				<section className={`relative z-10 overflow-hidden rounded-xl border shadow-[0_24px_80px_rgba(0,0,0,0.24)] ${isDark ? "border-white/[0.09] bg-gradient-to-br from-[#0b1835]/95 via-[#08142e]/95 to-[#10102d]/90" : "border-slate-200 bg-white/90 shadow-[0_20px_50px_rgba(15,23,42,0.06)]"}`}>
+					<div className={`relative z-20 flex flex-col gap-3 border-b p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4 ${isDark ? "border-white/[0.07]" : "border-slate-200"}`}>
 						<label className="relative block min-w-0 sm:w-[280px]">
 							<Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${isDark ? "text-cyan-200/50" : "text-cyan-600/70"}`} />
 							<input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} placeholder="Search" aria-label="Search stoppage summary" className={`h-10 w-full rounded-lg border pl-9 pr-9 text-xs outline-none transition ${isDark ? "border-white/[0.08] bg-[#03091c]/65 text-white placeholder:text-slate-600 focus:border-cyan-300/35 focus:ring-2 focus:ring-cyan-300/[0.08]" : "border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100"}`} />
@@ -536,13 +540,13 @@ export default function StoppageSummaryReport() {
 							)}
 						</label>
 						<div className="flex flex-wrap items-center gap-2">
-							<details ref={columnVisibilityRef} className="relative">
+							<details ref={columnVisibilityRef} className="relative z-30">
 								<summary className={`flex h-9 cursor-pointer list-none items-center gap-2 rounded-lg border px-3 text-[11px] transition ${isDark ? "border-white/[0.08] bg-[#03091c]/65 text-slate-300 hover:border-white/[0.15]" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}>
 									<Columns3 className={`h-3.5 w-3.5 ${isDark ? "text-cyan-200/70" : "text-cyan-600"}`} />
 									Column Visibility
 									<ChevronDown className="h-3 w-3 text-slate-500" />
 								</summary>
-								<div className={`absolute right-0 top-11 z-30 max-h-64 w-56 overflow-y-auto rounded-xl border p-2 shadow-[0_18px_40px_rgba(0,0,0,0.4)] ${isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"}`}>
+								<div className={`absolute right-0 top-11 z-50 max-h-64 w-56 overflow-y-auto rounded-xl border p-2 shadow-[0_18px_40px_rgba(0,0,0,0.4)] ${isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"}`}>
 									{columns.map((column) => (
 										<label key={column.key} className={`flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-xs ${isDark ? "text-slate-300 hover:bg-white/[0.04]" : "text-slate-700 hover:bg-slate-100"}`}>
 											<input type="checkbox" checked={!hiddenColumns.includes(column.key)} onChange={() => setHiddenColumns((current) => (current.includes(column.key) ? current.filter((item) => item !== column.key) : [...current, column.key]))} className="h-3.5 w-3.5 accent-cyan-300" />

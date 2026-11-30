@@ -104,6 +104,28 @@ export type ExpenseListParams = {
   to?: string;
 };
 
+/** `/expense-report` filter params — `type` uses ExpenseReportType display values. */
+export type ExpenseReportParams = {
+  type: string;
+  client?: string;
+  transporter?: string;
+  vehicle?: string;
+  driver?: string;
+  trip?: string;
+  /** Local datetime, e.g. 2026-11-30T00:00:00 */
+  from?: string;
+  to?: string;
+};
+
+const normalizeExpenseList = (response: ApiEnvelope<ExpenseApiRecord[]>) => {
+  try {
+    return unwrapList(response).map((item) => normalizeExpense(item ?? {}));
+  } catch (error) {
+    console.error("Failed to normalize expense list.", error);
+    return [];
+  }
+};
+
 export const expenseApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getExpenses: builder.query<Expense[], ExpenseListParams | void>({
@@ -126,16 +148,30 @@ export const expenseApi = api.injectEndpoints({
           params: params && Object.keys(params).length > 0 ? params : undefined,
         };
       },
-      transformResponse: (response: ApiEnvelope<ExpenseApiRecord[]>) => {
-        try {
-          return unwrapList(response).map((item) => normalizeExpense(item ?? {}));
-        } catch (error) {
-          console.error("Failed to normalize expense list.", error);
-          return [];
-        }
-      },
+      transformResponse: normalizeExpenseList,
       providesTags: (result) => [
         { type: "Expenses", id: "LIST" },
+        ...(result ?? []).map((item) => ({ type: "Expenses" as const, id: item.externalId })),
+      ],
+    }),
+
+    getExpenseReport: builder.query<Expense[], ExpenseReportParams>({
+      query: (arg) => ({
+        url: "/expense-report",
+        params: {
+          type: arg.type,
+          ...(arg.client ? { client: arg.client } : {}),
+          ...(arg.transporter ? { transporter: arg.transporter } : {}),
+          ...(arg.vehicle ? { vehicle: arg.vehicle } : {}),
+          ...(arg.driver ? { driver: arg.driver } : {}),
+          ...(arg.trip ? { trip: arg.trip } : {}),
+          ...(arg.from ? { from: arg.from } : {}),
+          ...(arg.to ? { to: arg.to } : {}),
+        },
+      }),
+      transformResponse: normalizeExpenseList,
+      providesTags: (result) => [
+        { type: "Expenses", id: "REPORT" },
         ...(result ?? []).map((item) => ({ type: "Expenses" as const, id: item.externalId })),
       ],
     }),
@@ -155,7 +191,10 @@ export const expenseApi = api.injectEndpoints({
       }),
       transformResponse: (response: ApiEnvelope<ExpenseApiRecord>) =>
         normalizeExpense(unwrapResponse(response)!),
-      invalidatesTags: [{ type: "Expenses", id: "LIST" }],
+      invalidatesTags: [
+        { type: "Expenses", id: "LIST" },
+        { type: "Expenses", id: "REPORT" },
+      ],
     }),
 
     updateExpense: builder.mutation<Expense, { externalId: string; body: UpdateExpenseRequest }>({
@@ -169,6 +208,7 @@ export const expenseApi = api.injectEndpoints({
       invalidatesTags: (_result, _error, { externalId }) => [
         { type: "Expenses", id: externalId },
         { type: "Expenses", id: "LIST" },
+        { type: "Expenses", id: "REPORT" },
       ],
     }),
 
@@ -180,6 +220,7 @@ export const expenseApi = api.injectEndpoints({
       invalidatesTags: (_result, _error, externalId) => [
         { type: "Expenses", id: externalId },
         { type: "Expenses", id: "LIST" },
+        { type: "Expenses", id: "REPORT" },
       ],
     }),
   }),
@@ -188,6 +229,7 @@ export const expenseApi = api.injectEndpoints({
 
 export const {
   useGetExpensesQuery,
+  useGetExpenseReportQuery,
   useGetExpenseByIdQuery,
   useLazyGetExpenseByIdQuery,
   useCreateExpenseMutation,

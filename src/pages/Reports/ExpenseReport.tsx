@@ -8,7 +8,8 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { AddExpense, type ExpenseFormValues } from "@/components/Reports/AddExpense";
 import { VehicleMultiSelect } from "@/components/Reports/VehicleMultiSelect";
 import { useAuth } from "@/contexts/AuthContext";
-import { ExpenseFor, expenseForOptions } from "@/enums/ExpenseFor";
+import { ExpenseFor } from "@/enums/ExpenseFor";
+import { ExpenseReportType, expenseReportTypeOptions } from "@/enums/ExpenseReportType";
 import { Status } from "@/enums/Status";
 import {
 	useGetClientMasterQuery,
@@ -20,10 +21,10 @@ import { useGetDriverDetailsQuery } from "@/store/services/api/DriverDetails";
 import {
 	useCreateExpenseMutation,
 	useDeleteExpenseMutation,
-	useGetExpensesQuery,
+	useGetExpenseReportQuery,
 	useLazyGetExpenseByIdQuery,
 	useUpdateExpenseMutation,
-	type ExpenseListParams,
+	type ExpenseReportParams,
 } from "@/store/services/api/ExpenseReport";
 import type { CreateExpenseRequest, Expense } from "@/interfaces/Expense";
 import type { MasterOption } from "@/interfaces/EntityMaster";
@@ -62,7 +63,7 @@ type ColumnKey =
 	| "delete"
 	| "documents";
 
-type MenuKind = "client" | "transporter" | "expenseFor" | "entity";
+type MenuKind = "client" | "transporter" | "reportType" | "entity";
 
 const columns: { key: ColumnKey; label: string }[] = [
 	{ key: "sn", label: "SN" },
@@ -87,12 +88,12 @@ const columns: { key: ColumnKey; label: string }[] = [
 	{ key: "documents", label: "Documents" },
 ];
 
-/** Columns that depend on Expense For — swapped in ahead of the shared expense columns. */
-const expenseForLeadColumns: Record<ExpenseFor, ColumnKey[]> = {
-	[ExpenseFor.VEHICLE_WISE]: ["vehicleNo"],
-	[ExpenseFor.DRIVER_WISE]: ["driverName"],
-	[ExpenseFor.TRIP_WISE]: ["tripName"],
-	[ExpenseFor.GENERAL_WISE]: [],
+/** Columns that depend on report type — swapped in ahead of the shared expense columns. */
+const reportTypeLeadColumns: Record<ExpenseReportType, ColumnKey[]> = {
+	[ExpenseReportType.VEHICLE_WISE]: ["vehicleNo"],
+	[ExpenseReportType.DRIVER_WISE]: ["driverName"],
+	[ExpenseReportType.TRIP_WISE]: ["tripName"],
+	[ExpenseReportType.GENERAL_WISE]: [],
 };
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -139,6 +140,15 @@ const toIsoExpenseDate = (value: string) => {
 	return date.toISOString();
 };
 
+/** datetime-local → API `YYYY-MM-DDTHH:mm:ss` for `/expense-report` */
+const toApiDateTime = (value: string) => {
+	const trimmed = value.trim();
+	if (!trimmed) return "";
+	if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(trimmed)) return trimmed.slice(0, 19);
+	if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(trimmed)) return `${trimmed}:00`;
+	return trimmed;
+};
+
 const buildExpensePayload = (values: ExpenseFormValues): CreateExpenseRequest => {
 	const expenseFor = values.expenseFor || ExpenseFor.VEHICLE_WISE;
 	return {
@@ -166,7 +176,8 @@ export default function ExpenseReport() {
 	const { data: expenseTypeMaster = [] } = useGetExpenseTypeMasterQuery();
 	const { data: vehicleMaster = [] } = useGetVehicleMasterQuery();
 	const { data: driverDetails = [] } = useGetDriverDetailsQuery();
-	const [listParams, setListParams] = useState<ExpenseListParams | void>(undefined);
+	const [reportParams, setReportParams] = useState<ExpenseReportParams | null>(null);
+	const notifySearchRef = useRef(false);
 	const {
 		data: expenseData = [],
 		isFetching,
@@ -174,7 +185,7 @@ export default function ExpenseReport() {
 		isError,
 		error,
 		refetch,
-	} = useGetExpensesQuery(listParams);
+	} = useGetExpenseReportQuery(reportParams as ExpenseReportParams, { skip: !reportParams });
 	const [createExpense, { isLoading: isCreating }] = useCreateExpenseMutation();
 	const [updateExpense, { isLoading: isUpdating }] = useUpdateExpenseMutation();
 	const [deleteExpense, { isLoading: isDeleting }] = useDeleteExpenseMutation();
@@ -185,7 +196,7 @@ export default function ExpenseReport() {
 	const initialRange = todayRange();
 	const clientRef = useRef<HTMLDivElement>(null);
 	const transporterRef = useRef<HTMLDivElement>(null);
-	const expenseForRef = useRef<HTMLDivElement>(null);
+	const reportTypeRef = useRef<HTMLDivElement>(null);
 	const entityRef = useRef<HTMLDivElement>(null);
 	const columnVisibilityRef = useRef<HTMLDetailsElement>(null);
 	useCloseDetailsOnOutsideClick(columnVisibilityRef);
@@ -195,7 +206,8 @@ export default function ExpenseReport() {
 	const [hiddenColumns, setHiddenColumns] = useState<ColumnKey[]>([]);
 	const [selectedClient, setSelectedClient] = useState("");
 	const [selectedTransporter, setSelectedTransporter] = useState("");
-	const [selectedExpenseFor, setSelectedExpenseFor] = useState<ExpenseFor | "">("");
+	const [selectedReportType, setSelectedReportType] = useState<ExpenseReportType | "">("");
+	const [openTabs, setOpenTabs] = useState<ExpenseReportType[]>([]);
 	const [selectedEntity, setSelectedEntity] = useState("");
 	const [selectedVehicles, setSelectedVehicles] = useState<string[]>([]);
 	const [from, setFrom] = useState(initialRange.from);
@@ -203,7 +215,7 @@ export default function ExpenseReport() {
 	const [openMenu, setOpenMenu] = useState<MenuKind | null>(null);
 	const [clientQuery, setClientQuery] = useState("");
 	const [transporterQuery, setTransporterQuery] = useState("");
-	const [expenseForQuery, setExpenseForQuery] = useState("");
+	const [reportTypeQuery, setReportTypeQuery] = useState("");
 	const [entityQuery, setEntityQuery] = useState("");
 	const [showForm, setShowForm] = useState(false);
 	const [editing, setEditing] = useState<ExpenseRecord | null>(null);
@@ -218,6 +230,17 @@ export default function ExpenseReport() {
 		if (!isError) return;
 		toast.error(apiErrorMessage(error, "Could not load expenses."));
 	}, [error, isError]);
+
+	useEffect(() => {
+		if (!notifySearchRef.current || !reportParams || isFetching || isLoading) return;
+		notifySearchRef.current = false;
+		if (isError) return;
+		if (expenseData.length === 0) {
+			toast.message("No expenses for this filter.");
+		} else {
+			toast.success("Expense report loaded");
+		}
+	}, [expenseData, isError, isFetching, isLoading, reportParams]);
 
 	const rows = useMemo<ExpenseRecord[]>(
 		() =>
@@ -258,16 +281,16 @@ export default function ExpenseReport() {
 	);
 	const clients = clientMaster;
 	const orderedColumns = useMemo(() => {
-		const leadKeys = selectedExpenseFor ? expenseForLeadColumns[selectedExpenseFor] : [];
+		const leadKeys = selectedReportType ? reportTypeLeadColumns[selectedReportType] : [];
 		const sn = columns.find((column) => column.key === "sn");
 		const lead = leadKeys
 			.map((key) => columns.find((column) => column.key === key))
 			.filter((column): column is (typeof columns)[number] => Boolean(column));
 		const rest = columns.filter((column) => column.key !== "sn" && !leadKeys.includes(column.key));
 		return sn ? [sn, ...lead, ...rest] : [...lead, ...rest];
-	}, [selectedExpenseFor]);
+	}, [selectedReportType]);
 	const visibleColumns = orderedColumns.filter((column) => !hiddenColumns.includes(column.key));
-	/** Filters are applied via `/expense/getAll` params; only text search stays client-side. */
+	/** Filters are applied via `/expense-report` params; only text search stays client-side. */
 	const filteredRows = useMemo(() => {
 		const query = search.trim().toLowerCase();
 		if (!query) return rows;
@@ -297,9 +320,9 @@ export default function ExpenseReport() {
 	const visibleTransporters = transporterMaster.filter((option) =>
 		option.name.toLowerCase().includes(transporterQuery.trim().toLowerCase()),
 	);
-	const visibleExpenseForOptions = expenseForOptions
+	const visibleReportTypeOptions = expenseReportTypeOptions
 		.map((option) => ({ id: option.value, name: option.label }))
-		.filter((option) => option.name.toLowerCase().includes(expenseForQuery.trim().toLowerCase()));
+		.filter((option) => option.name.toLowerCase().includes(reportTypeQuery.trim().toLowerCase()));
 
 	const vehicleOptions = useMemo(() => {
 		if (!selectedTransporter) return [];
@@ -331,25 +354,26 @@ export default function ExpenseReport() {
 	}, [rows]);
 
 	const entityOptions = useMemo(() => {
-		if (selectedExpenseFor === ExpenseFor.DRIVER_WISE) return driverOptions;
-		if (selectedExpenseFor === ExpenseFor.TRIP_WISE) return tripOptions;
+		if (selectedReportType === ExpenseReportType.DRIVER_WISE) return driverOptions;
+		if (selectedReportType === ExpenseReportType.TRIP_WISE) return tripOptions;
 		return [];
-	}, [driverOptions, selectedExpenseFor, tripOptions]);
+	}, [driverOptions, selectedReportType, tripOptions]);
 
 	const visibleEntities = entityOptions.filter((option) =>
 		option.name.toLowerCase().includes(entityQuery.trim().toLowerCase()),
 	);
 
 	const entityPlaceholder =
-		selectedExpenseFor === ExpenseFor.DRIVER_WISE
+		selectedReportType === ExpenseReportType.DRIVER_WISE
 			? "Select Driver"
-			: selectedExpenseFor === ExpenseFor.TRIP_WISE
+			: selectedReportType === ExpenseReportType.TRIP_WISE
 				? "Select Trip"
 				: "Select";
 
-	const showVehicleFilter = selectedExpenseFor === ExpenseFor.VEHICLE_WISE;
+	const showVehicleFilter = selectedReportType === ExpenseReportType.VEHICLE_WISE;
 	const showEntityFilter =
-		selectedExpenseFor === ExpenseFor.DRIVER_WISE || selectedExpenseFor === ExpenseFor.TRIP_WISE;
+		selectedReportType === ExpenseReportType.DRIVER_WISE || selectedReportType === ExpenseReportType.TRIP_WISE;
+	const canSelectReportType = Boolean(selectedTransporter);
 
 	useEffect(() => {
 		if (!openMenu) return;
@@ -360,8 +384,8 @@ export default function ExpenseReport() {
 					? clientRef
 					: openMenu === "transporter"
 						? transporterRef
-						: openMenu === "expenseFor"
-							? expenseForRef
+						: openMenu === "reportType"
+							? reportTypeRef
 							: entityRef;
 			if (!menuRef.current?.contains(target)) setOpenMenu(null);
 		};
@@ -380,9 +404,11 @@ export default function ExpenseReport() {
 		if (!selectedTransporter) return;
 		if (transporterMaster.some((item) => item.id === selectedTransporter)) return;
 		setSelectedTransporter("");
-		setSelectedExpenseFor("");
+		setSelectedReportType("");
+		setOpenTabs([]);
 		setSelectedEntity("");
 		setSelectedVehicles([]);
+		setReportParams(null);
 	}, [selectedTransporter, transporterMaster]);
 
 	useEffect(() => {
@@ -401,51 +427,110 @@ export default function ExpenseReport() {
 	const onClientChange = (next: string) => {
 		setSelectedClient(next);
 		setSelectedTransporter("");
-		setSelectedExpenseFor("");
+		setSelectedReportType("");
+		setOpenTabs([]);
 		setSelectedEntity("");
 		setSelectedVehicles([]);
+		setReportParams(null);
 		setOpenMenu(null);
 		setClientQuery("");
 	};
 
 	const onTransporterChange = (next: string) => {
 		setSelectedTransporter(next);
-		setSelectedExpenseFor("");
+		setSelectedReportType("");
+		setOpenTabs([]);
 		setSelectedEntity("");
 		setSelectedVehicles([]);
+		setReportParams(null);
 		setOpenMenu(null);
 		setTransporterQuery("");
+		if (next) setOpenMenu("reportType");
 	};
 
-	const onExpenseForChange = (next: string) => {
-		setSelectedExpenseFor((next as ExpenseFor) || "");
-		setSelectedEntity("");
-		setSelectedVehicles([]);
-		setOpenMenu(null);
-		setExpenseForQuery("");
-	};
-
-	const buildListParams = (): ExpenseListParams => {
+	const buildReportParamsFor = (
+		reportType: ExpenseReportType,
+		vehicles = selectedVehicles,
+		entity = selectedEntity,
+	): ExpenseReportParams => {
 		const vehicleParam =
-			selectedExpenseFor === ExpenseFor.VEHICLE_WISE && selectedVehicles.length > 0
-				? selectedVehicles.join(",")
-				: "";
-		const driverId = selectedExpenseFor === ExpenseFor.DRIVER_WISE ? selectedEntity : "";
-		const tripId = selectedExpenseFor === ExpenseFor.TRIP_WISE ? selectedEntity : "";
+			reportType === ExpenseReportType.VEHICLE_WISE && vehicles.length > 0 ? vehicles.join(",") : "";
+		const driverId = reportType === ExpenseReportType.DRIVER_WISE ? entity : "";
+		const tripId = reportType === ExpenseReportType.TRIP_WISE ? entity : "";
 		return {
+			type: reportType,
 			...(selectedClient ? { client: selectedClient } : {}),
 			...(selectedTransporter ? { transporter: selectedTransporter } : {}),
-			...(selectedExpenseFor ? { expenseFor: selectedExpenseFor } : {}),
 			...(vehicleParam ? { vehicle: vehicleParam } : {}),
 			...(driverId ? { driver: driverId } : {}),
 			...(tripId ? { trip: tripId } : {}),
-			...(from ? { from: toIsoExpenseDate(from) } : {}),
-			...(to ? { to: toIsoExpenseDate(to) } : {}),
+			...(from ? { from: toApiDateTime(from) } : {}),
+			...(to ? { to: toApiDateTime(to) } : {}),
 		};
 	};
 
+	const openReportTypeTab = (next: ExpenseReportType) => {
+		setSelectedReportType(next);
+		setOpenTabs((current) => (current.includes(next) ? current : [...current, next]));
+		setSelectedEntity("");
+		setSelectedVehicles([]);
+		setOpenMenu(null);
+		setReportTypeQuery("");
+		setPage(0);
+		setReportParams(buildReportParamsFor(next, [], ""));
+	};
+
+	const onReportTypeChange = (next: string) => {
+		if (!next) {
+			setSelectedReportType("");
+			setOpenMenu(null);
+			setReportTypeQuery("");
+			return;
+		}
+		openReportTypeTab(next as ExpenseReportType);
+	};
+
+	const onTabChange = (next: ExpenseReportType) => {
+		if (next === selectedReportType) return;
+		setSelectedReportType(next);
+		setSelectedEntity("");
+		setSelectedVehicles([]);
+		setPage(0);
+		setReportParams(buildReportParamsFor(next, [], ""));
+	};
+
+	const closeTab = (type: ExpenseReportType) => {
+		setOpenTabs((current) => {
+			const next = current.filter((item) => item !== type);
+			if (type === selectedReportType) {
+				const fallback = next[next.length - 1];
+				if (fallback) {
+					setSelectedReportType(fallback);
+					setSelectedEntity("");
+					setSelectedVehicles([]);
+					setReportParams(buildReportParamsFor(fallback, [], ""));
+				} else {
+					setSelectedReportType("");
+					setSelectedEntity("");
+					setSelectedVehicles([]);
+					setReportParams(null);
+				}
+			}
+			return next;
+		});
+	};
+
 	const applyFilters = () => {
-		setListParams(buildListParams());
+		if (!selectedTransporter) {
+			toast.error("Select a transporter first.");
+			return;
+		}
+		if (!selectedReportType) {
+			toast.error("Select a report type.");
+			return;
+		}
+		notifySearchRef.current = true;
+		setReportParams(buildReportParamsFor(selectedReportType));
 		setOpenMenu(null);
 		setPage(0);
 	};
@@ -538,7 +623,9 @@ export default function ExpenseReport() {
 					{selected
 						? optionLabel(
 								selected,
-								options.length ? options : expenseForOptions.map((o) => ({ id: o.value, name: o.label })),
+								options.length
+									? options
+									: expenseReportTypeOptions.map((o) => ({ id: o.value, name: o.label })),
 								selected,
 							)
 						: emptyLabel}
@@ -597,9 +684,9 @@ export default function ExpenseReport() {
 		if (key === "vehicleNo" || key === "driverName" || key === "tripName") {
 			const value = row[key];
 			const isLead =
-				(selectedExpenseFor === ExpenseFor.VEHICLE_WISE && key === "vehicleNo") ||
-				(selectedExpenseFor === ExpenseFor.DRIVER_WISE && key === "driverName") ||
-				(selectedExpenseFor === ExpenseFor.TRIP_WISE && key === "tripName");
+				(selectedReportType === ExpenseReportType.VEHICLE_WISE && key === "vehicleNo") ||
+				(selectedReportType === ExpenseReportType.DRIVER_WISE && key === "driverName") ||
+				(selectedReportType === ExpenseReportType.TRIP_WISE && key === "tripName");
 			return (
 				<span className={isLead ? `font-semibold ${isDark ? "text-cyan-200" : "text-cyan-700"}` : undefined}>
 					{textValue(value)}
@@ -654,19 +741,20 @@ export default function ExpenseReport() {
 							setSearch("");
 							setSelectedClient("");
 							setSelectedTransporter("");
-							setSelectedExpenseFor("");
+							setSelectedReportType("");
+							setOpenTabs([]);
 							setSelectedEntity("");
 							setSelectedVehicles([]);
 							setFrom(range.from);
 							setTo(range.to);
-							setListParams(undefined);
+							setReportParams(null);
 							setClientQuery("");
 							setTransporterQuery("");
-							setExpenseForQuery("");
+							setReportTypeQuery("");
 							setEntityQuery("");
 							setOpenMenu(null);
 							setPage(0);
-							void refetch();
+							if (reportParams) void refetch();
 						}}
 						aria-label="Refresh expenses"
 						title="Refresh expenses"
@@ -697,15 +785,15 @@ export default function ExpenseReport() {
 							transportersFetching,
 						)}
 						{singleSelect(
-							"expenseFor",
-							expenseForRef,
-							"Select",
-							selectedExpenseFor,
-							onExpenseForChange,
-							visibleExpenseForOptions,
-							expenseForQuery,
-							setExpenseForQuery,
-							false,
+							"reportType",
+							reportTypeRef,
+							"Select Type",
+							selectedReportType,
+							onReportTypeChange,
+							visibleReportTypeOptions,
+							reportTypeQuery,
+							setReportTypeQuery,
+							!canSelectReportType,
 						)}
 						{showVehicleFilter && (
 							<VehicleMultiSelect
@@ -751,6 +839,50 @@ export default function ExpenseReport() {
 						</button>
 					</div>
 				</section>
+
+				{openTabs.length > 0 && (
+					<div
+						className={`mb-4 flex flex-wrap items-center gap-1 rounded-xl border p-1.5 ${isDark ? "border-white/[0.09] bg-[#0a1630]/80" : "border-slate-200 bg-white"}`}
+						role="tablist"
+						aria-label="Expense report types"
+					>
+						{openTabs.map((tab) => {
+							const isActive = selectedReportType === tab;
+							return (
+								<div
+									key={tab}
+									className={`flex items-center gap-1 rounded-lg pr-1 ${
+										isActive
+											? isDark
+												? "bg-cyan-300/[0.14] text-cyan-50"
+												: "bg-cyan-50 text-cyan-800"
+											: isDark
+												? "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
+												: "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+									}`}
+								>
+									<button
+										type="button"
+										role="tab"
+										aria-selected={isActive}
+										onClick={() => onTabChange(tab)}
+										className="h-8 rounded-lg px-3 text-[12px] font-medium transition"
+									>
+										{tab}
+									</button>
+									<button
+										type="button"
+										aria-label={`Close ${tab} tab`}
+										onClick={() => closeTab(tab)}
+										className={`rounded-md p-1 transition ${isDark ? "text-slate-500 hover:bg-white/[0.06] hover:text-white" : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"}`}
+									>
+										<X className="h-3 w-3" />
+									</button>
+								</div>
+							);
+						})}
+					</div>
+				)}
 
 				<section className={`overflow-hidden rounded-xl border shadow-[0_24px_80px_rgba(0,0,0,0.24)] ${isDark ? "border-white/[0.09] bg-gradient-to-br from-[#0b1835]/95 via-[#08142e]/95 to-[#10102d]/90" : "border-slate-200 bg-white/90 shadow-[0_20px_50px_rgba(15,23,42,0.06)]"}`}>
 					<div className={`flex flex-col gap-3 border-b p-3 sm:p-4 xl:flex-row xl:items-center xl:justify-between ${isDark ? "border-white/[0.07] bg-gradient-to-r from-cyan-300/[0.035] via-transparent to-violet-400/[0.04]" : "border-slate-200 bg-gradient-to-r from-cyan-50 via-white to-violet-50"}`}>
@@ -823,8 +955,14 @@ export default function ExpenseReport() {
 								{!isLoading && !isFetching && !isError && pageRows.length === 0 && (
 									<tr>
 										<td colSpan={Math.max(visibleColumns.length, 1)} className="px-6 py-16 text-center">
-											<p className={`text-sm font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>No expenses available</p>
-											<p className="mt-1 text-xs text-slate-500">Try Search without date filters, or add an expense.</p>
+											<p className={`text-sm font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>
+												{reportParams ? "No expenses available" : "Select type and Search"}
+											</p>
+											<p className="mt-1 text-xs text-slate-500">
+												{reportParams
+													? "Try different filters, or add an expense."
+													: "Select transporter, choose a report type, then Search."}
+											</p>
 										</td>
 									</tr>
 								)}

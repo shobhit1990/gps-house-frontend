@@ -15,7 +15,6 @@ import {
 	RefreshCw,
 	Route,
 	Search,
-	Sparkles,
 	type LucideIcon,
 } from "lucide-react";
 import {
@@ -27,6 +26,12 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
+import {
+	cardClass,
+	labelClass,
+	primaryButtonClass,
+	refreshButtonClass,
+} from "@/components/Alert/alertTheme";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
@@ -82,13 +87,6 @@ const emptyAnalytics = (): AnalyticsDashboardResult => ({
 	shortestDuration: null,
 });
 
-const panelClass = (isDark: boolean) =>
-	`rounded-2xl border shadow-[0_20px_55px_rgba(0,0,0,0.12)] ${
-		isDark
-			? "border-white/[0.08] bg-gradient-to-br from-[#0b1835]/95 via-[#08142e]/95 to-[#10102d]/90"
-			: "border-slate-200/80 bg-white shadow-[0_16px_40px_rgba(15,23,42,0.06)]"
-	}`;
-
 /**
  * Nice axis steps like 0, 25, 50… km or 0, 1, 2… hr.
  * `minMax` keeps a readable scale even when daily values are tiny (e.g. 1 km).
@@ -115,17 +113,17 @@ function MetricTile({
 	value: string;
 	detail: string;
 	icon: LucideIcon;
-	tone: "cyan" | "violet" | "blue" | "emerald";
+	tone: "cyan" | "blue" | "sky" | "teal";
 	isDark: boolean;
 }) {
 	const colors = {
 		cyan: isDark ? "border-cyan-300/15 bg-cyan-300/[0.09] text-cyan-200" : "border-cyan-200 bg-cyan-50 text-cyan-700",
-		violet: isDark ? "border-violet-300/15 bg-violet-300/[0.09] text-violet-200" : "border-violet-200 bg-violet-50 text-violet-700",
 		blue: isDark ? "border-blue-300/15 bg-blue-300/[0.09] text-blue-200" : "border-blue-200 bg-blue-50 text-blue-700",
-		emerald: isDark ? "border-emerald-300/15 bg-emerald-300/[0.09] text-emerald-200" : "border-emerald-200 bg-emerald-50 text-emerald-700",
+		sky: isDark ? "border-sky-300/15 bg-sky-300/[0.09] text-sky-200" : "border-sky-200 bg-sky-50 text-sky-700",
+		teal: isDark ? "border-teal-300/15 bg-teal-300/[0.09] text-teal-200" : "border-teal-200 bg-teal-50 text-teal-700",
 	};
 	return (
-		<article className={`rounded-xl border p-4 ${isDark ? "border-white/[0.07] bg-[#03091c]/35" : "border-slate-100 bg-slate-50/70"}`}>
+		<article className={`rounded-xl border p-4 ${isDark ? "border-white/[0.07] bg-[#03091c]/35" : "border-slate-200 bg-slate-50/70"}`}>
 			<div className="flex items-start justify-between gap-3">
 				<div className="min-w-0">
 					<p className={`text-xs font-medium ${isDark ? "text-slate-400" : "text-slate-500"}`}>{label}</p>
@@ -142,13 +140,13 @@ function MetricTile({
 
 function ChartBlock({ title, description, isDark, children }: { title: string; description: string; isDark: boolean; children: ReactNode }) {
 	return (
-		<section className={`min-w-0 overflow-hidden rounded-xl border ${isDark ? "border-white/[0.07] bg-[#03091c]/25" : "border-slate-100 bg-slate-50/50"}`}>
-			<div className={`flex items-start justify-between gap-4 border-b px-4 py-3.5 ${isDark ? "border-white/[0.07]" : "border-slate-100"}`}>
+		<section className={`min-w-0 overflow-hidden rounded-xl border ${isDark ? "border-white/[0.07] bg-[#03091c]/25" : "border-slate-200 bg-slate-50/50"}`}>
+			<div className={`flex items-start justify-between gap-4 border-b px-4 py-3.5 ${isDark ? "border-white/[0.07]" : "border-slate-200"}`}>
 				<div>
 					<h3 className={`text-sm font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>{title}</h3>
 					<p className={`mt-0.5 text-[11px] ${isDark ? "text-slate-500" : "text-slate-500"}`}>{description}</p>
 				</div>
-				<span className={`rounded-lg border px-2.5 py-1 text-[10px] font-medium ${isDark ? "border-white/[0.08] bg-white/[0.03] text-slate-400" : "border-slate-200 bg-white text-slate-500"}`}>Daily</span>
+				<span className={`rounded-lg border px-2.5 py-1 text-[10px] font-medium ${isDark ? "border-cyan-300/20 bg-cyan-300/[0.08] text-cyan-100" : "border-cyan-200 bg-cyan-50 text-cyan-700"}`}>Daily</span>
 			</div>
 			<div className="h-[300px] w-full px-1 pb-2 pt-3 sm:h-[340px] sm:px-2">{children}</div>
 		</section>
@@ -385,21 +383,21 @@ export default function AnalyticsDashboard() {
 		void refetchVehicles();
 	};
 
-	const controlClass = `flex h-11 w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-left text-xs outline-none transition disabled:cursor-not-allowed disabled:opacity-60 ${
+	const controlClass = `flex h-11 w-full items-center justify-between gap-2 rounded-lg border px-3.5 text-left text-xs outline-none transition disabled:cursor-not-allowed disabled:opacity-60 ${
 		isDark
-			? "border-white/[0.09] bg-[#03091c]/65 text-slate-200 hover:border-cyan-300/35 focus:border-cyan-300/35"
+			? "border-white/[0.08] bg-[#03091c]/70 text-slate-200 hover:border-cyan-300/35 focus:border-cyan-300/35"
 			: "border-slate-200 bg-white text-slate-700 hover:border-cyan-400 focus:border-cyan-400"
 	}`;
-	const menuClass = `absolute left-0 top-[calc(100%+6px)] z-[70] w-full min-w-[220px] overflow-hidden rounded-xl border shadow-[0_18px_40px_rgba(0,0,0,0.35)] ${
+	const menuClass = `absolute left-0 top-[calc(100%+6px)] z-[70] w-full min-w-[220px] overflow-hidden rounded-lg border shadow-xl ${
 		isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"
 	}`;
-	const searchInputClass = `h-9 w-full rounded-md border px-3 text-xs outline-none ${
+	const filterSearchClass = `h-9 w-full rounded-lg border px-3 text-xs outline-none ${
 		isDark
 			? "border-white/[0.10] bg-[#03091c]/70 text-white focus:border-cyan-300/35"
 			: "border-slate-200 bg-white text-slate-900 focus:border-cyan-400"
 	}`;
 
-	const fieldLabelClass = `mb-1.5 block text-[11px] font-semibold ${isDark ? "text-slate-300" : "text-slate-700"}`;
+	const fieldLabelClass = labelClass(isDark);
 
 	const filterSelect = (
 		kind: Exclude<FilterMenu, null>,
@@ -440,7 +438,7 @@ export default function AnalyticsDashboard() {
 							onChange={(event) => setQuery(event.target.value)}
 							aria-label={`Search ${label}`}
 							placeholder="Search…"
-							className={searchInputClass}
+							className={filterSearchClass}
 							autoFocus
 						/>
 					</div>
@@ -456,7 +454,7 @@ export default function AnalyticsDashboard() {
 										setOpenMenu(null);
 										setQuery("");
 									}}
-									className={`w-full rounded-md px-2.5 py-2 text-left text-xs ${
+									className={`w-full rounded-lg px-2.5 py-2 text-left text-xs ${
 										value === item.id
 											? isDark
 												? "bg-cyan-300/[0.16] text-cyan-50"
@@ -501,7 +499,7 @@ export default function AnalyticsDashboard() {
 	const tooltipStyle = {
 		background: isDark ? "#0b1835" : "#ffffff",
 		border: `1px solid ${isDark ? "rgba(255,255,255,0.12)" : "#e2e8f0"}`,
-		borderRadius: 12,
+		borderRadius: 10,
 		color: isDark ? "#e2e8f0" : "#0f172a",
 		fontSize: 12,
 		boxShadow: "0 12px 30px rgba(0,0,0,0.18)",
@@ -558,7 +556,7 @@ export default function AnalyticsDashboard() {
 	return (
 		<div className={`relative min-h-screen overflow-x-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"}`}>
 			<div className="pointer-events-none fixed inset-0 overflow-hidden">
-				<div className="absolute -left-52 -top-56 h-[620px] w-[620px] rounded-full bg-violet-700/[0.13] blur-[160px]" />
+				<div className="absolute -left-52 -top-56 h-[620px] w-[620px] rounded-full bg-cyan-700/[0.10] blur-[160px]" />
 				<div className="absolute right-[-200px] top-[10%] h-[600px] w-[600px] rounded-full bg-cyan-500/[0.09] blur-[170px]" />
 				<div className="absolute bottom-[-320px] left-[35%] h-[500px] w-[700px] rounded-full bg-blue-700/[0.08] blur-[180px]" />
 			</div>
@@ -568,9 +566,6 @@ export default function AnalyticsDashboard() {
 			<main className="relative mx-auto max-w-[1900px] px-4 pb-8 pt-6 sm:px-6 lg:px-7 lg:pt-8">
 				<header className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
 					<div>
-						{/* <div className={`mb-3 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.13em] ${isDark ? "border-cyan-300/15 bg-gradient-to-r from-cyan-300/[0.09] to-violet-400/[0.08] text-cyan-100" : "border-cyan-200 bg-gradient-to-r from-cyan-50 to-violet-50 text-cyan-800"}`}>
-							<Sparkles className="h-3 w-3" /> Fleet insights
-						</div> */}
 						<h1 className={`text-2xl font-semibold tracking-tight sm:text-3xl ${isDark ? "text-white" : "text-slate-900"}`}>Analytics Dashboard</h1>
 						<p className={`mt-1.5 text-sm ${isDark ? "text-slate-400" : "text-slate-500"}`}>Understand distance and driving time across your fleet.</p>
 					</div>
@@ -584,10 +579,10 @@ export default function AnalyticsDashboard() {
 					</div>
 				</header>
 
-				<form onSubmit={applyFilters} className={`${panelClass(isDark)} relative z-30 mb-5 overflow-visible p-4 sm:p-5`}>
+				<form onSubmit={applyFilters} className={`${cardClass(isDark)} relative z-30 mb-5 overflow-visible p-4 sm:p-5`}>
 					<div className="mb-3 flex items-center justify-between gap-3">
 						<div className="flex items-center gap-2">
-							<span className={`flex h-8 w-8 items-center justify-center rounded-lg ${isDark ? "bg-cyan-300/[0.09] text-cyan-200" : "bg-cyan-50 text-cyan-700"}`}><CalendarDays className="h-4 w-4" /></span>
+							<span className={`flex h-8 w-8 items-center justify-center rounded-lg border ${isDark ? "border-cyan-300/15 bg-cyan-300/[0.09] text-cyan-200" : "border-cyan-200 bg-cyan-50 text-cyan-700"}`}><CalendarDays className="h-4 w-4" /></span>
 							<div>
 								<h2 className={`text-xs font-semibold ${isDark ? "text-slate-200" : "text-slate-800"}`}>Filter analytics</h2>
 								<p className={`mt-0.5 text-[10px] ${isDark ? "text-slate-500" : "text-slate-500"}`}>Choose a fleet segment and time period</p>
@@ -652,7 +647,7 @@ export default function AnalyticsDashboard() {
 							<span className={`${fieldLabelClass} invisible select-none`} aria-hidden>
 								Date
 							</span>
-							<div className={`flex h-11 min-w-0 items-center gap-2 overflow-hidden rounded-xl border px-2.5 ${isDark ? "border-white/[0.09] bg-[#03091c]/65" : "border-slate-200 bg-white"}`}>
+							<div className={`flex h-11 min-w-0 items-center gap-2 overflow-hidden rounded-lg border px-2.5 ${isDark ? "border-white/[0.08] bg-[#03091c]/70" : "border-slate-200 bg-white"}`}>
 								<input
 									aria-label="From date"
 									type="date"
@@ -677,7 +672,7 @@ export default function AnalyticsDashboard() {
 							<button
 								type="submit"
 								disabled={isFetching}
-								className={`inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-5 text-xs font-semibold transition disabled:opacity-60 ${isDark ? "bg-cyan-300 text-[#061328] shadow-[0_8px_24px_rgba(34,211,238,0.16)] hover:bg-cyan-200" : "bg-primary text-primary-foreground shadow-[0_8px_20px_rgba(14,116,144,0.18)] hover:bg-primary/90"}`}
+								className={`${primaryButtonClass(isDark)} h-11 w-full px-5`}
 							>
 								{isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
 								Apply
@@ -687,7 +682,7 @@ export default function AnalyticsDashboard() {
 							<span className={`${fieldLabelClass} invisible select-none`} aria-hidden>
 								Reset
 							</span>
-							<button type="button" onClick={resetFilters} aria-label="Reset filters" title="Reset filters" className={`inline-flex h-11 w-full items-center justify-center rounded-xl border px-3 transition ${isDark ? "border-white/[0.09] bg-white/[0.03] text-slate-400 hover:text-white" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"}`}>
+							<button type="button" onClick={resetFilters} aria-label="Reset filters" title="Reset filters" className={`${refreshButtonClass(isDark)} h-11 w-full rounded-lg`}>
 								<RefreshCw className="h-4 w-4" />
 							</button>
 						</div>
@@ -695,10 +690,10 @@ export default function AnalyticsDashboard() {
 				</form>
 
 				{filtersApplied && analytics && (
-					<section aria-label="Fleet analytics results" className={`${panelClass(isDark)} overflow-hidden p-4 sm:p-5`}>
-						<div className={`mb-5 flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-center sm:justify-between ${isDark ? "border-white/[0.07]" : "border-slate-100"}`}>
+					<section aria-label="Fleet analytics results" className={`${cardClass(isDark)} overflow-hidden p-4 sm:p-5`}>
+						<div className={`mb-5 flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-center sm:justify-between ${isDark ? "border-white/[0.07]" : "border-slate-200"}`}>
 							<div className="flex min-w-0 items-center gap-3">
-								<span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${isDark ? "bg-cyan-300/[0.09] text-cyan-200" : "bg-cyan-50 text-cyan-700"}`}>
+								<span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${isDark ? "border-cyan-300/15 bg-cyan-300/[0.09] text-cyan-200" : "border-cyan-200 bg-cyan-50 text-cyan-700"}`}>
 									<CarFront className="h-5 w-5" />
 								</span>
 								<div className="min-w-0">
@@ -709,7 +704,7 @@ export default function AnalyticsDashboard() {
 								</div>
 							</div>
 							<div className="grid grid-cols-2 gap-3 sm:min-w-[320px]">
-								<div className={`rounded-xl border px-3.5 py-3 ${isDark ? "border-white/[0.07] bg-[#03091c]/35" : "border-slate-100 bg-slate-50/80"}`}>
+								<div className={`rounded-xl border px-3.5 py-3 ${isDark ? "border-white/[0.07] bg-[#03091c]/35" : "border-slate-200 bg-slate-50/80"}`}>
 									<p className={`flex items-center gap-1.5 text-[10px] font-medium ${isDark ? "text-slate-500" : "text-slate-500"}`}>
 										<Route className="h-3 w-3" /> Distance
 									</p>
@@ -717,7 +712,7 @@ export default function AnalyticsDashboard() {
 										{analytics.totalDistanceKm.toLocaleString()} km
 									</p>
 								</div>
-								<div className={`rounded-xl border px-3.5 py-3 ${isDark ? "border-white/[0.07] bg-[#03091c]/35" : "border-slate-100 bg-slate-50/80"}`}>
+								<div className={`rounded-xl border px-3.5 py-3 ${isDark ? "border-white/[0.07] bg-[#03091c]/35" : "border-slate-200 bg-slate-50/80"}`}>
 									<p className={`flex items-center gap-1.5 text-[10px] font-medium ${isDark ? "text-slate-500" : "text-slate-500"}`}>
 										<Clock3 className="h-3 w-3" /> Time
 									</p>
@@ -742,7 +737,7 @@ export default function AnalyticsDashboard() {
 								value={analytics.totalDurationLabel}
 								detail="Across selected vehicle"
 								icon={Clock3}
-								tone="violet"
+								tone="sky"
 								isDark={isDark}
 							/>
 							<MetricTile
@@ -758,7 +753,7 @@ export default function AnalyticsDashboard() {
 								value={String(analytics.vehiclesTracked).padStart(2, "0")}
 								detail="Active in this period"
 								icon={CarFront}
-								tone="emerald"
+								tone="teal"
 								isDark={isDark}
 							/>
 						</div>
@@ -770,9 +765,9 @@ export default function AnalyticsDashboard() {
 										<BarChart data={chartData} margin={{ top: 10, right: 16, left: 8, bottom: xAxisHeight }} barCategoryGap="26%">
 											<defs>
 												<linearGradient id="mileageFill" x1="0" y1="0" x2="0" y2="1">
-													<stop offset="0%" stopColor="#facc15" />
-													<stop offset="55%" stopColor="#84cc16" />
-													<stop offset="100%" stopColor="#65a30d" />
+													<stop offset="0%" stopColor="#67e8f9" />
+													<stop offset="55%" stopColor="#22d3ee" />
+													<stop offset="100%" stopColor="#0891b2" />
 												</linearGradient>
 											</defs>
 											<CartesianGrid vertical={false} stroke={gridColor} strokeDasharray="3 4" />
@@ -798,7 +793,7 @@ export default function AnalyticsDashboard() {
 												tickFormatter={(value: number) => `${value} km`}
 											/>
 											<Tooltip
-												cursor={{ fill: isDark ? "rgba(132,204,22,0.08)" : "rgba(132,204,22,0.08)" }}
+												cursor={{ fill: isDark ? "rgba(34,211,238,0.08)" : "rgba(8,145,178,0.08)" }}
 												contentStyle={tooltipStyle}
 												formatter={(value) => [`${Number(value).toLocaleString()} km`, "Distance"]}
 												labelFormatter={(label) => String(label)}
@@ -816,9 +811,9 @@ export default function AnalyticsDashboard() {
 										<BarChart data={chartData} margin={{ top: 10, right: 16, left: 8, bottom: xAxisHeight }} barCategoryGap="26%">
 											<defs>
 												<linearGradient id="durationFill" x1="0" y1="0" x2="0" y2="1">
-													<stop offset="0%" stopColor="#fde047" />
-													<stop offset="55%" stopColor="#a3e635" />
-													<stop offset="100%" stopColor="#65a30d" />
+													<stop offset="0%" stopColor="#7dd3fc" />
+													<stop offset="55%" stopColor="#38bdf8" />
+													<stop offset="100%" stopColor="#0284c7" />
 												</linearGradient>
 											</defs>
 											<CartesianGrid vertical={false} stroke={gridColor} strokeDasharray="3 4" />
@@ -844,7 +839,7 @@ export default function AnalyticsDashboard() {
 												tickFormatter={(value: number) => `${value} hr`}
 											/>
 											<Tooltip
-												cursor={{ fill: isDark ? "rgba(163,230,53,0.08)" : "rgba(163,230,53,0.08)" }}
+												cursor={{ fill: isDark ? "rgba(56,189,248,0.08)" : "rgba(2,132,199,0.08)" }}
 												contentStyle={tooltipStyle}
 												formatter={(value) => [`${Number(value).toFixed(1)} hr`, "Duration"]}
 												labelFormatter={(label) => String(label)}
@@ -891,9 +886,9 @@ function HighlightPanel({ title, subtitle, icon: Icon, isDark, children }: {
 	children: ReactNode;
 }) {
 	return (
-		<section className={`rounded-xl border p-4 ${isDark ? "border-white/[0.07] bg-[#03091c]/25" : "border-slate-100 bg-slate-50/50"}`}>
+		<section className={`rounded-xl border p-4 ${isDark ? "border-white/[0.07] bg-[#03091c]/25" : "border-slate-200 bg-slate-50/50"}`}>
 			<div className="mb-4 flex items-center gap-2.5">
-				<span className={`flex h-9 w-9 items-center justify-center rounded-xl ${isDark ? "bg-cyan-300/[0.09] text-cyan-200" : "bg-cyan-50 text-cyan-700"}`}><Icon className="h-4 w-4" /></span>
+				<span className={`flex h-9 w-9 items-center justify-center rounded-xl border ${isDark ? "border-cyan-300/15 bg-cyan-300/[0.09] text-cyan-200" : "border-cyan-200 bg-cyan-50 text-cyan-700"}`}><Icon className="h-4 w-4" /></span>
 				<div>
 					<h3 className={`text-sm font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>{title}</h3>
 					<p className={`mt-0.5 text-[11px] ${isDark ? "text-slate-500" : "text-slate-500"}`}>{subtitle}</p>
@@ -914,18 +909,18 @@ function Highlight({ label, vehicle, value, note, positive, isDark }: {
 }) {
 	const TrendIcon = positive ? ArrowUpRight : ArrowDownRight;
 	return (
-		<div className={`rounded-xl border p-3.5 ${isDark ? "border-white/[0.07] bg-[#03091c]/40" : "border-slate-100 bg-slate-50/80"}`}>
+		<div className={`rounded-xl border p-3.5 ${isDark ? "border-white/[0.07] bg-[#03091c]/40" : "border-slate-200 bg-slate-50/80"}`}>
 			<p className={`text-[10px] font-medium ${isDark ? "text-slate-500" : "text-slate-500"}`}>{label}</p>
 			<div className="mt-2 flex items-center justify-between gap-2">
 				<div className="flex min-w-0 items-center gap-2">
-					<span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${positive ? (isDark ? "bg-emerald-300/[0.09] text-emerald-200" : "bg-emerald-50 text-emerald-700") : (isDark ? "bg-amber-300/[0.09] text-amber-200" : "bg-amber-50 text-amber-700")}`}>
+					<span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${positive ? (isDark ? "border-cyan-300/20 bg-cyan-300/[0.09] text-cyan-200" : "border-cyan-200 bg-cyan-50 text-cyan-700") : (isDark ? "border-sky-300/20 bg-sky-300/[0.09] text-sky-200" : "border-sky-200 bg-sky-50 text-sky-700")}`}>
 						<TrendIcon className="h-4 w-4" />
 					</span>
 					<span className={`truncate text-[11px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>{vehicle}</span>
 				</div>
 				<span className={`shrink-0 text-sm font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>{value}</span>
 			</div>
-			<p className={`mt-2 text-[10px] ${positive ? (isDark ? "text-emerald-300" : "text-emerald-700") : (isDark ? "text-amber-300" : "text-amber-700")}`}>{note}</p>
+			<p className={`mt-2 text-[10px] ${positive ? (isDark ? "text-cyan-300" : "text-cyan-700") : (isDark ? "text-sky-300" : "text-sky-700")}`}>{note}</p>
 		</div>
 	);
 }

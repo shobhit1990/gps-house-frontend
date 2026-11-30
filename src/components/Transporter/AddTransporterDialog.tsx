@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { buildTransporterPayload } from "@/components/VehicleForm/vehiclePayloads";
-import { Status } from "@/enums/Status";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import {
     digitsOnly,
@@ -11,8 +10,8 @@ import {
     PHONE_MAX_LENGTH,
     phoneErrorMessage,
 } from "@/lib/formValidation";
+import type { MasterOption } from "@/interfaces/EntityMaster";
 import type { Transporter } from "@/interfaces/Transporter";
-import { useCreateBillingDetailsMutation } from "@/store/services/api/BillingDetails";
 import { useGetClientMasterQuery, useGetLanguagesQuery, useGetTimezonesQuery } from "@/store/services/api/Master";
 import {
     useCreateTransporterMutation,
@@ -139,42 +138,91 @@ function createEmptyForm(): FormState {
 
 const toDateInputValue = (value?: string) => value?.slice(0, 10) ?? "";
 
-const clientRefId = (client: unknown): string => {
-    if (typeof client === "string" || typeof client === "number") return String(client);
+/** Pull raw client ref from API (id, externalId, username, or name). */
+const clientRefRaw = (client: unknown): string => {
+    if (typeof client === "string" || typeof client === "number") return String(client).trim();
     if (client && typeof client === "object") {
         const record = client as Record<string, unknown>;
-        const id = record.externalId ?? record.id;
-        if (typeof id === "string" || typeof id === "number") return String(id);
+        for (const key of ["externalId", "id", "userName", "username", "name"] as const) {
+            const value = record[key];
+            if (typeof value === "string" || typeof value === "number") {
+                const text = String(value).trim();
+                if (text) return text;
+            }
+        }
     }
     return "";
 };
 
-const transporterToFormState = (transporter: Transporter, timezone: string, language: string): FormState => ({
-    ...createEmptyForm(),
-    userName: transporter.userName ?? "",
-    password: "",
-    confirmPassword: "",
-    companyName: transporter.companyName ?? "",
-    client: clientRefId(transporter.client),
-    timezone: transporter.timezone || timezone,
-    inactiveTime: transporter.inactiveTime != null ? String(transporter.inactiveTime) : "",
-    language: transporter.language || language,
-    name: transporter.name ?? "",
-    email: transporter.email ?? "",
-    phone: transporter.phone != null ? digitsOnly(String(transporter.phone), PHONE_MAX_LENGTH) : "",
-    address: transporter.address ?? "",
-    subscriptionStartDate: toDateInputValue(transporter.subscriptionStartDate) || localDate(),
-    subscriptionDueDate: toDateInputValue(transporter.subscriptionDueDate) || localDate(1),
-    subscriptionExtendDate: toDateInputValue(transporter.subscriptionExtendDate) || localDate(1),
-    subscriptionExpiryCount: String(transporter.subscriptionExpiryCount ?? "10"),
-    maxPoiRadius: transporter.maximumRadiusForNearestPOI ?? "",
-    minAddressDistance: transporter.minimumDistanceForAddress ?? "",
-    dataRestriction: transporter.dataRestriction === "disabled" ? "" : String(transporter.dataRestriction ?? ""),
-    active: String(transporter.active ?? true),
-    reason: transporter.reason ?? "",
-    overwriteSubscription: String(transporter.overwriteSubscription ?? false),
-    inactiveAfterExpiry: String(transporter.inactiveAfterExpiry ?? false),
-});
+/**
+ * Map transporter.client onto master dropdown `id`.
+ * API often returns username/name (or a nested object) instead of the master UUID.
+ */
+const resolveClientMasterId = (client: unknown, clients: MasterOption[]): string => {
+    const raw = clientRefRaw(client);
+    if (!raw) return "";
+    if (!clients.length) return raw;
+    const key = raw.toLowerCase();
+    const match = clients.find(
+        (option) =>
+            option.id === raw ||
+            String(option.externalId ?? "") === raw ||
+            option.name === raw ||
+            (option.aliases ?? []).includes(key),
+    );
+    return match?.id ?? raw;
+};
+
+const transporterToFormState = (
+    transporter: Transporter,
+    timezone: string,
+    language: string,
+    clients: MasterOption[] = [],
+): FormState => {
+    const phone = transporter.phone != null ? digitsOnly(String(transporter.phone), PHONE_MAX_LENGTH) : "";
+    const extra = transporter as Transporter & {
+        website?: string | null;
+        gstNumber?: string | null;
+        billingCompanyName?: string | null;
+        billingEmail?: string | null;
+        billingPhone?: string | null;
+        billingAddress?: string | null;
+    };
+    return {
+        ...createEmptyForm(),
+        userName: transporter.userName ?? "",
+        password: "",
+        confirmPassword: "",
+        companyName: transporter.companyName ?? "",
+        client: resolveClientMasterId(transporter.client, clients),
+        timezone: transporter.timezone || timezone,
+        inactiveTime: transporter.inactiveTime != null ? String(transporter.inactiveTime) : "",
+        language: transporter.language || language,
+        name: transporter.name ?? "",
+        email: transporter.email ?? "",
+        phone,
+        address: transporter.address ?? "",
+        subscriptionStartDate: toDateInputValue(transporter.subscriptionStartDate) || localDate(),
+        subscriptionDueDate: toDateInputValue(transporter.subscriptionDueDate) || localDate(1),
+        subscriptionExtendDate: toDateInputValue(transporter.subscriptionExtendDate) || localDate(1),
+        subscriptionExpiryCount: String(transporter.subscriptionExpiryCount ?? "10"),
+        maxPoiRadius: transporter.maximumRadiusForNearestPOI ?? "",
+        minAddressDistance: transporter.minimumDistanceForAddress ?? "",
+        dataRestriction: transporter.dataRestriction === "disabled" ? "" : String(transporter.dataRestriction ?? ""),
+        active: String(transporter.active ?? true),
+        reason: transporter.reason ?? "",
+        overwriteSubscription: String(transporter.overwriteSubscription ?? false),
+        inactiveAfterExpiry: String(transporter.inactiveAfterExpiry ?? false),
+        billingCompanyName: extra.billingCompanyName ?? transporter.companyName ?? "",
+        billingEmail: extra.billingEmail ?? transporter.email ?? "",
+        billingPhone: extra.billingPhone != null
+            ? digitsOnly(String(extra.billingPhone), PHONE_MAX_LENGTH)
+            : phone,
+        billingAddress: extra.billingAddress ?? transporter.address ?? "",
+        website: extra.website ?? "",
+        gstNumber: extra.gstNumber ?? "",
+    };
+};
 
 function FieldLabel({
     label,
@@ -217,9 +265,8 @@ export function AddTransporterDialog({
     const isEditMode = Boolean(transporterId);
     const [createTransporter, { isLoading: creatingTransporter }] = useCreateTransporterMutation();
     const [updateTransporter, { isLoading: updatingTransporter }] = useUpdateTransporterMutation();
-    const [createBillingDetails, { isLoading: creatingBilling }] = useCreateBillingDetailsMutation();
     const [loadTransporter, { isFetching: loadingTransporter }] = useLazyGetTransporterByIdQuery();
-    const isSaving = creatingTransporter || updatingTransporter || creatingBilling;
+    const isSaving = creatingTransporter || updatingTransporter;
     const { data: languages = [], isLoading: languagesLoading } = useGetLanguagesQuery();
     const { data: timezones = [], isLoading: timezonesLoading } = useGetTimezonesQuery();
     const { data: clients = [], isLoading: clientsLoading } = useGetClientMasterQuery();
@@ -251,6 +298,7 @@ export function AddTransporterDialog({
         timezoneOptions.find((option) => option.value === value || option.label === value)?.value ?? "";
     const [activeTab, setActiveTab] = useState<TransporterTab>("Add Transporter");
     const [savedTransporterId, setSavedTransporterId] = useState(transporterId ?? "");
+    const [accessSaved, setAccessSaved] = useState(false);
     const [formError, setFormError] = useState("");
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -266,8 +314,9 @@ export function AddTransporterDialog({
             ...current,
             timezone: current.timezone ? resolveTimezoneValue(current.timezone) : "",
             language: current.language ? resolveLanguageValue(current.language) : "",
+            client: current.client ? resolveClientMasterId(current.client, clients) : "",
         }));
-    }, [languageOptions, timezoneOptions]);
+    }, [languageOptions, timezoneOptions, clients]);
 
     useEffect(() => {
         if (!transporterId) return;
@@ -279,11 +328,12 @@ export function AddTransporterDialog({
                 const nextTimezone = resolveTimezoneValue(transporter.timezone);
                 const nextLanguage = resolveLanguageValue(transporter.language);
                 setValues({
-                    ...transporterToFormState(transporter, nextTimezone, nextLanguage),
+                    ...transporterToFormState(transporter, nextTimezone, nextLanguage, clients),
                     timezone: nextTimezone,
                     language: nextLanguage,
                 });
                 setSavedTransporterId(transporter.externalId || transporterId);
+                setAccessSaved(true);
                 const roles = Array.isArray((transporter as Transporter & { roles?: string[] }).roles)
                     ? (transporter as Transporter & { roles?: string[] }).roles!
                     : [];
@@ -303,7 +353,7 @@ export function AddTransporterDialog({
         return () => {
             cancelled = true;
         };
-    }, [transporterId, loadTransporter, languageOptions, timezoneOptions]);
+    }, [transporterId, loadTransporter, languageOptions, timezoneOptions, clients]);
 
     const inputClass = `h-[37px] w-full rounded-lg border px-3 text-[12px] outline-none transition focus:ring-2 ${
         isDark
@@ -418,6 +468,7 @@ export function AddTransporterDialog({
                     externalId: savedTransporterId,
                     body: { roles: transporterRoles.filter((role) => rolePermissions[role]) },
                 }).unwrap();
+                setAccessSaved(true);
                 setActiveTab("Billing Detail");
                 toast.success("Transporter access roles saved.");
             } catch (error) {
@@ -427,50 +478,45 @@ export function AddTransporterDialog({
             return;
         }
 
-        const hasBilling = [
-            values.billingCompanyName,
-            values.gstNumber,
-            values.billingEmail,
-            values.billingPhone,
-            values.billingAddress,
-            values.website,
-            values.paymentMode,
-        ].some((value) => Boolean(String(value ?? "").trim()));
-        if (hasBilling && (!values.billingCompanyName.trim() || !values.billingAddress.trim())) {
-            setFormError("Company Name and Address are required to save billing details.");
-            return;
-        }
-        if (hasBilling && !isValidEmail(values.billingEmail)) {
-            setFormError(emailErrorMessage);
-            return;
-        }
-        if (hasBilling && !isValidPhone(values.billingPhone)) {
-            setFormError(phoneErrorMessage);
-            return;
-        }
-        if (hasBilling) {
-            try {
-                await createBillingDetails({
-                    transporter: savedTransporterId,
-                    companyName: values.billingCompanyName.trim(),
-                    gstNumber: values.gstNumber.trim() || undefined,
-                    billingEmail: values.billingEmail.trim() || undefined,
-                    billingPhone: values.billingPhone.trim() || undefined,
-                    billingAddress: values.billingAddress.trim() || undefined,
-                    website: values.website.trim() || undefined,
-                    paymentMode: values.paymentMode || undefined,
-                    status: Status.ACTIVE,
-                }).unwrap();
-            } catch (error) {
-                console.error("Failed to create billing details.", error);
-                setFormError(apiErrorMessage(error, "Transporter and access roles were saved, but billing details could not be saved."));
+        if (activeTab === "Billing Detail") {
+            if (!accessSaved) {
+                setFormError("Save Access Management before finishing billing details.");
                 return;
             }
+            if (!values.billingCompanyName.trim() || !values.billingAddress.trim()) {
+                setFormError("Company Name and Address are required to save billing details.");
+                return;
+            }
+            if (!isValidEmail(values.billingEmail)) {
+                setFormError(emailErrorMessage);
+                return;
+            }
+            if (!isValidPhone(values.billingPhone)) {
+                setFormError(phoneErrorMessage);
+                return;
+            }
+            try {
+                const billingEmail = values.billingEmail.trim();
+                const billingPhone = values.billingPhone.trim();
+                const billingAddress = values.billingAddress.trim();
+                await updateTransporter({
+                    externalId: savedTransporterId,
+                    body: {
+                        roles: transporterRoles.filter((role) => rolePermissions[role]),
+                        ...(billingEmail ? { email: billingEmail } : {}),
+                        ...(billingPhone ? { phone: billingPhone } : {}),
+                        ...(billingAddress ? { address: billingAddress } : {}),
+                    },
+                }).unwrap();
+                toast.success("Billing details saved.");
+                onSave(savedTransporterId || undefined);
+                onClose();
+            } catch (error) {
+                console.error("Failed to update transporter billing details.", error);
+                setFormError(apiErrorMessage(error, "Could not save billing details. Please try again."));
+            }
+            return;
         }
-
-        toast.success(hasBilling ? "Billing details saved." : "Transporter setup completed.");
-        onSave(savedTransporterId || undefined);
-        onClose();
     };
 
     const control = (node: ReactNode, hint?: string) => (
@@ -752,7 +798,7 @@ export function AddTransporterDialog({
                                     <FieldLabel label="Company Name" required isDark={isDark} />
                                     <input value={values.billingCompanyName} onChange={(event) => update("billingCompanyName", event.target.value)} placeholder="" className={`${inputClass} h-14 px-5`} />
                                 </>,
-                                "Only contains [ A-z, 0-9, ., _, -, *, @ ]",
+                                // "Only contains [ A-z, 0-9, ., _, -, *, @ ]",
                             )}
                             {control(<><FieldLabel label="Contact" optional isDark={isDark} /><input type="tel" inputMode="numeric" maxLength={PHONE_MAX_LENGTH} value={values.billingPhone} onChange={(event) => update("billingPhone", digitsOnly(event.target.value, PHONE_MAX_LENGTH))} placeholder="10 digit phone" className={`${inputClass} h-14 px-5`} /></>, "Must be exactly 10 digits")}
                             {control(<><FieldLabel label="Email" optional isDark={isDark} /><input type="email" value={values.billingEmail} onChange={(event) => update("billingEmail", event.target.value.trim())} placeholder="Email" className={`${inputClass} h-14 px-5`} /></>)}
