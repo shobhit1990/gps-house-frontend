@@ -207,7 +207,6 @@ export default function ExpenseReport() {
 	const [selectedClient, setSelectedClient] = useState("");
 	const [selectedTransporter, setSelectedTransporter] = useState("");
 	const [selectedReportType, setSelectedReportType] = useState<ExpenseReportType | "">("");
-	const [openTabs, setOpenTabs] = useState<ExpenseReportType[]>([]);
 	const [selectedEntity, setSelectedEntity] = useState("");
 	const [selectedVehicles, setSelectedVehicles] = useState<string[]>([]);
 	const [from, setFrom] = useState(initialRange.from);
@@ -348,31 +347,18 @@ export default function ExpenseReport() {
 		[driverDetails, selectedClient, selectedTransporter],
 	);
 
-	const tripOptions = useMemo(() => {
-		const names = rows.map((row) => row.tripName).filter(Boolean);
-		return [...new Set(names)].sort((a, b) => a.localeCompare(b)).map((name) => ({ id: name, name }));
-	}, [rows]);
-
 	const entityOptions = useMemo(() => {
 		if (selectedReportType === ExpenseReportType.DRIVER_WISE) return driverOptions;
-		if (selectedReportType === ExpenseReportType.TRIP_WISE) return tripOptions;
 		return [];
-	}, [driverOptions, selectedReportType, tripOptions]);
+	}, [driverOptions, selectedReportType]);
 
 	const visibleEntities = entityOptions.filter((option) =>
 		option.name.toLowerCase().includes(entityQuery.trim().toLowerCase()),
 	);
 
-	const entityPlaceholder =
-		selectedReportType === ExpenseReportType.DRIVER_WISE
-			? "Select Driver"
-			: selectedReportType === ExpenseReportType.TRIP_WISE
-				? "Select Trip"
-				: "Select";
-
 	const showVehicleFilter = selectedReportType === ExpenseReportType.VEHICLE_WISE;
-	const showEntityFilter =
-		selectedReportType === ExpenseReportType.DRIVER_WISE || selectedReportType === ExpenseReportType.TRIP_WISE;
+	/** Extra filter column only for Vehicle / Driver — not Trip or General. */
+	const showEntityFilter = selectedReportType === ExpenseReportType.DRIVER_WISE;
 	const canSelectReportType = Boolean(selectedTransporter);
 
 	useEffect(() => {
@@ -405,7 +391,6 @@ export default function ExpenseReport() {
 		if (transporterMaster.some((item) => item.id === selectedTransporter)) return;
 		setSelectedTransporter("");
 		setSelectedReportType("");
-		setOpenTabs([]);
 		setSelectedEntity("");
 		setSelectedVehicles([]);
 		setReportParams(null);
@@ -428,7 +413,6 @@ export default function ExpenseReport() {
 		setSelectedClient(next);
 		setSelectedTransporter("");
 		setSelectedReportType("");
-		setOpenTabs([]);
 		setSelectedEntity("");
 		setSelectedVehicles([]);
 		setReportParams(null);
@@ -439,7 +423,6 @@ export default function ExpenseReport() {
 	const onTransporterChange = (next: string) => {
 		setSelectedTransporter(next);
 		setSelectedReportType("");
-		setOpenTabs([]);
 		setSelectedEntity("");
 		setSelectedVehicles([]);
 		setReportParams(null);
@@ -456,68 +439,35 @@ export default function ExpenseReport() {
 		const vehicleParam =
 			reportType === ExpenseReportType.VEHICLE_WISE && vehicles.length > 0 ? vehicles.join(",") : "";
 		const driverId = reportType === ExpenseReportType.DRIVER_WISE ? entity : "";
-		const tripId = reportType === ExpenseReportType.TRIP_WISE ? entity : "";
 		return {
 			type: reportType,
 			...(selectedClient ? { client: selectedClient } : {}),
 			...(selectedTransporter ? { transporter: selectedTransporter } : {}),
 			...(vehicleParam ? { vehicle: vehicleParam } : {}),
 			...(driverId ? { driver: driverId } : {}),
-			...(tripId ? { trip: tripId } : {}),
 			...(from ? { from: toApiDateTime(from) } : {}),
 			...(to ? { to: toApiDateTime(to) } : {}),
 		};
 	};
 
-	const openReportTypeTab = (next: ExpenseReportType) => {
-		setSelectedReportType(next);
-		setOpenTabs((current) => (current.includes(next) ? current : [...current, next]));
+	const onReportTypeChange = (next: string) => {
+		if (!next) {
+			setSelectedReportType("");
+			setSelectedEntity("");
+			setSelectedVehicles([]);
+			setReportParams(null);
+			setOpenMenu(null);
+			setReportTypeQuery("");
+			return;
+		}
+		const reportType = next as ExpenseReportType;
+		setSelectedReportType(reportType);
 		setSelectedEntity("");
 		setSelectedVehicles([]);
 		setOpenMenu(null);
 		setReportTypeQuery("");
 		setPage(0);
-		setReportParams(buildReportParamsFor(next, [], ""));
-	};
-
-	const onReportTypeChange = (next: string) => {
-		if (!next) {
-			setSelectedReportType("");
-			setOpenMenu(null);
-			setReportTypeQuery("");
-			return;
-		}
-		openReportTypeTab(next as ExpenseReportType);
-	};
-
-	const onTabChange = (next: ExpenseReportType) => {
-		if (next === selectedReportType) return;
-		setSelectedReportType(next);
-		setSelectedEntity("");
-		setSelectedVehicles([]);
-		setPage(0);
-		setReportParams(buildReportParamsFor(next, [], ""));
-	};
-
-	const closeTab = (type: ExpenseReportType) => {
-		setOpenTabs((current) => {
-			const next = current.filter((item) => item !== type);
-			if (type === selectedReportType) {
-				const fallback = next[next.length - 1];
-				if (fallback) {
-					setSelectedReportType(fallback);
-					setSelectedEntity("");
-					setSelectedVehicles([]);
-					setReportParams(buildReportParamsFor(fallback, [], ""));
-				} else {
-					setSelectedReportType("");
-					setSelectedEntity("");
-					setSelectedVehicles([]);
-					setReportParams(null);
-				}
-			}
-			return next;
-		});
+		setReportParams(buildReportParamsFor(reportType, [], ""));
 	};
 
 	const applyFilters = () => {
@@ -742,7 +692,6 @@ export default function ExpenseReport() {
 							setSelectedClient("");
 							setSelectedTransporter("");
 							setSelectedReportType("");
-							setOpenTabs([]);
 							setSelectedEntity("");
 							setSelectedVehicles([]);
 							setFrom(range.from);
@@ -815,9 +764,7 @@ export default function ExpenseReport() {
 							singleSelect(
 								"entity",
 								entityRef,
-								entityOptions.length === 0
-									? `No ${entityPlaceholder.replace("Select ", "").toLowerCase()}s`
-									: entityPlaceholder,
+								entityOptions.length === 0 ? "No drivers" : "Select Driver",
 								selectedEntity,
 								(next) => {
 									setSelectedEntity(next);
@@ -839,50 +786,6 @@ export default function ExpenseReport() {
 						</button>
 					</div>
 				</section>
-
-				{openTabs.length > 0 && (
-					<div
-						className={`mb-4 flex flex-wrap items-center gap-1 rounded-xl border p-1.5 ${isDark ? "border-white/[0.09] bg-[#0a1630]/80" : "border-slate-200 bg-white"}`}
-						role="tablist"
-						aria-label="Expense report types"
-					>
-						{openTabs.map((tab) => {
-							const isActive = selectedReportType === tab;
-							return (
-								<div
-									key={tab}
-									className={`flex items-center gap-1 rounded-lg pr-1 ${
-										isActive
-											? isDark
-												? "bg-cyan-300/[0.14] text-cyan-50"
-												: "bg-cyan-50 text-cyan-800"
-											: isDark
-												? "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
-												: "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-									}`}
-								>
-									<button
-										type="button"
-										role="tab"
-										aria-selected={isActive}
-										onClick={() => onTabChange(tab)}
-										className="h-8 rounded-lg px-3 text-[12px] font-medium transition"
-									>
-										{tab}
-									</button>
-									<button
-										type="button"
-										aria-label={`Close ${tab} tab`}
-										onClick={() => closeTab(tab)}
-										className={`rounded-md p-1 transition ${isDark ? "text-slate-500 hover:bg-white/[0.06] hover:text-white" : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"}`}
-									>
-										<X className="h-3 w-3" />
-									</button>
-								</div>
-							);
-						})}
-					</div>
-				)}
 
 				<section className={`overflow-hidden rounded-xl border shadow-[0_24px_80px_rgba(0,0,0,0.24)] ${isDark ? "border-white/[0.09] bg-gradient-to-br from-[#0b1835]/95 via-[#08142e]/95 to-[#10102d]/90" : "border-slate-200 bg-white/90 shadow-[0_20px_50px_rgba(15,23,42,0.06)]"}`}>
 					<div className={`flex flex-col gap-3 border-b p-3 sm:p-4 xl:flex-row xl:items-center xl:justify-between ${isDark ? "border-white/[0.07] bg-gradient-to-r from-cyan-300/[0.035] via-transparent to-violet-400/[0.04]" : "border-slate-200 bg-gradient-to-r from-cyan-50 via-white to-violet-50"}`}>

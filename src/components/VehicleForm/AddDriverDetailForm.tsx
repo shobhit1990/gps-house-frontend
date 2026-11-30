@@ -9,9 +9,9 @@ import { Status } from "@/enums/Status";
 import {
 	useGetClientMasterQuery,
 	useGetTransporterMasterQuery,
-	useGetVehicleMasterQuery,
 } from "@/store/services/api/Master";
 import { useGetLicensesQuery } from "@/store/services/api/License";
+import { useGetVehiclesQuery } from "@/store/services/api/Vehicle";
 
 export type DriverDocumentValues = {
 	id: number;
@@ -126,6 +126,16 @@ const toDateInputValue = (value?: string) => {
 	return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : "";
 };
 
+const masterRefId = (value: unknown): string => {
+	if (value == null || value === "") return "";
+	if (typeof value === "string" || typeof value === "number") return String(value).trim();
+	if (typeof value === "object") {
+		const record = value as { externalId?: string | number; id?: string | number };
+		return String(record.externalId ?? record.id ?? "").trim();
+	}
+	return "";
+};
+
 const resolveMasterId = (value: string, options: MasterOption[], nameHint?: string) => {
 	const raw = value.trim();
 	const hint = nameHint?.trim().toLowerCase() ?? "";
@@ -134,6 +144,9 @@ const resolveMasterId = (value: string, options: MasterOption[], nameHint?: stri
 			(option) => option.id === raw || String(option.externalId ?? "") === raw,
 		);
 		if (byId) return byId.id;
+		// Driver/vehicle APIs sometimes store the plate (e.g. UP32KC0845) instead of UUID.
+		const byName = options.find((option) => option.name?.trim().toLowerCase() === raw.toLowerCase());
+		if (byName) return byName.id;
 	}
 	if (hint) {
 		const byName = options.find((option) => option.name?.trim().toLowerCase() === hint);
@@ -150,6 +163,25 @@ const resolveLicenseId = (values: string[], options: MasterOption[]) => {
 		if (byName) return byName.id;
 	}
 	return values[0] ? String(values[0]) : "";
+};
+
+const optionMatchesId = (options: MasterOption[], value: string) => {
+	const raw = value.trim();
+	if (!raw) return false;
+	const lower = raw.toLowerCase();
+	return options.some(
+		(option) =>
+			option.id === raw ||
+			String(option.externalId ?? "") === raw ||
+			option.name?.trim().toLowerCase() === lower,
+	);
+};
+
+/** Keep a selected value visible in the dropdown even if master filter hasn't caught up yet. */
+const withOrphanOption = (options: MasterOption[], value: string, label: string): MasterOption[] => {
+	const raw = value.trim();
+	if (!raw || optionMatchesId(options, raw)) return options;
+	return [{ id: raw, name: label.trim() || raw }, ...options];
 };
 
 const toFormValues = (
@@ -195,7 +227,28 @@ const toFormValues = (
 export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDetailFormProps) {
 	const { data: clientMaster = [] } = useGetClientMasterQuery();
 	const clients = clientMaster;
-	const { data: allVehicles = [] } = useGetVehicleMasterQuery();
+	/** Prefer `/vehicle/getAll` so dropdown gets plate + nested client/transporter ids. */
+	const { data: vehicleRecords = [] } = useGetVehiclesQuery();
+	const allVehicles = useMemo((): MasterOption[] => {
+		const seen = new Set<string>();
+		return vehicleRecords.flatMap((item) => {
+			const id = String(item.externalId ?? item.id ?? "").trim();
+			const name = String(item.vehicle ?? "").trim();
+			if (!id || !name || seen.has(id)) return [];
+			seen.add(id);
+			const clientId = masterRefId((item as { client?: unknown }).client);
+			const transporterId = masterRefId((item as { transporter?: unknown }).transporter);
+			return [
+				{
+					id,
+					externalId: id,
+					name,
+					...(clientId ? { clientId } : {}),
+					...(transporterId ? { transporterId } : {}),
+				},
+			];
+		});
+	}, [vehicleRecords]);
 	const { data: licenses = [], isLoading: licensesLoading } = useGetLicensesQuery();
 	const licenseOptions: MasterOption[] = useMemo(
 		() =>
@@ -221,13 +274,35 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 		{ skip: !clientId },
 	);
 	const transporters = transporterMaster;
+	/** Show vehicles for the selected transporter (API nested client can disagree with transporter.client). */
 	const vehicles = useMemo(() => {
-		if (!clientId || !transporterId) return [];
-		return allVehicles.filter((item) => {
-			const clientOk = !item.clientId || item.clientId === clientId;
-			return clientOk && item.transporterId === transporterId;
-		});
-	}, [allVehicles, clientId, transporterId]);
+		if (!transporterId) return [];
+		return allVehicles.filter((item) => !item.transporterId || item.transporterId === transporterId);
+	}, [allVehicles, transporterId]);
+	const transporterOptions = useMemo(
+		() =>
+			withOrphanOption(
+				transporters,
+				values.transporter,
+				driver?.transporterName || values.transporter,
+			),
+		[transporters, values.transporter, driver?.transporterName],
+	);
+	const vehicleOptions = useMemo(() => {
+		const selected = String(values.vehicle ?? "").trim();
+		const label = driver?.vehicleName || values.vehicle;
+		if (!selected) return vehicles;
+		const inFiltered = optionMatchesId(vehicles, selected);
+		if (inFiltered) return vehicles;
+		const fromAll = allVehicles.find(
+			(option) =>
+				option.id === selected ||
+				String(option.externalId ?? "") === selected ||
+				option.name?.trim().toLowerCase() === selected.toLowerCase(),
+		);
+		if (fromAll) return withOrphanOption(vehicles, fromAll.id, fromAll.name);
+		return withOrphanOption(vehicles, selected, label);
+	}, [vehicles, allVehicles, values.vehicle, driver?.vehicleName]);
 	const [documents, setDocuments] = useState<DriverDocumentValues[]>([]);
 	const [formError, setFormError] = useState("");
 	const [detailsSaved, setDetailsSaved] = useState(Boolean(driver?.externalId));
@@ -246,7 +321,7 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 			setFormError("");
 			return;
 		}
-		setValues(toFormValues(driver, clients, transporters, licenseOptions, vehicles));
+		setValues(toFormValues(driver, clients, transporters, licenseOptions, allVehicles));
 		setSavedDriverId(driver.externalId);
 		setDetailsSaved(true);
 		setActiveTab(tabs[0]);
@@ -258,16 +333,16 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 
 	useEffect(() => {
 		if (!driverKey || !driver) return;
-		if (!clients.length && !transporters.length && !licenseOptions.length && !vehicles.length) return;
+		if (!clients.length && !transporters.length && !licenseOptions.length && !allVehicles.length) return;
 		setValues((current) => {
-			const clientMatched = clients.some((option) => option.id === current.client);
-			const transporterMatched = transporters.some((option) => option.id === current.transporter);
-			const vehicleMatched = !current.vehicle || vehicles.some((option) => option.id === current.vehicle);
-			const licenseMatched =
-				!current.licenseToDrive ||
-				licenseOptions.some((option) => option.id === current.licenseToDrive);
+			// Resolve vehicle against full getAll list (not transporter-filtered) so plate/UUID always maps.
+			const next = toFormValues(driver, clients, transporters, licenseOptions, allVehicles);
+			// Compare against resolved driver values — empty current must rematch when driver has a vehicle.
+			const clientMatched = !next.client || current.client === next.client;
+			const transporterMatched = !next.transporter || current.transporter === next.transporter;
+			const vehicleMatched = !next.vehicle || current.vehicle === next.vehicle;
+			const licenseMatched = !next.licenseToDrive || current.licenseToDrive === next.licenseToDrive;
 			if (clientMatched && transporterMatched && vehicleMatched && licenseMatched) return current;
-			const next = toFormValues(driver, clients, transporters, licenseOptions, vehicles);
 			return {
 				...current,
 				client: clientMatched ? current.client : next.client || current.client,
@@ -276,7 +351,7 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 				licenseToDrive: licenseMatched ? current.licenseToDrive : next.licenseToDrive || current.licenseToDrive,
 			};
 		});
-	}, [driver, driverKey, clients, transporters, vehicles, licenseOptions]);
+	}, [driver, driverKey, clients, transporters, allVehicles, licenseOptions]);
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -312,16 +387,38 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 	useEffect(() => {
 		const selected = String(values.transporter ?? "").trim();
 		if (!selected || !clientId) return;
-		if (transporters.some((option) => option.id === selected)) return;
+		// Don't wipe while transporter master is still loading for this client.
+		if (!transporters.length) return;
+		if (optionMatchesId(transporters, selected)) return;
+		// Edit hydrate: keep driver's transporter until rematch resolves it onto an option id.
+		if (
+			isEditMode &&
+			driver &&
+			(selected === String(driver.transporter ?? "").trim() ||
+				selected.toLowerCase() === String(driver.transporterName ?? "").trim().toLowerCase())
+		) {
+			return;
+		}
 		setValues((current) => ({ ...current, transporter: "", vehicle: "" }));
-	}, [clientId, transporters, values.transporter]);
+	}, [clientId, transporters, values.transporter, isEditMode, driver]);
 
 	useEffect(() => {
 		const selected = String(values.vehicle ?? "").trim();
 		if (!selected || !transporterId) return;
-		if (vehicles.some((option) => option.id === selected)) return;
+		// Don't wipe while filtered vehicle options are still empty (masters / cascade loading).
+		if (!vehicles.length) return;
+		if (optionMatchesId(vehicles, selected)) return;
+		// Edit hydrate: keep driver's vehicle until rematch maps it onto a master option id.
+		if (
+			isEditMode &&
+			driver &&
+			(selected === String(driver.vehicle ?? "").trim() ||
+				selected.toLowerCase() === String(driver.vehicleName ?? "").trim().toLowerCase())
+		) {
+			return;
+		}
 		setValues((current) => ({ ...current, vehicle: "" }));
-	}, [transporterId, vehicles, values.vehicle]);
+	}, [transporterId, vehicles, values.vehicle, isEditMode, driver]);
 
 	const addDocument = () => {
 		const id = nextDocumentId.current;
@@ -574,7 +671,7 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 									className={inputClass}
 								>
 									<option value="">Select Transporter</option>
-									{transporters.map((option) => (
+									{transporterOptions.map((option) => (
 										<option key={option.id} value={option.id}>{option.name}</option>
 									))}
 								</select>,
@@ -590,9 +687,9 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 									className={inputClass}
 								>
 									<option value="">
-										{transporterId && vehicles.length === 0 ? "No vehicles" : "Select Vehicle"}
+										{transporterId && vehicleOptions.length === 0 ? "No vehicles" : "Select Vehicle"}
 									</option>
-									{vehicles.map((option) => (
+									{vehicleOptions.map((option) => (
 										<option key={option.id} value={option.id}>{option.name}</option>
 									))}
 								</select>,
@@ -714,7 +811,7 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 							onClick={() => {
 								setValues(
 									driver
-										? toFormValues(driver, clients, transporters, licenseOptions, vehicles)
+										? toFormValues(driver, clients, transporters, licenseOptions, allVehicles)
 										: detailDefaults(),
 								);
 								setFormError("");

@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type React
 import { useTheme } from "next-themes";
 import { X } from "lucide-react";
 import { OwnedBy, ownedByLabels } from "@/enums/OwnedBy";
+import { VehicleBodyType } from "@/enums/VehicleBodyType";
 import type { MasterOption } from "@/interfaces/EntityMaster";
 import { useGetClientMasterQuery, useGetTransporterMasterQuery, useGetVehicleMasterQuery } from "@/store/services/api/Master";
 import { ServiceMaintenanceForm, type ServiceMaintenanceHandle, type ServiceMaintenanceValues } from "@/components/VehicleForm/ServiceMaintenanceForm";
@@ -36,7 +37,7 @@ const ownedByOptions = Object.values(OwnedBy).map((value) => ({
 	id: value,
 	name: ownedByLabels[value],
 }));
-const bodyOptions = ["Lowbed", "Open", "Container", "Trailer"];
+const bodyOptions = Object.values(VehicleBodyType);
 
 const today = () => {
 	const now = new Date();
