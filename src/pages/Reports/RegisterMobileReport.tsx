@@ -259,7 +259,7 @@ export default function RegisterMobileReport() {
 								id="register-mobile-entity"
 								aria-label={isUserType ? "Select User" : "Select Transporter"}
 								value={entityId}
-								disabled={!userType || entityLoading}
+								disabled={entityLoading}
 								onChange={(event) => setEntityId(event.target.value)}
 								className={`${selectClass} disabled:cursor-not-allowed disabled:opacity-55`}
 							>

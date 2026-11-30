@@ -225,7 +225,7 @@ export default function SubscriptionChangedReport() {
 								aria-label="Select Transporter"
 								value={selectedTransporter}
 								onChange={(event) => setSelectedTransporter(event.target.value)}
-								disabled={!selectedClient || transportersLoading}
+								disabled={transportersLoading}
 								className={`${selectClass} disabled:cursor-not-allowed disabled:opacity-60`}
 							>
 								<option value="">{!selectedClient ? "Select Transporter" : transportersLoading ? "Loading…" : "Select Transporter"}</option>

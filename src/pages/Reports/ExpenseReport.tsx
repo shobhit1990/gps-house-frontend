@@ -694,7 +694,7 @@ export default function ExpenseReport() {
 							visibleTransporters,
 							transporterQuery,
 							setTransporterQuery,
-							!selectedClient || transportersFetching,
+							transportersFetching,
 						)}
 						{singleSelect(
 							"expenseFor",
@@ -705,7 +705,7 @@ export default function ExpenseReport() {
 							visibleExpenseForOptions,
 							expenseForQuery,
 							setExpenseForQuery,
-							!selectedTransporter,
+							false,
 						)}
 						{showVehicleFilter && (
 							<VehicleMultiSelect
@@ -713,13 +713,10 @@ export default function ExpenseReport() {
 								options={vehicleOptions}
 								values={selectedVehicles}
 								onValuesChange={setSelectedVehicles}
-								disabled={!selectedTransporter}
 								placeholder={
-									!selectedTransporter
-										? "Select Vehicle"
-										: vehicleOptions.length === 0
-											? "No vehicles"
-											: "Select Vehicle"
+									vehicleOptions.length === 0
+										? "No vehicles"
+										: "Select Vehicle"
 								}
 								emptyText="No vehicles"
 								isDark={isDark}
@@ -730,11 +727,9 @@ export default function ExpenseReport() {
 							singleSelect(
 								"entity",
 								entityRef,
-								!selectedTransporter
-									? entityPlaceholder
-									: entityOptions.length === 0
-										? `No ${entityPlaceholder.replace("Select ", "").toLowerCase()}s`
-										: entityPlaceholder,
+								entityOptions.length === 0
+									? `No ${entityPlaceholder.replace("Select ", "").toLowerCase()}s`
+									: entityPlaceholder,
 								selectedEntity,
 								(next) => {
 									setSelectedEntity(next);
@@ -744,7 +739,7 @@ export default function ExpenseReport() {
 								visibleEntities,
 								entityQuery,
 								setEntityQuery,
-								!selectedTransporter,
+								false,
 							)}
 						<div className={`flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border px-2 sm:max-w-[360px] ${isDark ? "border-white/[0.08] bg-[#03091c]/65" : "border-slate-200 bg-white"}`}>
 							<input type="datetime-local" aria-label="From date" value={from} onChange={(event) => setFrom(event.target.value)} className={`h-8 min-w-0 flex-1 bg-transparent text-[11px] outline-none ${isDark ? "text-slate-300 [color-scheme:dark]" : "text-slate-700"}`} />

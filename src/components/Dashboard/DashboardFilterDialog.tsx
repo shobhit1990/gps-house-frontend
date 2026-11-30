@@ -199,7 +199,7 @@ export function DashboardFilterDialog({
 								aria-label="Select transporter"
 								value={values.transporterId}
 								onChange={(event) => update("transporterId", event.target.value)}
-								disabled={!values.clientId || Boolean(values.groupId) || isFetching || transportersLoading}
+								disabled={Boolean(values.groupId) || isFetching || transportersLoading}
 								className={selectClass}
 							>
 								<option value="">

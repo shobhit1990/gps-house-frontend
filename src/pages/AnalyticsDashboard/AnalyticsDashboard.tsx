@@ -631,7 +631,7 @@ export default function AnalyticsDashboard() {
 								setVehicle("");
 								setVehicleQuery("");
 							},
-							!client || transportersLoading || transportersFetching,
+							transportersLoading || transportersFetching,
 							"Transporter",
 						)}
 						{filterSelect(
@@ -645,7 +645,7 @@ export default function AnalyticsDashboard() {
 							vehicleQuery,
 							setVehicleQuery,
 							(id) => setVehicle(id),
-							!transporter || vehiclesLoading,
+							vehiclesLoading,
 							"Vehicle",
 						)}
 						<div className="min-w-0">

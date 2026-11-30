@@ -288,7 +288,7 @@ export default function SensorReport() {
 							label="Transporter"
 							value={transporter}
 							onChange={onTransporterChange}
-							disabled={!client || transportersLoading || transportersFetching}
+							disabled={transportersLoading || transportersFetching}
 							placeholder={
 								!client
 									? "Select Transporter"
@@ -305,7 +305,7 @@ export default function SensorReport() {
 							label="Vehicle"
 							value={vehicle}
 							onChange={setVehicle}
-							disabled={!transporter || vehiclesLoading}
+							disabled={vehiclesLoading}
 							placeholder={
 								!transporter
 									? "Select Vehicle"

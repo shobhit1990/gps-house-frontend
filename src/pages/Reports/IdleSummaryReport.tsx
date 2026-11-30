@@ -67,7 +67,7 @@ export default function IdleSummaryReport() {
 	const [transporter, setTransporter] = useState("");
 	const [vehicles, setVehicles] = useState<string[]>([]);
 	const [duration, setDuration] = useState("5");
-	const [status, setStatus] = useState("Idle");
+	const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
 	const [from, setFrom] = useState(initialRange.from);
 	const [to, setTo] = useState(initialRange.to);
 
@@ -139,8 +139,8 @@ export default function IdleSummaryReport() {
 			toast.error("Select duration.");
 			return;
 		}
-		if (!status) {
-			toast.error("Select status.");
+		if (selectedStatuses.length === 0) {
+			toast.error("Select at least one status.");
 			return;
 		}
 		if (!from || !to) {
@@ -157,7 +157,7 @@ export default function IdleSummaryReport() {
 				from: toApiDateTime(from),
 				to: toApiDateTime(to),
 				duration,
-				status,
+				status: selectedStatuses.join(","),
 			}).unwrap();
 			const vehicleName = vehicles
 				.map((id) => vehicleOptions.find((option) => option.id === id)?.name ?? id)
@@ -189,7 +189,7 @@ export default function IdleSummaryReport() {
 		setTransporter("");
 		setVehicles([]);
 		setDuration("5");
-		setStatus("Idle");
+		setSelectedStatuses([]);
 		setFrom(range.from);
 		setTo(range.to);
 		setHiddenColumns([]);
@@ -293,7 +293,7 @@ export default function IdleSummaryReport() {
 							label="Transporter"
 							value={transporter}
 							onChange={onTransporterChange}
-							disabled={!client || transportersLoading || transportersFetching}
+							disabled={transportersLoading || transportersFetching}
 							placeholder={
 								!client
 									? "Select Transporter"
@@ -310,7 +310,7 @@ export default function IdleSummaryReport() {
 							options={vehicleOptions}
 							values={vehicles}
 							onValuesChange={setVehicles}
-							disabled={!transporter || vehiclesLoading}
+							disabled={vehiclesLoading}
 							placeholder={
 								!transporter
 									? "Select Vehicle"
@@ -341,24 +341,17 @@ export default function IdleSummaryReport() {
 							</select>
 							<ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 						</label>
-						<label className="relative block min-w-0 flex-1">
-							<span className="sr-only">Status</span>
-							<select
-								id="idle-summary-status"
-								aria-label="Select Status"
-								value={status}
-								onChange={(event) => setStatus(event.target.value)}
-								className={selectClass}
-							>
-								<option value="">Select Status</option>
-								{statuses.map((item) => (
-									<option key={item} value={item}>
-										{item}
-									</option>
-								))}
-							</select>
-							<ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-						</label>
+						<VehicleMultiSelect
+							id="idle-summary-status"
+							options={statuses.map((item) => ({ id: item, name: item }))}
+							values={selectedStatuses}
+							onValuesChange={setSelectedStatuses}
+							placeholder="Select Status"
+							emptyText="No statuses"
+							entityLabel="statuses"
+							searchLabel="Search statuses"
+							isDark={isDark}
+						/>
 						<div
 							className={`flex h-10 min-w-0 items-center gap-2 rounded-lg border px-2 ${isDark ? "border-white/[0.08] bg-[#03091c]/70" : "border-slate-200 bg-white"}`}
 						>

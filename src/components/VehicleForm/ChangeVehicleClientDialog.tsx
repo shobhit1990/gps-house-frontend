@@ -146,7 +146,7 @@ export function ChangeVehicleClientDialog({
 								required
 								value={transporter}
 								onChange={(event) => setTransporter(event.target.value)}
-								disabled={!client || transportersLoading}
+								disabled={transportersLoading}
 								className={`${inputClass} appearance-none pr-9`}
 							>
 								<option value="">

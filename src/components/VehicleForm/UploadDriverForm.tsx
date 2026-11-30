@@ -252,7 +252,7 @@ export function UploadDriverForm({ onClose, onSubmit }: UploadDriverFormProps) {
 							<select
 								required
 								value={transporter}
-								disabled={!client}
+								disabled={false}
 								onChange={(event) => {
 									setTransporter(event.target.value);
 									setFormError("");

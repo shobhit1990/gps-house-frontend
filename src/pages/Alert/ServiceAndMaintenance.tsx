@@ -580,7 +580,7 @@ export default function ServiceAndMaintenance() {
 						<select
 							id="service-transporter"
 							value={transporter}
-							disabled={!client || transportersLoading || transportersFetching}
+							disabled={transportersLoading || transportersFetching}
 							onChange={(event) => {
 								setTransporter(event.target.value);
 								setVehicle("");
@@ -600,7 +600,7 @@ export default function ServiceAndMaintenance() {
 						<select
 							id="service-vehicle"
 							value={vehicle}
-							disabled={!transporter}
+							disabled={false}
 							onChange={(event) => setVehicle(event.target.value)}
 							className={`${inputClass(isDark)} disabled:cursor-not-allowed disabled:opacity-55`}
 						>

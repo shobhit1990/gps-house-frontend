@@ -304,7 +304,7 @@ export default function GeofenceReport() {
 							label="Transporter"
 							value={transporter}
 							onChange={onTransporterChange}
-							disabled={!client || transportersLoading || transportersFetching}
+							disabled={transportersLoading || transportersFetching}
 							placeholder={
 								!client
 									? "Select Transporter"
@@ -321,7 +321,7 @@ export default function GeofenceReport() {
 							options={vehicleOptions}
 							values={vehicles}
 							onValuesChange={setVehicles}
-							disabled={!transporter || vehiclesLoading}
+							disabled={vehiclesLoading}
 							placeholder={
 								!transporter
 									? "Select Vehicle"

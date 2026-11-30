@@ -62,7 +62,7 @@ export function Payment({ isDark, values, onChange }: PaymentProps) {
                                     onChange={(event) => onChange(field.name, event.target.value)}
                                     disabled={
                                         (field.name === "paymentTransporter" &&
-                                            (!clientId || isLoadingTransporters || transportersError)) ||
+                                            (isLoadingTransporters || transportersError)) ||
                                         (field.name === "technicianName" && isLoadingTechnicians)
                                     }
                                     className={`${inputClass} appearance-none pr-9`}
