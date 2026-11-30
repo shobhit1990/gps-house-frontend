@@ -21,6 +21,7 @@ import {
   HistoryRouteMap,
   type BaseLayer,
 } from "@/pages/HistoryTracking/HistoryRouteMap";
+import type { VehicleStatus } from "@/components/data/vehicles";
 import type {
   VehicleHistoryPoint,
   VehicleHistoryResult,
@@ -90,6 +91,38 @@ const pointTimeMs = (point: VehicleHistoryPoint) => {
 const pointSpeed = (point: VehicleHistoryPoint) => {
   const value = Number(point.speed);
   return Number.isFinite(value) ? value : 0;
+};
+
+const VEHICLE_STATUSES: VehicleStatus[] = [
+  "running",
+  "stopped",
+  "overspeed",
+  "idle",
+  "unreachable",
+  "new",
+];
+
+/** Derive map marker status from history point data (not playback flag). */
+const statusFromPoint = (point: VehicleHistoryPoint | null): VehicleStatus | null => {
+  if (!point) return null;
+
+  const raw = (point.status || point.gpsStatus || point.gpsStatusLabel || "")
+    .toString()
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "");
+
+  if (raw) {
+    const matched = VEHICLE_STATUSES.find((status) => status === raw);
+    if (matched) return matched;
+    if (raw.includes("over") && raw.includes("speed")) return "overspeed";
+    if (raw.includes("idle")) return "idle";
+    if (raw.includes("unreach")) return "unreachable";
+    if (raw.includes("stop") || raw.includes("park")) return "stopped";
+    if (raw.includes("run") || raw.includes("mov")) return "running";
+  }
+
+  return pointSpeed(point) > 2 ? "running" : "stopped";
 };
 
 const countStops = (points: VehicleHistoryPoint[], minStopMinutes: number) => {
@@ -236,7 +269,6 @@ export default function HistoryTrackingPage() {
   }, [history, matchedLive]);
 
   const vehicleKind = history?.vehicleKind ?? matchedLive?.kind ?? "car";
-  const vehicleStatus = matchedLive?.status ?? (playing ? "running" : "stopped");
 
   const stopCount = useMemo(
     () => (history ? countStops(history.points, minStopMinutes) : 0),
@@ -261,6 +293,8 @@ export default function HistoryTrackingPage() {
 
   const currentSpeed = currentPoint ? Math.round(pointSpeed(currentPoint)) : 0;
   const currentMoving = currentSpeed > 2;
+  const vehicleStatus =
+    statusFromPoint(currentPoint) ?? matchedLive?.status ?? "stopped";
   const currentTimeLabel = formatClock(
     currentPoint?.locationTime ||
       currentPoint?.gpsTime ||
@@ -332,7 +366,7 @@ export default function HistoryTrackingPage() {
             distanceM={distanceM}
             playbackSpeed={playbackSpeed}
             vehicleKind={vehicleKind}
-            vehicleStatus={playing || distanceM > 0 ? "running" : vehicleStatus}
+            vehicleStatus={vehicleStatus}
             baseLayer={baseLayer}
             showTraffic={showTraffic}
             onDistanceChange={setDistanceM}

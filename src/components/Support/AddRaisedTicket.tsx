@@ -150,7 +150,7 @@ export function AddRaisedTicket({ isDark, onClose, onSaved }: AddRaisedTicketPro
             <select
               className={inputClass}
               value={transporter}
-              disabled={!client}
+              disabled={false}
               onChange={(event) => onTransporterChange(event.target.value)}
             >
               <option value="">Select Transporter</option>
@@ -169,7 +169,7 @@ export function AddRaisedTicket({ isDark, onClose, onSaved }: AddRaisedTicketPro
             <select
               className={inputClass}
               value={vehicle}
-              disabled={!transporter}
+              disabled={false}
               onChange={(event) => setVehicle(event.target.value)}
             >
               <option value="">Select Vehicle</option>

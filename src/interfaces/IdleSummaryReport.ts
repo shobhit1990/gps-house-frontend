@@ -9,7 +9,7 @@ export type IdleSummaryReportParams = {
 	to: string;
 	/** Minimum idle duration in minutes, e.g. `5`. */
 	duration: string | number;
-	/** e.g. `Idle` or `Ignition Off`. */
+	/** Comma-separated statuses, e.g. `Idle` or `Idle,Ignition Off`. */
 	status: string;
 };
 

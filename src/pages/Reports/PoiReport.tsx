@@ -589,19 +589,13 @@ export default function PoiReport() {
 								options={vehicleOptions}
 								values={vehicles}
 								onValuesChange={setVehicles}
-								disabled={
-									vehiclesLoading ||
-									(showTransporter && !transporter) ||
-									(showGroup && !group)
-								}
+								disabled={vehiclesLoading}
 								placeholder={
-									(showTransporter && !transporter) || (showGroup && !group)
-										? "Select Vehicle"
-										: vehiclesLoading
-											? "Loading vehicles…"
-											: vehicleOptions.length === 0
-												? "No vehicles"
-												: "Select Vehicle"
+									vehiclesLoading
+										? "Loading vehicles…"
+										: vehicleOptions.length === 0
+											? "No vehicles"
+											: "Select Vehicle"
 								}
 								emptyText="No vehicles"
 								isDark={isDark}

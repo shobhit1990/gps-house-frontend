@@ -136,7 +136,7 @@ export function AddVehicle({ isDark, values, onChange }: AddVehicleProps) {
 							required={field.required}
 							disabled={
 								(field.name === "vehicleDevice" && devicesLoading) ||
-								(field.name === "vehicleTransporter" && (!clientId || transportersLoading))
+								(field.name === "vehicleTransporter" && transportersLoading)
 							}
 							onChange={(event) => onChange(field.name, event.target.value)}
 							className={`${inputClass} appearance-none pr-9`}

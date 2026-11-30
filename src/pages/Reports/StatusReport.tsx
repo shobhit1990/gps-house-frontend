@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useState, useRef} from "react";
+import { useNavigate } from "react-router-dom";
 import { useCloseDetailsOnOutsideClick } from "@/hooks/useCloseOnOutsideClick";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
@@ -23,14 +24,18 @@ import { VehicleMultiSelect } from "@/components/Reports/VehicleMultiSelect";
 import { useAuth } from "@/contexts/AuthContext";
 import type { StatusReportRow } from "@/interfaces/StatusReport";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import type { HistoryTrackingNavState } from "@/pages/HistoryTracking/HistoryTrackingPage";
 import {
 	useGetClientMasterQuery,
 	useGetTransporterMasterQuery,
 	useGetVehicleMasterQuery,
 } from "@/store/services/api/Master";
 import { useLazyGetStatusReportQuery } from "@/store/services/api/StatusReport";
-
-type StatusName = "Ignition On" | "Ignition Off" | "Idle" | "Overspeed" | "Ac On" | "Unreachable";
+import {
+	StatusReportStatus,
+	statusReportStatuses,
+	statusReportStatusLabels,
+} from "@/enums/StatusReportStatus";
 
 type ColumnKey =
 	| "sn"
@@ -67,25 +72,22 @@ const columns: { key: ColumnKey; label: string }[] = [
 	{ key: "play", label: "Play" },
 ];
 
-const statuses: StatusName[] = ["Ignition On", "Ignition Off", "Idle", "Overspeed", "Ac On", "Unreachable"];
-const legendStatuses: StatusName[] = ["Ignition On", "Idle", "Overspeed", "Unreachable", "Ignition Off", "Ac On"];
+const legendStatuses: StatusReportStatus[] = [
+	StatusReportStatus.IGNITION_ON,
+	StatusReportStatus.IDLE,
+	StatusReportStatus.OVERSPEED,
+	StatusReportStatus.UNREACHABLE,
+	StatusReportStatus.IGNITION_OFF,
+	StatusReportStatus.AC_ON,
+];
 
-const statusColor: Record<StatusName, string> = {
-	"Ignition On": "#3ddc97",
-	Idle: "#e6c84a",
-	Overspeed: "#f08a24",
-	Unreachable: "#3b82f6",
-	"Ignition Off": "#ff6b6b",
-	"Ac On": "#a78bfa",
-};
-
-const legendLabel: Record<StatusName, string> = {
-	"Ignition On": "Ignition On",
-	Idle: "Idle",
-	Overspeed: "OverSpeed",
-	Unreachable: "Unreachable",
-	"Ignition Off": "Ignition Off",
-	"Ac On": "Ac On",
+const statusColor: Record<StatusReportStatus, string> = {
+	[StatusReportStatus.IGNITION_ON]: "#3ddc97",
+	[StatusReportStatus.IDLE]: "#e6c84a",
+	[StatusReportStatus.OVERSPEED]: "#f08a24",
+	[StatusReportStatus.UNREACHABLE]: "#3b82f6",
+	[StatusReportStatus.IGNITION_OFF]: "#ff6b6b",
+	[StatusReportStatus.AC_ON]: "#a78bfa",
 };
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -102,6 +104,41 @@ const toApiDateTime = (value: string) => {
 	const [year, month, day] = datePart.split("-");
 	if (!year || !month || !day) return value;
 	return `${day}/${month}/${year} ${timePart}`;
+};
+
+/** Status row datetime → ISO UTC for history tracking API. */
+const toHistoryIso = (value: string, endOfRange = false) => {
+	const trimmed = value.trim();
+	if (!trimmed || trimmed === "—") return "";
+
+	const dayFirst = trimmed.match(
+		/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/,
+	);
+	if (dayFirst) {
+		const day = Number(dayFirst[1]);
+		const month = Number(dayFirst[2]);
+		const year = Number(dayFirst[3]);
+		const hours = Number(dayFirst[4] ?? 0);
+		const minutes = Number(dayFirst[5] ?? 0);
+		const seconds = Number(dayFirst[6] ?? (endOfRange ? 59 : 0));
+		const local = new Date(
+			year,
+			month - 1,
+			day,
+			hours,
+			minutes,
+			seconds,
+			endOfRange && !dayFirst[6] ? 999 : 0,
+		);
+		return Number.isNaN(local.getTime()) ? "" : local.toISOString();
+	}
+
+	const parsed = new Date(trimmed);
+	if (Number.isNaN(parsed.getTime())) return "";
+	if (endOfRange && /^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		parsed.setHours(23, 59, 59, 999);
+	}
+	return parsed.toISOString();
 };
 
 const formatDuration = (seconds: number) => {
@@ -123,24 +160,24 @@ const formatDistance = (value: number) => {
 
 const dayOf = (stamp: string) => stamp.slice(0, 10);
 
-const toStatusName = (value: string): StatusName | null => {
-	const exact = statuses.find((status) => status === value);
+const toStatusName = (value: string): StatusReportStatus | null => {
+	const exact = statusReportStatuses.find((status) => status === value);
 	if (exact) return exact;
 	const normalized = value.trim().toLowerCase();
-	return statuses.find((status) => status.toLowerCase() === normalized) ?? null;
+	return statusReportStatuses.find((status) => status.toLowerCase() === normalized) ?? null;
 };
 
 function StatusMark({ status }: { status: string }) {
 	const known = toStatusName(status);
 	const color = known ? statusColor[known] : "#94a3b8";
 	const Icon =
-		known === "Idle"
+		known === StatusReportStatus.IDLE
 			? Timer
-			: known === "Overspeed"
+			: known === StatusReportStatus.OVERSPEED
 				? Gauge
-				: known === "Unreachable"
+				: known === StatusReportStatus.UNREACHABLE
 					? WifiOff
-					: known === "Ac On"
+					: known === StatusReportStatus.AC_ON
 						? Fan
 						: Power;
 	return (
@@ -211,7 +248,7 @@ function StatusChart({ rows }: { rows: StatusReportRow[] }) {
 														key={segment.status}
 														className="h-full shrink-0 transition-[width] duration-300"
 														style={{ width, flexBasis: width, backgroundColor: statusColor[segment.status] }}
-														title={`${legendLabel[segment.status]} ${segment.hours.toFixed(2)} h`}
+														title={`${statusReportStatusLabels[segment.status]} ${segment.hours.toFixed(2)} h`}
 													/>
 												);
 											})}
@@ -239,7 +276,7 @@ function StatusChart({ rows }: { rows: StatusReportRow[] }) {
 				{legendStatuses.map((status) => (
 					<li key={status} className="flex items-center gap-1.5 text-[11px] text-slate-300">
 						<span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: statusColor[status] }} />
-						{legendLabel[status]}
+						{statusReportStatusLabels[status]}
 					</li>
 				))}
 			</ul>
@@ -248,6 +285,7 @@ function StatusChart({ rows }: { rows: StatusReportRow[] }) {
 }
 
 export default function StatusReport() {
+	const navigate = useNavigate();
 	const { data: clients = [], isLoading: clientsLoading } = useGetClientMasterQuery();
 	const { data: allVehicles = [], isLoading: vehiclesLoading } = useGetVehicleMasterQuery();
 	const [fetchStatusReport, { isFetching }] = useLazyGetStatusReportQuery();
@@ -401,6 +439,33 @@ export default function StatusReport() {
 		setPageSize(10);
 	};
 
+	const openStatusPlayback = (row: StatusReportRow) => {
+		if (!vehicle) {
+			toast.error("Select vehicle for playback.");
+			return;
+		}
+
+		const isoFrom = toHistoryIso(row.startDateTime, false);
+		const isoTo = toHistoryIso(row.endDateTime, true);
+		if (!isoFrom || !isoTo) {
+			toast.error("This status record does not have a valid start/end time.");
+			return;
+		}
+		if (new Date(isoFrom).getTime() > new Date(isoTo).getTime()) {
+			toast.error("Status start time must be before end time.");
+			return;
+		}
+
+		const state: HistoryTrackingNavState = {
+			vehicleId: vehicle,
+			from: isoFrom,
+			to: isoTo,
+			autoLoad: true,
+			returnTo: "/status-report",
+		};
+		navigate("/history-tracking", { state });
+	};
+
 	const SelectField = ({
 		id,
 		label,
@@ -464,7 +529,9 @@ export default function StatusReport() {
 		return (
 			<button
 				type="button"
+				onClick={() => openStatusPlayback(row)}
 				aria-label={`Play ${row.startDateTime}`}
+				title="Open playback map"
 				className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#3ddc97] text-black"
 			>
 				<Play className="h-3.5 w-3.5 fill-current" />
@@ -527,7 +594,7 @@ export default function StatusReport() {
 							label="Transporter"
 							value={transporter}
 							onChange={onTransporterChange}
-							disabled={!client || transportersLoading || transportersFetching}
+							disabled={transportersLoading || transportersFetching}
 							placeholder={
 								!client
 									? "Select Transporter"
@@ -544,7 +611,7 @@ export default function StatusReport() {
 							label="Vehicle"
 							value={vehicle}
 							onChange={setVehicle}
-							disabled={!transporter || vehiclesLoading}
+							disabled={vehiclesLoading}
 							placeholder={
 								!transporter
 									? "Select Vehicle"
@@ -558,7 +625,7 @@ export default function StatusReport() {
 						/>
 						<VehicleMultiSelect
 							id="status-report-status"
-							options={statuses.map((item) => ({ id: item, name: item }))}
+							options={statusReportStatuses.map((item) => ({ id: item, name: item }))}
 							values={selectedStatuses}
 							onValuesChange={setSelectedStatuses}
 							placeholder="Select Status"

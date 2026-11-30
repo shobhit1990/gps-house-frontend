@@ -467,15 +467,14 @@ export default function StoppageSummaryReport() {
 							visibleTransporters,
 							transporterQuery,
 							setTransporterQuery,
-							!client || transportersLoading || transportersFetching,
+							transportersLoading || transportersFetching,
 						)}
 						<VehicleMultiSelect
 							id="stoppage-summary-vehicle"
 							options={vehicleOptions}
 							values={vehicles}
 							onValuesChange={setVehicles}
-							disabled={!transporter}
-							placeholder={!transporter ? "Select Vehicle" : vehicleOptions.length === 0 ? "No vehicles" : "Select Vehicle"}
+							placeholder={vehicleOptions.length === 0 ? "No vehicles" : "Select Vehicle"}
 							emptyText="No vehicles"
 							isDark={isDark}
 							compact

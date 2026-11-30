@@ -639,7 +639,7 @@ export default function Announcement() {
 							<select
 								id="announcement-transporter"
 								value={form.transporter}
-								disabled={!form.client || transportersLoading || transportersFetching}
+								disabled={transportersLoading || transportersFetching}
 								onChange={(event) => setForm({ ...form, transporter: event.target.value })}
 								className={`${inputClass(isDark)} disabled:cursor-not-allowed disabled:opacity-55`}
 							>

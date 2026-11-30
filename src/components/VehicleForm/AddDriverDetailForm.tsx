@@ -563,7 +563,7 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 								"Transporter",
 								<select
 									value={String(values.transporter)}
-									disabled={!clientId}
+									disabled={false}
 									onChange={(event) => update("transporter", event.target.value)}
 									className={inputClass}
 								>
@@ -578,7 +578,7 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 								"Vehicle",
 								<select
 									value={String(values.vehicle)}
-									disabled={!transporterId}
+									disabled={false}
 									onChange={(event) => update("vehicle", event.target.value)}
 									className={inputClass}
 								>

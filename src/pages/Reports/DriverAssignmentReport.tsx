@@ -293,7 +293,7 @@ export default function DriverAssignmentReport() {
 							options={transporterOptions}
 							values={transporters}
 							onValuesChange={onTransportersChange}
-							disabled={clients.length === 0 || transportersLoading || transportersFetching}
+							disabled={transportersLoading || transportersFetching}
 							placeholder={
 								clients.length === 0
 									? "Select Transporter"
@@ -313,7 +313,7 @@ export default function DriverAssignmentReport() {
 							options={vehicleOptions}
 							values={vehicles}
 							onValuesChange={setVehicles}
-							disabled={transporters.length === 0 || vehiclesLoading}
+							disabled={vehiclesLoading}
 							placeholder={
 								transporters.length === 0
 									? "Select Vehicle"

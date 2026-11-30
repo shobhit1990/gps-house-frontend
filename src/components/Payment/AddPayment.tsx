@@ -199,7 +199,7 @@ export function AddPayment({ onClose, onSubmit, initialValues, isSaving = false 
 													? "No vehicles"
 													: "Select Vehicle",
 										vehicleOptions.map((item) => ({ value: item.id, label: item.name })),
-										!form.transporter || vehiclesLoading,
+										vehiclesLoading,
 									),
 									true,
 								)

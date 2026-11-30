@@ -252,7 +252,7 @@ export default function NotificationList() {
 							id="notification-transporter"
 							value={transporter}
 							onChange={(event) => onTransporterChange(event.target.value)}
-							disabled={!client || transportersLoading || transportersFetching}
+							disabled={transportersLoading || transportersFetching}
 							className={inputClass(isDark)}
 						>
 							<option value="">
@@ -279,7 +279,7 @@ export default function NotificationList() {
 								setVehicle(event.target.value);
 								setFilterError("");
 							}}
-							disabled={!transporter || vehiclesLoading}
+							disabled={vehiclesLoading}
 							className={inputClass(isDark)}
 						>
 							<option value="">

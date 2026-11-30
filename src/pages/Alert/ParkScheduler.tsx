@@ -604,7 +604,7 @@ export default function ParkScheduler() {
 							<select
 								id="park-transporter"
 								value={form.transporter}
-								disabled={!form.client || transportersLoading || transportersFetching}
+								disabled={transportersLoading || transportersFetching}
 								onChange={(event) =>
 									setForm({ ...form, transporter: event.target.value, vehicle: "" })
 								}
@@ -630,7 +630,7 @@ export default function ParkScheduler() {
 							<select
 								id="park-vehicle"
 								value={form.vehicle}
-								disabled={!form.transporter}
+								disabled={false}
 								onChange={(event) => setForm({ ...form, vehicle: event.target.value })}
 								className={`${inputClass(isDark)} disabled:cursor-not-allowed disabled:opacity-55`}
 							>
