@@ -4,6 +4,7 @@ import type { VehicleFieldConfig } from "@/interfaces/AddVehicleFields";
 import { addVehicleFields } from "@/interfaces/AddVehicleFields";
 import type { MasterOption } from "@/interfaces/EntityMaster";
 import { OwnedBy, ownedByLabels } from "@/enums/OwnedBy";
+import { VehicleBodyType } from "@/enums/VehicleBodyType";
 import { useGetClientMasterQuery, useGetDeviceMasterQuery, useGetTransporterMasterQuery } from "@/store/services/api/Master";
 import { digitsOnly } from "@/lib/formValidation";
 
@@ -17,7 +18,7 @@ const ownedByOptions = Object.values(OwnedBy).map((value) => ({
 	value,
 	label: ownedByLabels[value],
 }));
-const bodyOptions = ["Lowbed", "Open", "Container", "Trailer"];
+const bodyOptions = Object.values(VehicleBodyType);
 
 export const vehicleDetailDefaults = {
 	ownerName: "",
