@@ -304,7 +304,6 @@ export default function StoppageSummaryReport() {
 				toast.message("No stoppages for this range.");
 			} else {
 				toast.success("Stoppage summary report loaded");
-				openPlaybackMap();
 			}
 		} catch (error) {
 			toast.error(apiErrorMessage(error, "Could not load stoppage summary report."));
@@ -513,17 +512,6 @@ export default function StoppageSummaryReport() {
 						</div>
 						<button type="button" onClick={() => void applyFilters()} disabled={isFetching} className={`h-10 rounded-lg border px-5 text-[12px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${isDark ? "border-cyan-300/25 bg-cyan-300/[0.10] text-cyan-100 hover:bg-cyan-300/[0.16]" : "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100"}`}>
 							{isFetching ? "Searching..." : "Search"}
-						</button>
-						<button
-							type="button"
-							onClick={openPlaybackMap}
-							disabled={vehicles.length === 0 || !from || !to}
-							aria-label="Open playback map"
-							title="Open playback map"
-							className={`flex h-10 items-center gap-2 rounded-lg border px-4 text-[12px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${isDark ? "border-[#3ddc97]/35 bg-[#3ddc97]/15 text-[#3ddc97] hover:bg-[#3ddc97]/25" : "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}
-						>
-							<Play className="h-3.5 w-3.5 fill-current" />
-							Playback
 						</button>
 					</div>
 				</section>
