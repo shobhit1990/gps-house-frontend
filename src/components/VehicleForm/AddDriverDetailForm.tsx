@@ -336,9 +336,15 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 	};
 
 	const validateDetails = () => {
-		if (!values.client || !values.transporter || !values.firstName.trim() || !values.lastName.trim()) {
+		if (
+			!values.client ||
+			!values.transporter ||
+			!values.vehicle ||
+			!values.firstName.trim() ||
+			!values.lastName.trim()
+		) {
 			setActiveTab("Add Driver Detail");
-			setFormError("Client, Transporter, First Name, and Last Name are required.");
+			setFormError("Client, Transporter, Vehicle, First Name, and Last Name are required.");
 			return false;
 		}
 		if (!isAtLeastEighteen(values.dateOfBirth)) {
@@ -577,22 +583,20 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 							{field(
 								"Vehicle",
 								<select
+									required
 									value={String(values.vehicle)}
-									disabled={false}
+									disabled={!transporterId}
 									onChange={(event) => update("vehicle", event.target.value)}
 									className={inputClass}
 								>
 									<option value="">
-										{!transporterId
-											? "Select Vehicle"
-											: vehicles.length === 0
-												? "No vehicles"
-												: "Select Vehicle"}
+										{transporterId && vehicles.length === 0 ? "No vehicles" : "Select Vehicle"}
 									</option>
 									{vehicles.map((option) => (
 										<option key={option.id} value={option.id}>{option.name}</option>
 									))}
 								</select>,
+								true,
 							)}
 							{field("First Name", text("firstName", "First Name", true), true)}
 							{field("Last Name", text("lastName", "Last Name", true), true)}

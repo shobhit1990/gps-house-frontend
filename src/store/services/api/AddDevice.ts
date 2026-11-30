@@ -31,7 +31,8 @@ const normalizeDevice = (record: DeviceApiRecord): Device => {
 		externalId: String(record.externalId ?? record.id ?? ""),
 		active: !inactive,
 		status: inactive ? Status.INACTIVE : Status.ACTIVE,
-		reason: normalizeReason(record.reason),
+		/** Reason only applies while inactive; drop it when response says Active. */
+		reason: inactive ? normalizeReason(record.reason) : "",
 	};
 };
 
@@ -83,15 +84,18 @@ export const deviceApi = api.injectEndpoints({
 			Device,
 			{ externalId: string; status: Status; reason?: string }
 		>({
-			query: ({ externalId, status, reason }) => ({
-				url: `/device/update/${encodeURIComponent(externalId)}`,
-				method: "PUT",
-				/** Backend list/UI rely on `active` as well as `status`. */
-				body: statusChangeBody(status, reason, {
-					active: status === Status.ACTIVE,
-					...(reason?.trim() ? { reason: reason.trim() } : {}),
-				}),
-			}),
+			query: ({ externalId, status, reason }) => {
+				const nextReason =
+					status === Status.INACTIVE ? (reason?.trim() ?? "") : "";
+				return {
+					url: `/device/update/${encodeURIComponent(externalId)}`,
+					method: "PUT",
+					/** Backend rejects `active`; only status + reason are allowed. */
+					body: statusChangeBody(status, nextReason, {
+						reason: nextReason,
+					}),
+				};
+			},
 			transformResponse: (response: ApiEnvelope<DeviceApiRecord>) =>
 				normalizeDevice(requireResponse(response, "device")),
 			invalidatesTags: (_result, _error, { externalId }) => [

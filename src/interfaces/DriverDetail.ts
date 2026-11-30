@@ -3,8 +3,8 @@ import type { Status } from "@/enums/Status";
 export interface CreateDriverDetailRequest {
 	client: string;
 	transporter: string;
-	/** Vehicle externalId / id when assigned. */
-	vehicle?: string;
+	/** Vehicle externalId / id from vehicle master (required). */
+	vehicle: string;
 	firstName: string;
 	lastName: string;
 	deviceId: string;

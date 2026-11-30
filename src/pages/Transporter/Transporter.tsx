@@ -21,7 +21,6 @@ import {
 import {
 	useDeleteTransporterMutation,
 	useGetTransportersQuery,
-	useUpdateTransporterMutation,
 	useUpdateTransporterStatusMutation,
 } from "@/store/services/api/Transporter";
 
@@ -152,10 +151,8 @@ export default function Transporter() {
 	const { data: clientMaster = [] } = useGetClientMasterQuery();
 	const { data: languages = [] } = useGetLanguagesQuery();
 	const [deleteTransporter, { isLoading: isDeleting }] = useDeleteTransporterMutation();
-	const [updateTransporter, { isLoading: isUpdatingTransporter }] = useUpdateTransporterMutation();
-	const [updateTransporterStatus, { isLoading: isUpdatingStatusMutation }] =
+	const [updateTransporterStatus, { isLoading: isUpdatingStatus }] =
 		useUpdateTransporterStatusMutation();
-	const isUpdatingStatus = isUpdatingTransporter || isUpdatingStatusMutation;
 	const [pendingStatusTransporter, setPendingStatusTransporter] = useState<TransporterRecord | null>(null);
 	const [pendingDelete, setPendingDelete] = useState<TransporterRecord | null>(null);
 	const [selectedStatus, setSelectedStatus] = useState<Status>(Status.INACTIVE);
@@ -341,47 +338,13 @@ export default function Transporter() {
 			return;
 		}
 		const reason = selectedStatus === Status.INACTIVE ? statusReason.trim() : "";
-		const source = transporterList.find(
-			(item) => item.externalId === pendingStatusTransporter.id || String(item.id) === pendingStatusTransporter.id,
-		);
 		try {
-			// Prefer full update (Client-style) so backend required fields are preserved.
-			if (source) {
-				await updateTransporter({
-					externalId: pendingStatusTransporter.id,
-					body: {
-						userName: source.userName,
-						companyName: source.companyName,
-						client: source.client,
-						timezone: source.timezone,
-						inactiveTime: source.inactiveTime,
-						language: source.language,
-						name: source.name,
-						email: source.email,
-						phone: source.phone,
-						address: source.address,
-						subscriptionStartDate: source.subscriptionStartDate,
-						subscriptionDueDate: source.subscriptionDueDate,
-						subscriptionExtendDate: source.subscriptionExtendDate,
-						subscriptionExpiryCount: source.subscriptionExpiryCount,
-						maximumRadiusForNearestPOI: source.maximumRadiusForNearestPOI,
-						minimumDistanceForAddress: source.minimumDistanceForAddress,
-						dataRestriction: source.dataRestriction,
-						overwriteSubscription: source.overwriteSubscription,
-						inactiveAfterExpiry: source.inactiveAfterExpiry,
-						roles: source.roles,
-						active: selectedStatus === Status.ACTIVE,
-						status: selectedStatus,
-						reason,
-					},
-				}).unwrap();
-			} else {
-				await updateTransporterStatus({
-					externalId: pendingStatusTransporter.id,
-					status: selectedStatus,
-					reason,
-				}).unwrap();
-			}
+			// Status-only payload — avoid re-sending unresolved client refs from getAll.
+			await updateTransporterStatus({
+				externalId: pendingStatusTransporter.id,
+				status: selectedStatus,
+				reason,
+			}).unwrap();
 			toast.success(
 				`${pendingStatusTransporter.username || "Transporter"} is now ${statusLabel(selectedStatus).toLowerCase()}.`,
 			);

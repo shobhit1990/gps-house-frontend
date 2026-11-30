@@ -78,7 +78,7 @@ const normalizeDriverDetail = (record: DriverDetailApiRecord): DriverDetail => (
 	clientName: asPartyName(record.client),
 	transporter: asId(record.transporter),
 	transporterName: asPartyName(record.transporter),
-	vehicle: asId(record.vehicle) || undefined,
+	vehicle: asId(record.vehicle) || "",
 	vehicleName: asVehicleName(record.vehicle),
 	licenseToDrive: Array.isArray(record.licenseToDrive) ? record.licenseToDrive : [],
 	geofences: Array.isArray(record.geofences) ? record.geofences : [],

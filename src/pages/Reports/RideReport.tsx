@@ -315,7 +315,7 @@ export default function RideReport() {
 		placeholder: string;
 		options: { id: string; name: string }[];
 	}) => (
-		<label className="relative block min-w-0 flex-1 sm:max-w-[150px]">
+		<label className="relative block min-w-0">
 			<span className="sr-only">{label}</span>
 			<select
 				id={id}
@@ -331,7 +331,7 @@ export default function RideReport() {
 					</option>
 				))}
 			</select>
-			<ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+			<ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 		</label>
 	);
 
@@ -391,7 +391,7 @@ export default function RideReport() {
 					aria-label="Ride report filters"
 					className={`mb-4 rounded-xl border p-3 shadow-[0_24px_80px_rgba(0,0,0,0.18)] sm:p-4 ${isDark ? "border-white/[0.09] bg-gradient-to-br from-[#0b1835]/95 via-[#08142e]/95 to-[#10102d]/90" : "border-slate-200 bg-white/90"}`}
 				>
-					<div className="flex flex-col gap-2 xl:flex-row xl:items-center">
+					<div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,1.4fr)_auto]">
 						<SelectField
 							id="ride-report-client"
 							label="Client"
@@ -436,7 +436,7 @@ export default function RideReport() {
 							emptyText="No vehicles"
 							isDark={isDark}
 						/>
-						<label className="relative block min-w-0 flex-1 sm:max-w-[130px]">
+						<label className="relative block min-w-0">
 							<span className="sr-only">Duration</span>
 							<select
 								id="ride-report-duration"
@@ -452,17 +452,17 @@ export default function RideReport() {
 									</option>
 								))}
 							</select>
-							<ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+							<ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 						</label>
 						<div
-							className={`flex h-10 min-w-0 flex-1 items-center gap-1.5 rounded-lg border px-2 sm:max-w-[280px] ${isDark ? "border-white/[0.08] bg-[#03091c]/65" : "border-slate-200 bg-white"}`}
+							className={`flex h-10 min-w-0 items-center gap-2 rounded-lg border px-2 ${isDark ? "border-white/[0.08] bg-[#03091c]/65" : "border-slate-200 bg-white"}`}
 						>
 							<input
 								type="datetime-local"
 								aria-label="From date"
 								value={from}
 								onChange={(event) => setFrom(event.target.value)}
-								className={`h-8 min-w-0 flex-1 bg-transparent text-[10px] outline-none ${isDark ? "text-slate-300 [color-scheme:dark]" : "text-slate-700"}`}
+								className={`h-8 min-w-0 flex-1 bg-transparent text-[11px] outline-none ${isDark ? "text-slate-300 [color-scheme:dark]" : "text-slate-700"}`}
 							/>
 							<span className="text-slate-500">-</span>
 							<input
@@ -470,16 +470,16 @@ export default function RideReport() {
 								aria-label="To date"
 								value={to}
 								onChange={(event) => setTo(event.target.value)}
-								className={`h-8 min-w-0 flex-1 bg-transparent text-[10px] outline-none ${isDark ? "text-slate-300 [color-scheme:dark]" : "text-slate-700"}`}
+								className={`h-8 min-w-0 flex-1 bg-transparent text-[11px] outline-none ${isDark ? "text-slate-300 [color-scheme:dark]" : "text-slate-700"}`}
 							/>
 						</div>
 						<button
 							type="button"
 							onClick={() => void applyFilters()}
 							disabled={isFetching}
-							className={`h-10 shrink-0 rounded-lg border px-4 text-[12px] font-semibold transition disabled:opacity-60 ${isDark ? "border-cyan-300/25 bg-cyan-300/[0.10] text-cyan-100 hover:bg-cyan-300/[0.16]" : "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100"}`}
+							className={`h-10 rounded-lg border px-5 text-[12px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${isDark ? "border-cyan-300/25 bg-cyan-300/[0.10] text-cyan-100 hover:bg-cyan-300/[0.16]" : "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100"}`}
 						>
-							{isFetching ? "Loading…" : "Search"}
+							{isFetching ? "Searching..." : "Search"}
 						</button>
 					</div>
 				</section>

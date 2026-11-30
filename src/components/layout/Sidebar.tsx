@@ -33,7 +33,7 @@ const navMenus: NavMenu[] = [
   { label: "Reports", icon: BarChart3, children: ["Coin Banking", "Distance Report", "Driver Assignment Report", "Expense Report", "Geofence Report", "Google Map Api Record", "Idle Summary Report", "POI Report", "Register Mobile Report", "Ride Report", "Send Command Logs", "Sensor Report", "Sim Tracking Report", "Speed vs Distance", "Status Report", "Stoppage Summary Report", "Subscription Changed Report", "Subscription Expired Report", "Travel Summary Report", "Vehicle Log Report"] },
   { label: "Alerts", icon: Bell, children: ["Add Alerts", "Notification List", "Service & Maintenance", "Parked Scheduler", "Announcement"] },
   { label: "Settings", icon: Settings, to: "/settings", children: [] },
-  { label: "Support", icon: Video, children: ["Raise Ticket", "Answer Tickets", "Policy"] },
+  { label: "Support", icon: Video, children: ["Raise Ticket", "Answer Tickets", "Policy", "Contact"] },
   { label: "Access Management", icon: Contact, children: ["Access Management"] },
 ];
 
@@ -89,6 +89,7 @@ const menuRoutes: Record<string, string> = {
   "Support/Raise Ticket": "/raise-ticket",
   "Support/Answer Tickets": "/answer-tickets",
   "Support/Policy": "/policy",
+  "Support/Contact": "/contact",
 };
 
 const routeFor = (...labels: string[]) => menuRoutes[labels.join("/")];
@@ -190,7 +191,7 @@ export function Sidebar({ onLogout }: { onLogout: () => void }) {
   };
 
   return (
-    <header className="sticky top-0 z-[600] border-b border-slate-200/80 bg-white/80 px-4 shadow-[0_2px_18px_rgba(15,23,42,0.06)] backdrop-blur-2xl dark:border-white/[0.08] dark:bg-[#050d22]/95 dark:shadow-none sm:px-6 lg:px-7">
+    <header className="sticky top-0 z-[750] border-b border-slate-200/80 bg-white/80 px-4 shadow-[0_2px_18px_rgba(15,23,42,0.06)] backdrop-blur-2xl dark:border-white/[0.08] dark:bg-[#050d22]/95 dark:shadow-none sm:px-6 lg:px-7">
       <div className="mx-auto flex min-h-[76px] max-w-[1900px] items-center gap-4">
         <a href="#overview" className="flex shrink-0 items-center gap-2.5" aria-label="GPS Fleet home">
           <img

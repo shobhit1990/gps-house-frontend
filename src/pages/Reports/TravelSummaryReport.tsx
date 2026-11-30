@@ -220,18 +220,22 @@ export default function TravelSummaryReport() {
 				const text = displayText(value);
 				return text === "—" ? fallback : text;
 			};
-			setRows(
-				data.map((row, index) => ({
-					...row,
-					id: row.id || `${vehicleParam}-${index}`,
-					vehicle: asField(row.vehicle),
-					startAddress: asField(row.startAddress),
-					endAddress: asField(row.endAddress),
-				})),
-			);
+			const nextRows = data.map((row, index) => ({
+				...row,
+				id: row.id || `${vehicleParam}-${index}`,
+				vehicle: asField(row.vehicle),
+				startAddress: asField(row.startAddress),
+				endAddress: asField(row.endAddress),
+			}));
+			setRows(nextRows);
 			setSearched(true);
 			setOpenMenu(null);
 			setPage(0);
+			if (nextRows.length === 0) {
+				toast.message("No travel summaries for this range.");
+			} else {
+				toast.success("Travel summary report loaded");
+			}
 		} catch (error) {
 			toast.error(apiErrorMessage(error, "Could not load travel summary report."));
 		}

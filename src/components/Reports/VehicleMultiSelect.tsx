@@ -108,7 +108,7 @@ export function VehicleMultiSelect({
 	);
 
 	const menuClass = cn(
-		"absolute left-0 top-12 z-40 w-full min-w-[200px] overflow-hidden rounded-xl border shadow-[0_18px_40px_rgba(0,0,0,0.4)]",
+		"absolute left-0 top-12 z-[60] w-full min-w-[200px] overflow-hidden rounded-xl border shadow-[0_18px_40px_rgba(0,0,0,0.4)]",
 		isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white",
 	);
 

@@ -18,6 +18,7 @@ export * from "./BillingDetails";
 export * from "./Technician";
 export * from "./JobSheet";
 export * from "./Policy";
+export * from "./ContactUs";
 export * from "./Group";
 export * from "./User";
 export * from "./AddDevice";

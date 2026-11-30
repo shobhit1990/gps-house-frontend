@@ -207,7 +207,7 @@ export default function DriverDetails() {
 		const body: CreateDriverDetailRequest = {
 			client: values.client,
 			transporter: values.transporter,
-			...(values.vehicle ? { vehicle: values.vehicle } : {}),
+			vehicle: values.vehicle,
 			firstName: values.firstName,
 			lastName: values.lastName,
 			deviceId: values.deviceId,

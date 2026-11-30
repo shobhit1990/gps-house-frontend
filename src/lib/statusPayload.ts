@@ -4,8 +4,12 @@ export function statusChangeBody(
   record?: Record<string, unknown>,
 ) {
   const payload: Record<string, unknown> = { ...record, status };
-  if (status.toLowerCase() === "inactive" && reason?.trim()) {
+  const normalized = status.toLowerCase();
+  if (normalized === "inactive" && reason?.trim()) {
     payload.reason = reason.trim();
+  } else if (normalized === "active" && !("reason" in payload)) {
+    // Clear stale inactive reason when activating (unless caller set reason).
+    payload.reason = "";
   }
   return payload;
 }

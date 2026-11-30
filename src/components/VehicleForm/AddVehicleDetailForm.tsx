@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTheme } from "next-themes";
 import { X } from "lucide-react";
+import { OwnedBy, ownedByLabels } from "@/enums/OwnedBy";
 import type { MasterOption } from "@/interfaces/EntityMaster";
 import { useGetClientMasterQuery, useGetTransporterMasterQuery, useGetVehicleMasterQuery } from "@/store/services/api/Master";
 import { ServiceMaintenanceForm, type ServiceMaintenanceHandle, type ServiceMaintenanceValues } from "@/components/VehicleForm/ServiceMaintenanceForm";
@@ -31,8 +32,10 @@ type AddVehicleDetailFormProps = {
 const tabs = ["Add Vehicle Detail", "Service And Maintenance"] as const;
 type DetailTab = (typeof tabs)[number];
 
-/** Backend accepts only these values for ownedBy. */
-const ownedByOptions = ["market", "example"];
+const ownedByOptions = Object.values(OwnedBy).map((value) => ({
+	id: value,
+	name: ownedByLabels[value],
+}));
 const bodyOptions = ["Lowbed", "Open", "Container", "Trailer"];
 
 const today = () => {

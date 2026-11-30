@@ -2,6 +2,7 @@ import {useEffect, useMemo, useState, useRef} from "react";
 import { useCloseOnOutsideClick } from "@/hooks/useCloseOnOutsideClick";
 import { useTheme } from "next-themes";
 import { ArrowUpDown, ChevronDown, Columns3, Loader2, RefreshCw, Search } from "lucide-react";
+import { toast } from "sonner";
 import { EmptyTableRow, TableFooter } from "@/components/Alert/AlertTable";
 import {
 	cardClass,
@@ -53,6 +54,7 @@ export default function NotificationList() {
 	const [hiddenColumns, setHiddenColumns] = useState<ColumnKey[]>([]);
 	const [showColumns, setShowColumns] = useState(false);
 	const columnVisibilityRef = useRef<HTMLDivElement>(null);
+	const notifySearchRef = useRef(false);
 	useCloseOnOutsideClick(columnVisibilityRef, showColumns, () => setShowColumns(false));
 	const [sortKey, setSortKey] = useState<ColumnKey>("sn");
 	const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -74,6 +76,17 @@ export default function NotificationList() {
 		error: notificationsQueryError,
 		refetch,
 	} = useGetNotificationListQuery(applied ?? {}, { skip: !applied });
+
+	useEffect(() => {
+		if (!notifySearchRef.current || !applied || notificationsLoading || notificationsFetching) return;
+		notifySearchRef.current = false;
+		if (notificationsError) return;
+		if (rows.length === 0) {
+			toast.message("No notifications for this filter.");
+		} else {
+			toast.success("Notification list loaded");
+		}
+	}, [applied, notificationsError, notificationsFetching, notificationsLoading, rows]);
 
 	const transporters = useMemo(() => {
 		if (!client) return [];
@@ -162,6 +175,7 @@ export default function NotificationList() {
 			return;
 		}
 		setFilterError("");
+		notifySearchRef.current = true;
 		setApplied({
 			client,
 			...(transporter ? { transporter } : {}),

@@ -68,7 +68,7 @@ export function vehicleToFormValues(vehicle: Vehicle): FormValues {
         remark2: stringOrEmpty(record.remark2),
         parkingViolationAlarm: boolFlag(record.parkingViolationAlarmOnIgnitionOn),
         ownerName: stringOrEmpty(record.ownerName),
-        // Keep API enum values lowercase (market | example).
+        // Keep API enum values lowercase (market | own).
         ownedBy: stringOrEmpty(record.ownedBy).toLowerCase(),
         vehicleBrand: stringOrEmpty(record.vehicleBrand),
         vehicleModel: stringOrEmpty(record.vehicleModel),

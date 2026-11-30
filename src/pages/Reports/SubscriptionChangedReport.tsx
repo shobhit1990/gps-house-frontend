@@ -151,6 +151,11 @@ export default function SubscriptionChangedReport() {
 			setRows(matched);
 			setSearched(true);
 			setPage(0);
+			if (matched.length === 0) {
+				toast.message("No subscription changes for this filter.");
+			} else {
+				toast.success("Subscription changed report loaded");
+			}
 		} catch (error) {
 			console.error("Failed to load subscription changed report.", error);
 			toast.error(apiErrorMessage(error, "Could not load subscription changed report."));
