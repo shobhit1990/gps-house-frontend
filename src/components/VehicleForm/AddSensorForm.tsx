@@ -390,7 +390,7 @@ export function AddSensorForm({ onClose, onSubmit }: AddSensorFormProps) {
 							)}
 						</div>
 
-						<footer className={`flex shrink-0 justify-end gap-2 border-t px-5 py-3 ${
+						<footer className={`flex shrink-0 flex-col-reverse items-stretch gap-2 border-t px-4 py-3 sm:flex-row sm:flex-wrap sm:justify-end sm:px-5 ${
 							isDark ? "border-white/[0.08] bg-[#08142e]/70" : "border-slate-200 bg-white"
 						}`}>
 							<button type="button" onClick={resetForm} className={`h-9 rounded-lg border px-4 text-xs font-medium transition ${

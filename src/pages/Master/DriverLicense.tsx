@@ -10,6 +10,7 @@ import { AddLicenseDialog } from "@/components/Master/AddLicenseDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { Status, StatusFilter, statusFilters, statusLabel } from "@/enums/Status";
 import type { License } from "@/interfaces/License";
+import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { useDeleteLicenseMutation, useGetLicensesQuery, useUpdateLicenseStatusMutation } from "@/store/services/api/License";
 
@@ -152,17 +153,8 @@ export default function DriverLicense() {
 		}
 	};
 
-	const iconButtonClass = (tone: "neutral" | "violet" | "rose") => {
-		const tones = {
-			neutral: isDark ? "border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-cyan-300/25 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-300 hover:text-cyan-700",
-			violet: isDark ? "border-violet-300/20 bg-violet-300/[0.08] text-violet-200 hover:bg-violet-300/[0.16]" : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100",
-			rose: isDark ? "border-rose-300/20 bg-rose-400/[0.06] text-rose-300 hover:bg-rose-400/[0.15]" : "border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100",
-		};
-		return `flex h-8 w-8 items-center justify-center rounded-lg border transition ${tones[tone]}`;
-	};
-
 	return (
-		<div className={`relative min-h-screen overflow-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"}`}>
+		<div className={`relative min-h-screen overflow-x-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-white text-slate-900"}`}>
 			<div className="pointer-events-none fixed inset-0 overflow-hidden">
 				<div className="absolute -left-52 -top-56 h-[620px] w-[620px] rounded-full bg-violet-700/[0.12] blur-[160px]" />
 				<div className="absolute right-[-200px] top-[10%] h-[600px] w-[600px] rounded-full bg-cyan-500/[0.08] blur-[170px]" />
@@ -170,12 +162,12 @@ export default function DriverLicense() {
 			<Sidebar onLogout={logout} />
 
 			<main className="relative mx-auto max-w-[1900px] px-4 pb-8 pt-6 sm:px-6 lg:px-7 lg:pt-7">
-				<section className="mb-5 flex items-center justify-between">
+				<section className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 					<div>
 						<p className={`mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] ${isDark ? "text-cyan-200/70" : "text-cyan-700"}`}>Master</p>
 						<div className="flex items-center gap-3">
 							<h1 className={`text-xl font-semibold tracking-tight sm:text-2xl ${isDark ? "text-white" : "text-slate-900"}`}>Driver License</h1>
-							<span className={`rounded-full border px-2.5 py-1 text-[10px] ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300" : "border-slate-200 bg-white text-slate-600"}`}>{licenses.length} records</span>
+							<span className={`rounded-full border px-2.5 py-1 text-[10px] ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300" : "border-slate-200 bg-slate-50 text-slate-600"}`}>{licenses.length} records</span>
 						</div>
 					</div>
 					<button type="button" onClick={() => void refetch()} disabled={isFetching} aria-label="Refresh licenses" className={`flex h-9 w-9 items-center justify-center rounded-lg border disabled:opacity-60 ${isDark ? "border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
@@ -226,7 +218,7 @@ export default function DriverLicense() {
 						</div>
 					</div>
 
-					<div className="overflow-x-auto">
+					<div className="app-table-scroll">
 						<table className="w-full min-w-[640px] border-collapse text-left">
 							<thead>
 								<tr className={`border-b text-[9px] font-semibold uppercase tracking-[0.12em] ${isDark ? "border-white/[0.08] bg-white/[0.025] text-slate-400" : "border-slate-200 bg-slate-50 text-slate-600"}`}>
@@ -259,13 +251,13 @@ export default function DriverLicense() {
 										))}
 										<td className="px-4 py-2.5">
 											<div className="flex items-center justify-center gap-2">
-												<button type="button" title="Edit license" aria-label={`Edit ${item.license}`} onClick={() => openDialog(item)} className={iconButtonClass("neutral")}>
+												<button type="button" title="Edit license" aria-label={`Edit ${item.license}`} onClick={() => openDialog(item)} className={actionIconButtonClass(isDark, "cyan")}>
 													<Pencil className="h-3.5 w-3.5" />
 												</button>
-												<button type="button" title="Change status" aria-label={`Change status of ${item.license}`} onClick={() => { setSelectedStatus(item.status === Status.ACTIVE ? Status.INACTIVE : Status.ACTIVE); setReason(""); setPendingAction({ type: "status", license: item }); }} className={iconButtonClass("violet")}>
+												<button type="button" title="Change status" aria-label={`Change status of ${item.license}`} onClick={() => { setSelectedStatus(item.status === Status.ACTIVE ? Status.INACTIVE : Status.ACTIVE); setReason(""); setPendingAction({ type: "status", license: item }); }} className={actionIconButtonClass(isDark, "violet")}>
 													<Power className="h-3.5 w-3.5" />
 												</button>
-												<button type="button" title="Delete license" aria-label={`Delete ${item.license}`} onClick={() => setPendingAction({ type: "delete", license: item })} className={iconButtonClass("rose")}>
+												<button type="button" title="Delete license" aria-label={`Delete ${item.license}`} onClick={() => setPendingAction({ type: "delete", license: item })} className={actionIconButtonClass(isDark, "rose")}>
 													<Trash2 className="h-3.5 w-3.5" />
 												</button>
 											</div>

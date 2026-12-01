@@ -296,7 +296,7 @@ export function DashboardFilterDialog({
 				</div>
 
 				<footer
-					className={`flex shrink-0 items-center justify-end gap-2 border-t px-5 py-3 ${
+					className={`flex shrink-0 flex-col-reverse items-stretch gap-2 border-t px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-5 ${
 						isDark ? "border-white/[0.08] bg-[#08142e]/70" : "border-slate-200 bg-white"
 					}`}
 				>

@@ -62,7 +62,7 @@ export function ToggleRow({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white/80 px-4 py-3 dark:border-white/[0.08] dark:bg-[#03091c]/40">
+    <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white/80 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 dark:border-white/[0.08] dark:bg-[#03091c]/40">
       <div className="min-w-0">
         <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{label}</p>
         {hint && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{hint}</p>}

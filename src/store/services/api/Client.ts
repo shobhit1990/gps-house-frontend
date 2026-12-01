@@ -88,6 +88,7 @@ export const clientApi = api.injectEndpoints({
 export const {
   useGetClientsQuery,
   useGetClientByIdQuery,
+  useLazyGetClientByIdQuery,
   useCreateClientMutation,
   useUpdateClientMutation,
   useDeleteClientMutation,

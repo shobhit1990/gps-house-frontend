@@ -31,6 +31,7 @@ import { PaymentDetailsType, toPaymentDetailsType } from "@/enums/PaymentDetails
 import { paymentTermLabel } from "@/enums/PaymentTerm";
 import { Status, statusLabel } from "@/enums/Status";
 import type { PaymentDetails } from "@/interfaces/PaymentDetails";
+import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { useGetTransporterMasterQuery, useGetVehicleMasterQuery } from "@/store/services/api/Master";
 import {
@@ -317,7 +318,7 @@ export default function Payment() {
 						disabled={isLoadingPayment || !row.externalId}
 						aria-label="Edit payment"
 						title="Edit payment"
-						className={`flex h-8 w-8 items-center justify-center rounded-lg border transition disabled:opacity-50 ${isDark ? "border-cyan-300/20 bg-cyan-300/[0.08] text-cyan-100 hover:bg-cyan-300/[0.14]" : "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100"}`}
+						className={actionIconButtonClass(isDark, "cyan")}
 					>
 						<Pencil className="h-3.5 w-3.5" />
 					</button>
@@ -327,7 +328,7 @@ export default function Payment() {
 						disabled={isUpdatingStatus || !row.externalId}
 						aria-label="Change status"
 						title="Change status"
-						className={`flex h-8 w-8 items-center justify-center rounded-lg border transition disabled:opacity-50 ${isDark ? "border-amber-300/20 bg-amber-300/[0.08] text-amber-100 hover:bg-amber-300/[0.14]" : "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"}`}
+						className={actionIconButtonClass(isDark, "violet")}
 					>
 						<Power className="h-3.5 w-3.5" />
 					</button>
@@ -337,7 +338,7 @@ export default function Payment() {
 						disabled={isDeleting || !row.externalId}
 						aria-label="Delete payment"
 						title="Delete payment"
-						className={`flex h-8 w-8 items-center justify-center rounded-lg border transition disabled:opacity-50 ${isDark ? "border-rose-300/20 bg-rose-300/[0.08] text-rose-200 hover:bg-rose-300/[0.14]" : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"}`}
+						className={actionIconButtonClass(isDark, "rose")}
 					>
 						<Trash2 className="h-3.5 w-3.5" />
 					</button>
@@ -389,7 +390,7 @@ export default function Payment() {
 	};
 
 	return (
-		<div className={`relative min-h-screen overflow-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"}`}>
+		<div className={`relative min-h-screen overflow-x-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-white text-slate-900"}`}>
 			<div className="pointer-events-none fixed inset-0 overflow-hidden">
 				<div className="absolute -left-52 -top-56 h-[620px] w-[620px] rounded-full bg-violet-700/[0.12] blur-[160px]" />
 				<div className="absolute right-[-200px] top-[10%] h-[600px] w-[600px] rounded-full bg-cyan-500/[0.08] blur-[170px]" />
@@ -402,10 +403,12 @@ export default function Payment() {
 						<p className={`mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] ${isDark ? "text-cyan-200/70" : "text-cyan-700"}`}>
 							<Activity className="h-3.5 w-3.5" /> Fleet operations
 						</p>
-						<h1 className={`text-xl font-semibold tracking-tight sm:text-2xl ${isDark ? "text-white" : "text-slate-900"}`}>
-							Payment Detail
-						</h1>
-						<p className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-600"}`}>{rows.length} payments</p>
+						<div className="flex items-center gap-3">
+							<h1 className={`text-xl font-semibold tracking-tight sm:text-2xl ${isDark ? "text-white" : "text-slate-900"}`}>
+								Payment Detail
+							</h1>
+							<span className={`rounded-full border px-2.5 py-1 text-[10px] ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300" : "border-slate-200 bg-slate-50 text-slate-600"}`}>{rows.length} records</span>
+						</div>
 					</div>
 					<button
 						type="button"
@@ -444,7 +447,7 @@ export default function Payment() {
 										className={`h-9 w-full rounded-md border px-3 text-xs outline-none ${isDark ? "border-white/[0.10] bg-[#03091c]/70 text-white placeholder:text-slate-600 focus:border-cyan-300/35" : "border-slate-200 bg-white text-slate-900 focus:border-cyan-400"}`}
 									/>
 								</div>
-								<div className={`grid grid-cols-2 border-y text-[11px] ${isDark ? "border-white/[0.08]" : "border-slate-200"}`}>
+								<div className={`grid grid-cols-1 border-y text-[11px] sm:grid-cols-2 ${isDark ? "border-white/[0.08]" : "border-slate-200"}`}>
 									<button
 										type="button"
 										onClick={() => setSelectedTransporters((current) => [...new Set([...current, ...visibleTransporters])])}
@@ -499,7 +502,7 @@ export default function Payment() {
 
 				<section className={`overflow-hidden rounded-xl border shadow-[0_24px_80px_rgba(0,0,0,0.24)] ${isDark ? "border-white/[0.09] bg-gradient-to-br from-[#0b1835]/95 via-[#08142e]/95 to-[#10102d]/90" : "border-slate-200 bg-white/90 shadow-[0_20px_50px_rgba(15,23,42,0.06)]"}`}>
 					<div className={`flex flex-col gap-3 border-b p-3 sm:p-4 xl:flex-row xl:items-center xl:justify-between ${isDark ? "border-white/[0.07] bg-gradient-to-r from-cyan-300/[0.035] via-transparent to-violet-400/[0.04]" : "border-slate-200 bg-gradient-to-r from-cyan-50 via-white to-violet-50"}`}>
-						<label className="relative block min-w-0 sm:w-[300px]">
+						<label className="relative block w-full min-w-0 sm:w-[300px]">
 							<Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${isDark ? "text-cyan-200/50" : "text-cyan-600/70"}`} />
 							<input
 								type="search"
@@ -581,7 +584,7 @@ export default function Payment() {
 						</div>
 					</div>
 
-					<div className="overflow-x-auto">
+					<div className="app-table-scroll">
 						<table className="w-full min-w-[1280px] border-collapse text-left">
 							<thead>
 								<tr className={`border-b text-[9px] font-semibold uppercase tracking-[0.12em] ${isDark ? "border-white/[0.08] bg-white/[0.025] text-slate-500" : "border-slate-200 bg-slate-50 text-slate-600"}`}>
@@ -711,7 +714,7 @@ export default function Payment() {
 			/>
 
 			{pendingStatusPayment ? (
-				<div className="fixed inset-0 z-[820] flex items-center justify-center p-4">
+				<div className="fixed inset-0 z-[820] flex items-center justify-center p-2 sm:p-4">
 					<button
 						type="button"
 						aria-label="Close status dialog"

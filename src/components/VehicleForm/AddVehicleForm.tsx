@@ -958,7 +958,7 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
             <form
                 onSubmit={handleSubmit}
                 noValidate
-                className={`flex max-h-[96vh] w-full max-w-[1160px] flex-col overflow-hidden rounded-2xl border shadow-[0_24px_80px_rgba(0,0,0,0.5)] ${
+                className={`app-dialog-panel flex w-full max-w-[1160px] flex-col overflow-hidden rounded-2xl border shadow-[0_24px_80px_rgba(0,0,0,0.5)] ${
                     isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"
                 }`}
                 aria-labelledby="vehicle-add-title"
@@ -1258,10 +1258,22 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
                     )}
                 </div>
 
-                <footer className={`flex shrink-0 items-center justify-end gap-3 border-t px-5 py-3 ${
+                <footer className={`flex shrink-0 flex-col-reverse items-stretch gap-2 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-end sm:gap-3 sm:px-5 ${
                     isDark ? "border-white/[0.08] bg-[#08142e]/70" : "border-slate-200 bg-white"
                 }`}>
                     <div className="flex gap-2">
+                        {isEditMode ? (
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                disabled={isSaving}
+                                className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition disabled:opacity-60 ${
+                                    isDark ? "border-white/[0.08] text-slate-300 hover:bg-white/[0.04]" : "border-slate-200 text-slate-700 hover:bg-slate-50"
+                                }`}
+                            >
+                                Close
+                            </button>
+                        ) : null}
                         <button type="submit" disabled={isSaving || loadingTransporter || loadingVehicle || (activeTab === "Transporter" && !showTransporterForm) || (activeTab === "Add Device" && !selectedDeviceId)} className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-4 text-[12px] font-semibold transition disabled:opacity-60 ${
                             isDark ? "border-cyan-300/25 bg-cyan-300/[0.10] text-cyan-100 hover:bg-cyan-300/[0.16]" : "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100"
                         }`}>

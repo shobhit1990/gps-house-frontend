@@ -111,7 +111,7 @@ export function AddRaisedTicket({ isDark, onClose, onSaved }: AddRaisedTicketPro
         role="dialog"
         aria-modal="true"
         aria-labelledby="raised-ticket-title"
-        className={`relative my-auto w-full max-w-[1100px] overflow-hidden rounded-2xl border shadow-[0_24px_80px_rgba(0,0,0,0.35)] ${
+        className={`relative app-dialog-panel my-auto w-full max-w-[1100px] overflow-hidden rounded-2xl border shadow-[0_24px_80px_rgba(0,0,0,0.35)] ${
           isDark ? "border-white/[0.10] bg-gradient-to-br from-[#0b1835] via-[#08142e] to-[#10102d]" : "border-slate-200 bg-white"
         }`}
       >

@@ -107,7 +107,7 @@ export function VehicleHistoryPanel({
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="app-table-scroll">
         <table className="w-full min-w-[980px] border-collapse text-left">
           <thead>
             <tr

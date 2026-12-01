@@ -273,7 +273,7 @@ export function TicketListPage({ variant }: { variant: TicketListVariant }) {
     : "border-slate-200 bg-slate-50 text-slate-600";
 
   return (
-    <div className={`relative min-h-screen overflow-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"}`}>
+    <div className={`relative min-h-screen overflow-x-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"}`}>
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="absolute -left-52 -top-56 h-[620px] w-[620px] rounded-full bg-violet-700/[0.12] blur-[160px]" />
         <div className="absolute right-[-200px] top-[10%] h-[600px] w-[600px] rounded-full bg-cyan-500/[0.08] blur-[170px]" />
@@ -304,8 +304,8 @@ export function TicketListPage({ variant }: { variant: TicketListVariant }) {
         </header>
 
         <section aria-label="Ticket filters" className={`mb-4 rounded-xl border p-3 ${panelClass}`}>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[220px] flex-1">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="relative w-full min-w-0 sm:min-w-[220px] sm:flex-1">
               <select
                 aria-label="Select ticket type"
                 value={ticketType}
@@ -402,7 +402,7 @@ export function TicketListPage({ variant }: { variant: TicketListVariant }) {
             ) : null}
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="app-table-scroll">
             <table className="w-full min-w-[1200px] border-collapse">
               <thead>
                 <tr className={tableHeadClass}>

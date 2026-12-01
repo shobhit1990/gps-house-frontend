@@ -217,10 +217,10 @@ function StatusChart({ rows }: { rows: StatusReportRow[] }) {
 			<p className="mb-6 text-center text-sm font-semibold tracking-wide text-white sm:text-base">
 				Status Bar Chart According to Status Type
 			</p>
-			<div className="overflow-x-auto">
+			<div className="app-table-scroll">
 				<div className="min-w-[760px]">
 					<div className="flex gap-3">
-						<div className="flex w-[92px] shrink-0 flex-col pb-8">
+						<div className="flex w-14 shrink-0 flex-col pb-8 sm:w-[92px]">
 							{bars.map((bar) => (
 								<div key={bar.day} className="flex h-12 items-center justify-end text-[11px] text-slate-300">
 									{bar.day}
@@ -541,7 +541,7 @@ export default function StatusReport() {
 
 	return (
 		<div
-			className={`relative min-h-screen overflow-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"}`}
+			className={`relative min-h-screen overflow-x-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-white text-slate-900"}`}
 		>
 			<div className="pointer-events-none fixed inset-0 overflow-hidden">
 				<div className="absolute -left-52 -top-56 h-[620px] w-[620px] rounded-full bg-violet-700/[0.12] blur-[160px]" />
@@ -759,7 +759,7 @@ export default function StatusReport() {
 							</div>
 						</div>
 					</div>
-					<div className="overflow-x-auto">
+					<div className="app-table-scroll">
 						<table className="w-full min-w-[1480px] border-collapse text-left">
 							<thead>
 								<tr

@@ -148,7 +148,7 @@ function ChartBlock({ title, description, isDark, children }: { title: string; d
 				</div>
 				<span className={`rounded-lg border px-2.5 py-1 text-[10px] font-medium ${isDark ? "border-cyan-300/20 bg-cyan-300/[0.08] text-cyan-100" : "border-cyan-200 bg-cyan-50 text-cyan-700"}`}>Daily</span>
 			</div>
-			<div className="h-[300px] w-full px-1 pb-2 pt-3 sm:h-[340px] sm:px-2">{children}</div>
+			<div className="h-[300px] w-full min-w-0 overflow-x-auto px-1 pb-2 pt-3 sm:h-[340px] sm:px-2">{children}</div>
 		</section>
 	);
 }
@@ -554,7 +554,7 @@ export default function AnalyticsDashboard() {
 				: "Select vehicle";
 
 	return (
-		<div className={`relative min-h-screen overflow-x-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"}`}>
+		<div className={`relative min-h-screen overflow-x-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-white text-slate-900"}`}>
 			<div className="pointer-events-none fixed inset-0 overflow-hidden">
 				<div className="absolute -left-52 -top-56 h-[620px] w-[620px] rounded-full bg-cyan-700/[0.10] blur-[160px]" />
 				<div className="absolute right-[-200px] top-[10%] h-[600px] w-[600px] rounded-full bg-cyan-500/[0.09] blur-[170px]" />
@@ -580,7 +580,7 @@ export default function AnalyticsDashboard() {
 				</header>
 
 				<form onSubmit={applyFilters} className={`${cardClass(isDark)} relative z-30 mb-5 overflow-visible p-4 sm:p-5`}>
-					<div className="mb-3 flex items-center justify-between gap-3">
+					<div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 						<div className="flex items-center gap-2">
 							<span className={`flex h-8 w-8 items-center justify-center rounded-lg border ${isDark ? "border-cyan-300/15 bg-cyan-300/[0.09] text-cyan-200" : "border-cyan-200 bg-cyan-50 text-cyan-700"}`}><CalendarDays className="h-4 w-4" /></span>
 							<div>
@@ -703,7 +703,7 @@ export default function AnalyticsDashboard() {
 									</p>
 								</div>
 							</div>
-							<div className="grid grid-cols-2 gap-3 sm:min-w-[320px]">
+							<div className="grid w-full grid-cols-2 gap-3 sm:w-auto sm:min-w-0">
 								<div className={`rounded-xl border px-3.5 py-3 ${isDark ? "border-white/[0.07] bg-[#03091c]/35" : "border-slate-200 bg-slate-50/80"}`}>
 									<p className={`flex items-center gap-1.5 text-[10px] font-medium ${isDark ? "text-slate-500" : "text-slate-500"}`}>
 										<Route className="h-3 w-3" /> Distance

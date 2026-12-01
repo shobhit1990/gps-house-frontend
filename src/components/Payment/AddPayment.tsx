@@ -19,10 +19,18 @@ type AddPaymentProps = {
 	onClose: () => void;
 	onSubmit: (values: PaymentFormValues) => void | Promise<void>;
 	initialValues?: PaymentDetails;
+	/** Prefill transporter (and type) when opening Add for a specific transporter. */
+	seedTransporterId?: string;
 	isSaving?: boolean;
 };
 
-export function AddPayment({ onClose, onSubmit, initialValues, isSaving = false }: AddPaymentProps) {
+export function AddPayment({
+	onClose,
+	onSubmit,
+	initialValues,
+	seedTransporterId = "",
+	isSaving = false,
+}: AddPaymentProps) {
 	const { data: transporterMaster = [], isLoading: transportersLoading } = useGetTransporterMasterQuery();
 	const { data: vehicleMaster = [], isLoading: vehiclesLoading } = useGetVehicleMasterQuery();
 	const { theme } = useTheme();
@@ -30,7 +38,20 @@ export function AddPayment({ onClose, onSubmit, initialValues, isSaving = false 
 	const titleId = useId();
 	const isEdit = Boolean(initialValues);
 
-	const [form, setForm] = useState<PaymentFormState>(emptyPaymentForm);
+	const seededForm = (): PaymentFormState => {
+		const base = emptyPaymentForm();
+		if (!seedTransporterId.trim()) return base;
+		const match = transporterMaster.find(
+			(item) => item.id === seedTransporterId || item.externalId === seedTransporterId,
+		);
+		return {
+			...base,
+			type: PaymentDetailsType.TRANSPORTER,
+			transporter: match?.id ?? seedTransporterId,
+		};
+	};
+
+	const [form, setForm] = useState<PaymentFormState>(seededForm);
 	const [formError, setFormError] = useState("");
 
 	const isVehicleType = form.type === PaymentDetailsType.VEHICLE;
@@ -51,7 +72,11 @@ export function AddPayment({ onClose, onSubmit, initialValues, isSaving = false 
 	};
 
 	const hydrate = (payment?: PaymentDetails) => {
-		setForm(payment ? formFromPayment(payment, transporterMaster, vehicleMaster) : emptyPaymentForm());
+		setForm(
+			payment
+				? formFromPayment(payment, transporterMaster, vehicleMaster)
+				: seededForm(),
+		);
 		setFormError("");
 	};
 
@@ -69,6 +94,12 @@ export function AddPayment({ onClose, onSubmit, initialValues, isSaving = false 
 		// Re-run when master loads so transporter/vehicle selects can resolve ids.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [initialValues, transporterMaster, vehicleMaster]);
+
+	useEffect(() => {
+		if (initialValues) return;
+		hydrate();
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [seedTransporterId, transporterMaster]);
 
 	useEffect(() => {
 		if (!form.vehicle) return;
@@ -128,7 +159,7 @@ export function AddPayment({ onClose, onSubmit, initialValues, isSaving = false 
 	};
 
 	return (
-		<div className="fixed inset-0 z-[800] flex items-center justify-center p-4 sm:p-6">
+		<div className="fixed inset-0 z-[800] flex items-center justify-center p-2 sm:p-4">
 			<button
 				type="button"
 				aria-label="Close payment form"
@@ -142,7 +173,7 @@ export function AddPayment({ onClose, onSubmit, initialValues, isSaving = false 
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby={titleId}
-				className={`relative flex max-h-[92vh] w-full max-w-[1040px] flex-col overflow-hidden rounded-2xl border shadow-[0_30px_80px_rgba(0,0,0,0.45)] ${isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"}`}
+				className={`relative app-dialog-panel flex w-full max-w-[1040px] flex-col overflow-hidden rounded-2xl border shadow-[0_30px_80px_rgba(0,0,0,0.45)] ${isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"}`}
 			>
 				<header className={`flex h-[52px] shrink-0 items-center justify-between border-b px-5 ${isDark ? "border-white/[0.08] bg-[#08142e] text-white" : "border-slate-200 bg-white text-slate-900"}`}>
 					<div>
@@ -274,7 +305,7 @@ export function AddPayment({ onClose, onSubmit, initialValues, isSaving = false 
 					</div>
 				</div>
 
-				<footer className={`flex shrink-0 items-center justify-end gap-2 border-t px-5 py-3 ${isDark ? "border-white/[0.08] bg-[#08142e]/70" : "border-slate-200 bg-white"}`}>
+				<footer className={`flex shrink-0 flex-col-reverse items-stretch gap-2 border-t px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-5 ${isDark ? "border-white/[0.08] bg-[#08142e]/70" : "border-slate-200 bg-white"}`}>
 					<button
 						type="button"
 						onClick={() => hydrate(initialValues)}

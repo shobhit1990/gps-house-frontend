@@ -7,7 +7,6 @@ import {
 	ChevronRight,
 	Columns3,
 	Loader2,
-	Pencil,
 	Plus,
 	Power,
 	RefreshCw,
@@ -24,6 +23,7 @@ import AddDeviceForm from "@/components/Devices/AddDeviceForm";
 import { useAuth } from "@/contexts/AuthContext";
 import { Status, statusLabel } from "@/enums/Status";
 import type { Device } from "@/interfaces/AddDevice";
+import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import {
 	useDeleteDeviceMutation,
@@ -278,8 +278,8 @@ export default function Devices() {
 
 	return (
 		<div
-			className={`relative min-h-screen overflow-hidden font-sans ${
-				isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"
+			className={`relative min-h-screen overflow-x-hidden font-sans ${
+				isDark ? "bg-[#03091c] text-white" : "bg-white text-slate-900"
 			}`}
 		>
 			<div className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -295,11 +295,10 @@ export default function Devices() {
 						<p className={`mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] ${isDark ? "text-cyan-200/70" : "text-cyan-700"}`}>Fleet operations</p>
 						<div className="flex flex-wrap items-center gap-3">
 							<h1 className={`text-xl font-semibold tracking-tight sm:text-2xl ${isDark ? "text-white" : "text-slate-900"}`}>Devices</h1>
-							<span className={`rounded-full border px-2.5 py-1 text-[10px] font-medium ${isDark ? "border-cyan-300/15 bg-cyan-300/[0.07] text-cyan-100" : "border-cyan-200 bg-cyan-50 text-cyan-700"}`}>
-								{rows.length} registered
+							<span className={`rounded-full border px-2.5 py-1 text-[10px] ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300" : "border-slate-200 bg-slate-50 text-slate-600"}`}>
+								{rows.length} records
 							</span>
 						</div>
-						<p className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-600"}`}>SIM, operator and device assignment inventory</p>
 					</div>
 					<div className="flex items-center gap-2 text-[11px] text-slate-500">
 						<span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.5)]" />
@@ -364,7 +363,7 @@ export default function Devices() {
 
 				<section className={`overflow-hidden rounded-xl border shadow-[0_24px_80px_rgba(0,0,0,0.24)] ${isDark ? "border-white/[0.09] bg-gradient-to-br from-[#0b1835]/95 via-[#08142e]/95 to-[#10102d]/90" : "border-slate-200 bg-white/90 shadow-[0_20px_50px_rgba(15,23,42,0.06)]"}`}>
 					<div className={`flex flex-col gap-3 border-b p-3 sm:p-4 xl:flex-row xl:items-center xl:justify-between ${isDark ? "border-white/[0.07] bg-gradient-to-r from-cyan-300/[0.035] via-transparent to-violet-400/[0.04]" : "border-slate-200 bg-gradient-to-r from-cyan-50 via-white to-violet-50"}`}>
-						<label className="relative block min-w-0 sm:w-[300px]">
+						<label className="relative block w-full min-w-0 sm:w-[300px]">
 							<Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${isDark ? "text-cyan-200/50" : "text-cyan-600/70"}`} />
 							<input
 								type="search"
@@ -424,7 +423,7 @@ export default function Devices() {
 						</div>
 					</div>
 
-					<div className="overflow-x-auto">
+					<div className="app-table-scroll">
 						<table className="w-full min-w-[1120px] border-collapse text-left">
 							<thead>
 								<tr className={`border-b text-[9px] font-semibold uppercase tracking-[0.12em] ${isDark ? "border-white/[0.08] bg-white/[0.025] text-slate-500" : "border-slate-200 bg-slate-50 text-slate-600"}`}>
@@ -451,29 +450,11 @@ export default function Devices() {
 															<div className="flex items-center gap-1.5">
 																<button
 																	type="button"
-																	onClick={() => editDevice(device)}
-																	disabled={!device.externalId}
-																	aria-label={`Edit device ${device.imei}`}
-																	title="Edit device"
-																	className={`flex h-7 w-7 items-center justify-center rounded-md border transition disabled:opacity-50 ${
-																		isDark
-																			? "border-cyan-300/20 bg-cyan-300/[0.08] text-cyan-100 hover:bg-cyan-300/[0.14]"
-																			: "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100"
-																	}`}
-																>
-																	<Pencil className="h-3.5 w-3.5" />
-																</button>
-																<button
-																	type="button"
 																	onClick={() => openStatusChange(device)}
 																	disabled={isUpdatingStatus || !device.externalId}
 																	aria-label={`Change status of ${device.imei}`}
 																	title="Change status"
-																	className={`flex h-7 w-7 items-center justify-center rounded-md border transition disabled:opacity-50 ${
-																		isDark
-																			? "border-violet-300/20 bg-violet-300/[0.08] text-violet-100 hover:bg-violet-300/[0.14]"
-																			: "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"
-																	}`}
+																	className={actionIconButtonClass(isDark, "violet")}
 																>
 																	<Power className="h-3.5 w-3.5" />
 																</button>
@@ -483,11 +464,7 @@ export default function Devices() {
 																	disabled={isDeleting && pendingDelete?.externalId === device.externalId}
 																	aria-label={`Delete device ${device.imei}`}
 																	title="Delete device"
-																	className={`flex h-7 w-7 items-center justify-center rounded-md border transition disabled:opacity-50 ${
-																		isDark
-																			? "border-rose-300/20 bg-rose-300/[0.08] text-rose-200 hover:bg-rose-300/[0.14]"
-																			: "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-																	}`}
+																	className={actionIconButtonClass(isDark, "rose")}
 																>
 																	{isDeleting && pendingDelete?.externalId === device.externalId ? (
 																		<Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -496,8 +473,20 @@ export default function Devices() {
 																	)}
 																</button>
 															</div>
-														) : column.key === "imei" || column.key === "sim" ? (
-															<span className={`font-medium ${isDark ? "text-cyan-200" : "text-cyan-700"}`}>{device[column.key] || "—"}</span>
+														) : column.key === "imei" ? (
+															<button
+																type="button"
+																onClick={() => editDevice(device)}
+																disabled={!device.externalId}
+																title={`Edit device ${device.imei}`}
+																className={`font-medium transition hover:underline disabled:cursor-not-allowed disabled:opacity-50 ${
+																	isDark ? "text-cyan-200 hover:text-cyan-100" : "text-cyan-700 hover:text-cyan-800"
+																}`}
+															>
+																{device.imei || "—"}
+															</button>
+														) : column.key === "sim" ? (
+															<span className={`font-medium ${isDark ? "text-cyan-200" : "text-cyan-700"}`}>{device.sim || "—"}</span>
 														) : column.key === "status" ? (
 															<span
 																className={`rounded-md border px-2 py-1 text-[9px] font-semibold ${

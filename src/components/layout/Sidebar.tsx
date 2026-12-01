@@ -11,6 +11,7 @@ import {
   Database,
   Home,
   LogOut,
+  Menu,
   MoonStar,
   MoreHorizontal,
   Settings,
@@ -19,6 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import logoGpsHouse from "@/assets/logo-gpshouse.png";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useSelector } from "@/store/hooks";
 import { selectMenus } from "@/store/slices/authSlice";
 import { filterNavMenusByPermissions } from "@/lib/menuNav";
@@ -114,6 +116,13 @@ const topButtonClass = (highlighted: boolean) =>
 const dropdownItemClass =
   "flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs text-slate-600 transition hover:bg-cyan-500/10 hover:text-cyan-700 dark:text-slate-300 dark:hover:bg-cyan-300/[0.08] dark:hover:text-cyan-100";
 
+const mobileItemClass = (active: boolean) =>
+  `flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm transition ${
+    active
+      ? "bg-cyan-500/10 text-cyan-700 dark:bg-cyan-300/[0.09] dark:text-cyan-100"
+      : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.05]"
+  }`;
+
 function TopButtonContent({ item }: { item: NavMenu }) {
   const Icon = item.icon;
   return (
@@ -127,8 +136,10 @@ function TopButtonContent({ item }: { item: NavMenu }) {
 
 export function Sidebar({ onLogout }: { onLogout: () => void }) {
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
-  const [activeSubMenu, setActiveSubMenu] = useState<{ label: string; top: number } | null>(null);
-  const submenuListRef = useRef<HTMLDivElement>(null);
+  const [activeNested, setActiveNested] = useState<string | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileExpanded, setMobileExpanded] = useState<string | null>(null);
+  const [mobileNested, setMobileNested] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
   const { theme, setTheme } = useTheme();
@@ -189,24 +200,41 @@ export function Sidebar({ onLogout }: { onLogout: () => void }) {
     if (!route) return;
     navigate(route);
     setActiveMenu(null);
-    setActiveSubMenu(null);
+    setActiveNested(null);
+    setMobileOpen(false);
+    setMobileExpanded(null);
+    setMobileNested(null);
+  };
+
+  const toggleMobileSection = (label: string) => {
+    setMobileExpanded((current) => (current === label ? null : label));
+    setMobileNested(null);
   };
 
   return (
-    <header className="sticky top-0 z-[750] border-b border-slate-200/80 bg-white/80 px-4 shadow-[0_2px_18px_rgba(15,23,42,0.06)] backdrop-blur-2xl dark:border-white/[0.08] dark:bg-[#050d22]/95 dark:shadow-none sm:px-6 lg:px-7">
-      <div className="mx-auto flex min-h-[76px] max-w-[1900px] items-center gap-4">
-        <a href="#overview" className="flex shrink-0 items-center gap-2.5" aria-label="GPS Fleet home">
+    <header className="sticky top-0 z-[750] border-b border-slate-200/80 bg-white/80 px-3 shadow-[0_2px_18px_rgba(15,23,42,0.06)] backdrop-blur-2xl dark:border-white/[0.08] dark:bg-[#050d22]/95 dark:shadow-none sm:px-6 lg:px-7">
+      <div className="mx-auto flex min-h-[64px] max-w-[1900px] items-center gap-2 sm:min-h-[76px] sm:gap-4">
+        <button
+          type="button"
+          aria-label="Open menu"
+          onClick={() => setMobileOpen(true)}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition hover:border-cyan-200 hover:bg-cyan-50 hover:text-cyan-700 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-slate-300 dark:hover:border-cyan-200/20 dark:hover:bg-cyan-200/[0.06] dark:hover:text-cyan-100 lg:hidden"
+        >
+          <Menu className="h-4 w-4" />
+        </button>
+
+        <a href="#overview" className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5" aria-label="GPS Fleet home">
           <img
             src={logoGpsHouse}
             alt="GPS House"
-            className="h-9 w-9 rounded-xl object-contain"
+            className="h-8 w-8 rounded-xl object-contain sm:h-9 sm:w-9"
           />
-          <span className="hidden items-center gap-2.5 lg:flex">
+          <span className="hidden items-center gap-2.5 sm:flex">
             <span className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white">GPS</span>
           </span>
         </a>
 
-        <nav ref={navRef} aria-label="Main navigation" className="relative min-w-0 flex-1">
+        <nav ref={navRef} aria-label="Main navigation" className="relative hidden min-w-0 flex-1 lg:block">
           {/* Off-screen copy of every menu button, used only to measure widths. */}
           <ul ref={measureRef} aria-hidden="true" className="pointer-events-none invisible absolute left-0 top-0 flex gap-1">
             {allowedMenus.map((item) => (
@@ -230,15 +258,6 @@ export function Sidebar({ onLogout }: { onLogout: () => void }) {
               const hasDropdown = item.children.length > 0;
               const isActive = menuContainsPath(item, location.pathname);
               const isOpen = hasDropdown && activeMenu === item.label;
-              const activeChild = item.children.find(
-                (child) => typeof child !== "string" && child.label === activeSubMenu?.label,
-              );
-
-              const showSubMenu = (label: string, button: HTMLButtonElement) => {
-                const listTop = submenuListRef.current?.getBoundingClientRect().top ?? 0;
-                const buttonTop = button.getBoundingClientRect().top;
-                setActiveSubMenu({ label, top: buttonTop - listTop });
-              };
 
               return (
                 <li
@@ -247,11 +266,11 @@ export function Sidebar({ onLogout }: { onLogout: () => void }) {
                   onMouseEnter={() => {
                     if (!hasDropdown) return;
                     setActiveMenu(item.label);
-                    setActiveSubMenu(null);
+                    setActiveNested(null);
                   }}
                   onMouseLeave={() => {
                     setActiveMenu(null);
-                    setActiveSubMenu(null);
+                    setActiveNested(null);
                   }}
                 >
                   <button
@@ -264,7 +283,7 @@ export function Sidebar({ onLogout }: { onLogout: () => void }) {
                         return;
                       }
                       setActiveMenu(isOpen ? null : item.label);
-                      setActiveSubMenu(null);
+                      setActiveNested(null);
                     }}
                     className={topButtonClass(isOpen || isActive)}
                   >
@@ -273,69 +292,60 @@ export function Sidebar({ onLogout }: { onLogout: () => void }) {
 
                   {isOpen && (
                     <div className="absolute left-0 top-full z-[710] min-w-[210px] pt-2">
-                      <div className="relative">
-                        <div ref={submenuListRef} className="max-h-[min(70vh,420px)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_40px_rgba(15,23,42,0.08)] dark:border-white/[0.10] dark:bg-[#0a1630] dark:shadow-[0_18px_40px_rgba(0,0,0,0.4)]">
-                          {item.children.map((child) => {
-                            const childLabel = typeof child === "string" ? child : child.label;
-                            const hasChildren = typeof child !== "string" && child.children.length > 0;
-                            const isSubMenuOpen = activeSubMenu?.label === childLabel;
-
+                      <div className="max-h-[min(70vh,420px)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_40px_rgba(15,23,42,0.08)] dark:border-white/[0.10] dark:bg-[#0a1630] dark:shadow-[0_18px_40px_rgba(0,0,0,0.4)]">
+                        {item.children.map((child) => {
+                          if (typeof child === "string") {
                             return (
                               <button
-                                key={childLabel}
+                                key={child}
                                 type="button"
-                                aria-haspopup={hasChildren ? "menu" : undefined}
-                                aria-expanded={hasChildren ? isSubMenuOpen : undefined}
-                                onMouseEnter={(event) => {
-                                  if (hasChildren) {
-                                    showSubMenu(childLabel, event.currentTarget);
-                                  } else {
-                                    setActiveSubMenu(null);
-                                  }
-                                }}
-                                onClick={(event) => {
-                                  if (hasChildren) {
-                                    if (isSubMenuOpen) {
-                                      setActiveSubMenu(null);
-                                    } else {
-                                      showSubMenu(childLabel, event.currentTarget);
-                                    }
-                                  } else {
-                                    goTo(routeFor(item.label, childLabel));
-                                  }
-                                }}
+                                role="menuitem"
+                                onClick={() => goTo(routeFor(item.label, child))}
+                                className={dropdownItemClass}
+                              >
+                                <span className="h-1.5 w-1.5 rounded-full bg-cyan-300/65" />
+                                <span className="flex-1">{child}</span>
+                              </button>
+                            );
+                          }
+
+                          const nestedOpen = activeNested === child.label;
+                          return (
+                            <div key={child.label} className="relative">
+                              <button
+                                type="button"
+                                aria-haspopup="menu"
+                                aria-expanded={nestedOpen}
+                                onClick={() => setActiveNested(nestedOpen ? null : child.label)}
                                 className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs transition ${
-                                  isSubMenuOpen
+                                  nestedOpen
                                     ? "bg-cyan-500/10 text-cyan-700 dark:bg-cyan-300/[0.08] dark:text-cyan-100"
                                     : "text-slate-600 hover:bg-cyan-500/10 hover:text-cyan-700 dark:text-slate-300 dark:hover:bg-cyan-300/[0.08] dark:hover:text-cyan-100"
                                 }`}
                               >
                                 <span className="h-1.5 w-1.5 rounded-full bg-cyan-300/65" />
-                                <span className="flex-1">{childLabel}</span>
-                                {hasChildren && <ChevronRight className="h-3.5 w-3.5 text-slate-500" />}
+                                <span className="flex-1">{child.label}</span>
+                                <ChevronDown className={`h-3.5 w-3.5 text-slate-500 transition ${nestedOpen ? "rotate-180" : ""}`} />
                               </button>
-                            );
-                          })}
-                        </div>
-
-                        {activeChild && typeof activeChild !== "string" && (
-                          <div style={{ top: activeSubMenu?.top ?? 0 }} className="absolute left-full z-[720] min-w-[190px] pl-2">
-                            <div className="rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_40px_rgba(15,23,42,0.08)] dark:border-white/[0.10] dark:bg-[#0a1630] dark:shadow-[0_18px_40px_rgba(0,0,0,0.4)]">
-                              {activeChild.children.map((subChild) => (
-                                <button
-                                  key={subChild}
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => goTo(routeFor(item.label, activeChild.label, subChild))}
-                                  className={dropdownItemClass}
-                                >
-                                  <span className="h-1.5 w-1.5 rounded-full bg-cyan-400/80" />
-                                  {subChild}
-                                </button>
-                              ))}
+                              {nestedOpen && (
+                                <div className="mt-0.5 rounded-lg border border-slate-100 bg-slate-50/80 p-1 dark:border-white/[0.06] dark:bg-white/[0.03]">
+                                  {child.children.map((subChild) => (
+                                    <button
+                                      key={subChild}
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => goTo(routeFor(item.label, child.label, subChild))}
+                                      className={`${dropdownItemClass} pl-5`}
+                                    >
+                                      <span className="h-1.5 w-1.5 rounded-full bg-cyan-400/80" />
+                                      {subChild}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
                             </div>
-                          </div>
-                        )}
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -348,9 +358,12 @@ export function Sidebar({ onLogout }: { onLogout: () => void }) {
                 className={`relative shrink-0 ${isMoreOpen ? "z-[700]" : "z-0"}`}
                 onMouseEnter={() => {
                   setActiveMenu(MORE_MENU);
-                  setActiveSubMenu(null);
+                  setActiveNested(null);
                 }}
-                onMouseLeave={() => setActiveMenu(null)}
+                onMouseLeave={() => {
+                  setActiveMenu(null);
+                  setActiveNested(null);
+                }}
               >
                 <button
                   type="button"
@@ -383,24 +396,53 @@ export function Sidebar({ onLogout }: { onLogout: () => void }) {
                               <Icon className="h-3.5 w-3.5" strokeWidth={1.9} />
                               {menu.label}
                             </p>
-                            {menu.children.map((child) =>
-                              typeof child === "string" ? (
-                                <button key={child} type="button" role="menuitem" onClick={() => goTo(routeFor(menu.label, child))} className={dropdownItemClass}>
-                                  <span className="h-1.5 w-1.5 rounded-full bg-cyan-300/65" />
-                                  {child}
-                                </button>
-                              ) : (
+                            {menu.children.map((child) => {
+                              if (typeof child === "string") {
+                                return (
+                                  <button key={child} type="button" role="menuitem" onClick={() => goTo(routeFor(menu.label, child))} className={dropdownItemClass}>
+                                    <span className="h-1.5 w-1.5 rounded-full bg-cyan-300/65" />
+                                    {child}
+                                  </button>
+                                );
+                              }
+
+                              const nestedOpen = activeNested === child.label;
+                              return (
                                 <div key={child.label}>
-                                  <p className="px-3 pb-1 pt-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">{child.label}</p>
-                                  {child.children.map((subChild) => (
-                                    <button key={subChild} type="button" role="menuitem" onClick={() => goTo(routeFor(menu.label, child.label, subChild))} className={`${dropdownItemClass} pl-6`}>
-                                      <span className="h-1.5 w-1.5 rounded-full bg-cyan-400/80" />
-                                      {subChild}
-                                    </button>
-                                  ))}
+                                  <button
+                                    type="button"
+                                    aria-haspopup="menu"
+                                    aria-expanded={nestedOpen}
+                                    onClick={() => setActiveNested(nestedOpen ? null : child.label)}
+                                    className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs transition ${
+                                      nestedOpen
+                                        ? "bg-cyan-500/10 text-cyan-700 dark:bg-cyan-300/[0.08] dark:text-cyan-100"
+                                        : "text-slate-600 hover:bg-cyan-500/10 hover:text-cyan-700 dark:text-slate-300 dark:hover:bg-cyan-300/[0.08] dark:hover:text-cyan-100"
+                                    }`}
+                                  >
+                                    <span className="h-1.5 w-1.5 rounded-full bg-cyan-300/65" />
+                                    <span className="flex-1">{child.label}</span>
+                                    <ChevronDown className={`h-3.5 w-3.5 text-slate-500 transition ${nestedOpen ? "rotate-180" : ""}`} />
+                                  </button>
+                                  {nestedOpen && (
+                                    <div className="mt-0.5 rounded-lg border border-slate-100 bg-slate-50/80 p-1 dark:border-white/[0.06] dark:bg-white/[0.03]">
+                                      {child.children.map((subChild) => (
+                                        <button
+                                          key={subChild}
+                                          type="button"
+                                          role="menuitem"
+                                          onClick={() => goTo(routeFor(menu.label, child.label, subChild))}
+                                          className={`${dropdownItemClass} pl-5`}
+                                        >
+                                          <span className="h-1.5 w-1.5 rounded-full bg-cyan-400/80" />
+                                          {subChild}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  )}
                                 </div>
-                              ),
-                            )}
+                              );
+                            })}
                           </div>
                         );
                       })}
@@ -412,7 +454,7 @@ export function Sidebar({ onLogout }: { onLogout: () => void }) {
           </ul>
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
           <span className="hidden items-center gap-2 rounded-full border border-cyan-400/20 bg-gradient-to-r from-cyan-500/10 to-violet-500/10 px-3 py-1.5 text-[10px] font-medium text-cyan-700 dark:border-cyan-300/15 dark:from-cyan-300/[0.08] dark:to-violet-400/[0.08] dark:text-cyan-100 xl:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-cyan-500 shadow-[0_0_9px_rgba(34,211,238,0.7)] dark:bg-cyan-300 dark:shadow-[0_0_9px_rgba(103,232,249,0.8)]" />
             Monitoring workspace
@@ -436,13 +478,124 @@ export function Sidebar({ onLogout }: { onLogout: () => void }) {
           <button
             type="button"
             onClick={onLogout}
-            className="flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-slate-300 dark:hover:border-rose-300/20 dark:hover:bg-rose-300/[0.07] dark:hover:text-rose-100"
+            className="flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-white/[0.08] dark:bg-white/[0.035] dark:text-slate-300 dark:hover:border-rose-300/20 dark:hover:bg-rose-300/[0.07] dark:hover:text-rose-100 sm:px-3"
           >
             <LogOut className="h-4 w-4" />
             <span className="hidden sm:inline">Logout</span>
           </button>
         </div>
       </div>
+
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <SheetContent
+          side="left"
+          overlayClassName="z-[760]"
+          className="z-[770] flex h-full w-[min(100vw-2.5rem,22rem)] max-w-sm flex-col gap-0 border-slate-200 bg-white p-0 dark:border-white/[0.08] dark:bg-[#050d22]"
+        >
+          <SheetHeader className="border-b border-slate-200 px-4 py-4 text-left dark:border-white/[0.08]">
+            <SheetTitle className="flex items-center gap-2.5 text-slate-900 dark:text-white">
+              <img src={logoGpsHouse} alt="" className="h-8 w-8 rounded-lg object-contain" />
+              <span className="text-sm font-semibold tracking-tight">GPS House</span>
+            </SheetTitle>
+          </SheetHeader>
+
+          <nav aria-label="Mobile navigation" className="min-h-0 flex-1 overflow-y-auto px-2 py-3">
+            <ul className="space-y-1">
+              {allowedMenus.map((item) => {
+                const Icon = item.icon;
+                const isSectionActive = menuContainsPath(item, location.pathname);
+                const isExpanded = mobileExpanded === item.label;
+
+                if (item.to && item.children.length === 0) {
+                  return (
+                    <li key={item.label}>
+                      <button
+                        type="button"
+                        onClick={() => goTo(item.to)}
+                        className={mobileItemClass(isSectionActive)}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" strokeWidth={1.9} />
+                        <span className="flex-1 font-medium">{item.label}</span>
+                      </button>
+                    </li>
+                  );
+                }
+
+                return (
+                  <li key={item.label}>
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      onClick={() => toggleMobileSection(item.label)}
+                      className={mobileItemClass(isSectionActive || isExpanded)}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" strokeWidth={1.9} />
+                      <span className="flex-1 font-medium">{item.label}</span>
+                      <ChevronDown className={`h-4 w-4 text-slate-500 transition ${isExpanded ? "rotate-180" : ""}`} />
+                    </button>
+
+                    {isExpanded && (
+                      <ul className="mt-1 space-y-0.5 border-l border-slate-200 pl-3 dark:border-white/[0.08]">
+                        {item.children.map((child) => {
+                          if (typeof child === "string") {
+                            const route = routeFor(item.label, child);
+                            return (
+                              <li key={child}>
+                                <button
+                                  type="button"
+                                  onClick={() => goTo(route)}
+                                  className={mobileItemClass(location.pathname === route)}
+                                >
+                                  <span className="h-1.5 w-1.5 rounded-full bg-cyan-400/80" />
+                                  <span>{child}</span>
+                                </button>
+                              </li>
+                            );
+                          }
+
+                          const nestedOpen = mobileNested === child.label;
+                          return (
+                            <li key={child.label}>
+                              <button
+                                type="button"
+                                aria-expanded={nestedOpen}
+                                onClick={() => setMobileNested(nestedOpen ? null : child.label)}
+                                className={mobileItemClass(nestedOpen)}
+                              >
+                                <span className="flex-1">{child.label}</span>
+                                <ChevronRight className={`h-3.5 w-3.5 text-slate-500 transition ${nestedOpen ? "rotate-90" : ""}`} />
+                              </button>
+                              {nestedOpen && (
+                                <ul className="mt-0.5 space-y-0.5 pl-3">
+                                  {child.children.map((subChild) => {
+                                    const route = routeFor(item.label, child.label, subChild);
+                                    return (
+                                      <li key={subChild}>
+                                        <button
+                                          type="button"
+                                          onClick={() => goTo(route)}
+                                          className={mobileItemClass(location.pathname === route)}
+                                        >
+                                          <span className="h-1.5 w-1.5 rounded-full bg-cyan-400/80" />
+                                          <span>{subChild}</span>
+                                        </button>
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        </SheetContent>
+      </Sheet>
     </header>
   );
 }

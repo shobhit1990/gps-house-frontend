@@ -184,7 +184,7 @@ const Login = () => {
           ===================================================== */}
 
           <section
-            className={`relative flex min-h-[620px] flex-col justify-start overflow-hidden rounded-[36px] border p-7 backdrop-blur-sm lg:h-full lg:min-h-0 lg:p-9 ${
+            className={`relative flex min-h-[min(620px,70vh)] flex-col justify-start overflow-hidden rounded-[28px] border p-5 backdrop-blur-sm sm:rounded-[36px] sm:p-7 lg:h-full lg:min-h-0 lg:p-9 ${
               isDark
                 ? "border-white/10 bg-white/[0.025]"
                 : "border-slate-200 bg-white/80 shadow-[0_18px_40px_rgba(15,23,42,0.05)]"

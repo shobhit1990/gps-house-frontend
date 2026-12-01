@@ -21,6 +21,7 @@ import {
 	toolbarClass,
 } from "@/components/Alert/alertTheme";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { useGetClientMasterQuery, useGetTransporterMasterQuery, useGetVehicleMasterQuery } from "@/store/services/api/Master";
 import {
 	useCreateParkedScheduleMutation,
@@ -357,21 +358,6 @@ export default function ParkScheduler() {
 		}
 	};
 
-	const iconButtonClass = (tone: "cyan" | "violet" | "rose") => {
-		const tones = {
-			cyan: isDark
-				? "border-cyan-300/20 bg-cyan-300/[0.08] text-cyan-100 hover:bg-cyan-300/[0.14]"
-				: "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100",
-			violet: isDark
-				? "border-violet-300/20 bg-violet-300/[0.08] text-violet-100 hover:bg-violet-300/[0.14]"
-				: "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100",
-			rose: isDark
-				? "border-rose-300/20 bg-rose-300/[0.08] text-rose-200 hover:bg-rose-300/[0.14]"
-				: "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100",
-		};
-		return `inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition disabled:opacity-50 ${tones[tone]}`;
-	};
-
 	const field = (id: string, label: string, control: ReactNode) => (
 		<div>
 			<label htmlFor={id} className={labelClass(isDark)}>
@@ -383,8 +369,8 @@ export default function ParkScheduler() {
 
 	return (
 		<div
-			className={`relative min-h-screen overflow-hidden font-sans ${
-				isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"
+			className={`relative min-h-screen overflow-x-hidden font-sans ${
+				isDark ? "bg-[#03091c] text-white" : "bg-white text-slate-900"
 			}`}
 		>
 			<div className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -394,7 +380,7 @@ export default function ParkScheduler() {
 			<Sidebar onLogout={logout} />
 
 			<main className="relative mx-auto max-w-[1900px] px-4 pb-8 pt-6 sm:px-6 lg:px-7 lg:pt-7">
-				<section className="mb-5 flex items-center justify-between">
+				<section className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 					<div>
 						<p
 							className={`mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] ${
@@ -415,7 +401,7 @@ export default function ParkScheduler() {
 								className={`rounded-full border px-2.5 py-1 text-[10px] ${
 									isDark
 										? "border-white/[0.08] bg-white/[0.04] text-slate-300"
-										: "border-slate-200 bg-white text-slate-600"
+										: "border-slate-200 bg-slate-50 text-slate-600"
 								}`}
 							>
 								{rows.length} records
@@ -453,7 +439,7 @@ export default function ParkScheduler() {
 						</button>
 					</div>
 
-					<div className="overflow-x-auto">
+					<div className="app-table-scroll">
 						<table className="w-full min-w-[1080px] border-collapse text-left">
 							<thead>
 								<tr className={tableHeadRowClass(isDark)}>
@@ -520,7 +506,7 @@ export default function ParkScheduler() {
 														title="Edit schedule"
 														aria-label={`Edit schedule ${row.vehicles || row.id}`}
 														onClick={() => openEdit(row)}
-														className={iconButtonClass("cyan")}
+														className={actionIconButtonClass(isDark, "cyan")}
 													>
 														<Pencil className="h-3.5 w-3.5" />
 													</button>
@@ -533,7 +519,7 @@ export default function ParkScheduler() {
 															setStatusReason("");
 															setPendingStatus(row);
 														}}
-														className={iconButtonClass("violet")}
+														className={actionIconButtonClass(isDark, "violet")}
 													>
 														<Power className="h-3.5 w-3.5" />
 													</button>
@@ -542,7 +528,7 @@ export default function ParkScheduler() {
 														title="Delete schedule"
 														aria-label={`Delete schedule ${row.vehicles || row.id}`}
 														onClick={() => setPendingDelete(row)}
-														className={iconButtonClass("rose")}
+														className={actionIconButtonClass(isDark, "rose")}
 													>
 														<Trash2 className="h-3.5 w-3.5" />
 													</button>

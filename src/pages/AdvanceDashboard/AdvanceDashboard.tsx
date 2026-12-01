@@ -506,8 +506,8 @@ export default function AdvanceDashboard() {
 
   return (
     <div
-      className={`relative min-h-screen overflow-hidden font-sans ${
-        isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"
+      className={`relative min-h-screen overflow-x-hidden font-sans ${
+        isDark ? "bg-[#03091c] text-white" : "bg-white text-slate-900"
       }`}
     >
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -542,7 +542,7 @@ export default function AdvanceDashboard() {
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 sm:min-w-[340px]">
+          <div className="grid w-full grid-cols-3 gap-2 sm:w-auto sm:min-w-0 sm:max-w-md">
             <div
               className={`rounded-2xl border px-3 py-2.5 ${
                 isDark ? "border-white/[0.08] bg-white/[0.03]" : "border-slate-200 bg-slate-50"
@@ -756,7 +756,7 @@ export default function AdvanceDashboard() {
 
           <div className="grid xl:grid-cols-[380px_minmax(0,1fr)]">
             <aside
-              className={`flex h-[600px] min-h-0 flex-col border-b xl:border-b-0 xl:border-r ${
+              className={`flex h-[40vh] min-h-0 flex-col border-b sm:h-[50vh] xl:h-[600px] xl:border-b-0 xl:border-r ${
                 isDark ? "border-white/[0.07] bg-[#071229]/45" : "border-slate-200 bg-slate-50/70"
               }`}
             >
@@ -803,7 +803,7 @@ export default function AdvanceDashboard() {
               </div>
             </aside>
 
-            <section className="relative h-[600px]">
+            <section className="relative h-[40vh] sm:h-[50vh] xl:h-[600px]">
               <VehicleMap
                 vehicles={filteredVehicles}
                 selectedVehicleSn={selectedVehicleSn}

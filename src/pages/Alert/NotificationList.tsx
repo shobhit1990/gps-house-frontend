@@ -187,8 +187,8 @@ export default function NotificationList() {
 
 	return (
 		<div
-			className={`relative min-h-screen overflow-hidden font-sans ${
-				isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"
+			className={`relative min-h-screen overflow-x-hidden font-sans ${
+				isDark ? "bg-[#03091c] text-white" : "bg-white text-slate-900"
 			}`}
 		>
 			<div className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -198,7 +198,7 @@ export default function NotificationList() {
 			<Sidebar onLogout={logout} />
 
 			<main className="relative mx-auto max-w-[1900px] px-4 pb-8 pt-6 sm:px-6 lg:px-7 lg:pt-7">
-				<section className="mb-5 flex items-center justify-between">
+				<section className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 					<div>
 						<p
 							className={`mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] ${
@@ -219,7 +219,7 @@ export default function NotificationList() {
 								className={`rounded-full border px-2.5 py-1 text-[10px] ${
 									isDark
 										? "border-white/[0.08] bg-white/[0.04] text-slate-300"
-										: "border-slate-200 bg-white text-slate-600"
+										: "border-slate-200 bg-slate-50 text-slate-600"
 								}`}
 							>
 								{rows.length} records
@@ -398,7 +398,7 @@ export default function NotificationList() {
 						</div>
 					</div>
 
-					<div className="overflow-x-auto">
+					<div className="app-table-scroll">
 						<table className="w-full min-w-[980px] border-collapse text-left">
 							<thead>
 								<tr className={tableHeadRowClass(isDark)}>

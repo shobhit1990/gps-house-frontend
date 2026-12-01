@@ -4,6 +4,7 @@ import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { DeleteConfirmDialog } from "@/components/common/DeleteConfirmDialog";
 import { vehicles } from "@/components/data/vehicles";
+import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { useGetStateMasterQuery } from "@/store/services/api/Master";
 import type { CertificateRecord } from "@/interfaces/Settings";
 import { useSettings } from "./SettingsState";
@@ -340,14 +341,15 @@ export function CertificatePanel({
                   <td className="px-3 py-3">{row.kycName ? "Complete" : "Pending"}</td>
                   <td className="px-3 py-3">
                     <div className="flex gap-1">
-                      <button type="button" aria-label="Edit certificate" onClick={() => openEdit(row)} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white">
+                      <button type="button" aria-label="Edit certificate" title="Edit" onClick={() => openEdit(row)} className={actionIconButtonClass(isDark, "cyan")}>
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
                       <button
                         type="button"
                         aria-label="Remove certificate"
+                        title="Delete"
                         onClick={() => setPendingDelete(row)}
-                        className="rounded-md p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-400/10"
+                        className={actionIconButtonClass(isDark, "rose")}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
