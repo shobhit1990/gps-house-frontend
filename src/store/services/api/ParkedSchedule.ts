@@ -1,6 +1,11 @@
 import { api } from "../api";
 import { Status } from "@/enums/Status";
-import type { ParkedSchedule, CreateParkedScheduleRequest, UpdateParkedScheduleRequest } from "@/interfaces/ParkedSchedule";
+import type {
+  ParkedSchedule,
+  ParkedScheduleFrequency,
+  CreateParkedScheduleRequest,
+  UpdateParkedScheduleRequest,
+} from "@/interfaces/ParkedSchedule";
 import { statusChangeBody } from "@/lib/statusPayload";
 import { unwrapList, unwrapResponse, type ApiEnvelope } from "../utils/unwrapResponse";
 
@@ -11,9 +16,28 @@ const normalizeStatus = (status?: string): Status => {
   return value === Status.INACTIVE ? Status.INACTIVE : Status.ACTIVE;
 };
 
+const normalizeFrequency = (value?: string): ParkedScheduleFrequency => {
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (normalized === "weekly") return "Weekly";
+  if (normalized === "monthly") return "Monthly";
+  return "Daily";
+};
+
+/** Daily payloads must omit startDate/endDate or the API rejects the request. */
+const sanitizeParkedScheduleBody = <T extends CreateParkedScheduleRequest | UpdateParkedScheduleRequest>(
+  body: T,
+): T => {
+  if (normalizeFrequency(body.scheduled) !== "Daily") return body;
+  const next = { ...body };
+  delete next.startDate;
+  delete next.endDate;
+  return next;
+};
+
 const normalizeParkedSchedule = (record: ParkedScheduleApiRecord): ParkedSchedule => ({
   ...record,
   externalId: String(record?.externalId ?? record?.id ?? ""),
+  scheduled: normalizeFrequency(record?.scheduled),
   status: normalizeStatus(record?.status as string | undefined),
 });
 
@@ -38,7 +62,7 @@ export const parkedScheduleApi = api.injectEndpoints({
       query: (body) => ({
         url: "/parkedSchedule",
         method: "POST",
-        body,
+        body: sanitizeParkedScheduleBody(body),
       }),
       transformResponse: (response: ApiEnvelope<ParkedScheduleApiRecord>) => normalizeParkedSchedule(unwrapResponse(response)),
       invalidatesTags: [{ type: "ParkedSchedules", id: "LIST" }],
@@ -48,7 +72,7 @@ export const parkedScheduleApi = api.injectEndpoints({
       query: ({ externalId, body }) => ({
         url: `/parkedSchedule/update/${encodeURIComponent(externalId)}`,
         method: "PUT",
-        body,
+        body: sanitizeParkedScheduleBody(body),
       }),
       transformResponse: (response: ApiEnvelope<ParkedScheduleApiRecord>) => normalizeParkedSchedule(unwrapResponse(response)),
       invalidatesTags: (_result, _error, { externalId }) => [

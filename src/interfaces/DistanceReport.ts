@@ -11,7 +11,8 @@ export type DistanceReportParams = {
 	/** DD/MM/YYYY HH:mm, e.g. 20/11/2026 23:59 */
 	to: string;
 	reportType: ReportType | string;
-	sortOrder: SortOrder | string;
+	/** Optional — Ascending / Descending when selected. */
+	sortOrder?: SortOrder | string;
 };
 
 type NestedName =

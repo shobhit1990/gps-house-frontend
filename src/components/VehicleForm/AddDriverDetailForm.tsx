@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTheme } from "next-themes";
+import { toast } from "sonner";
 import { LoaderCircle, Plus, Trash2, X } from "lucide-react";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { digitsOnly, isValidPhone, PHONE_MAX_LENGTH, phoneErrorMessage } from "@/lib/formValidation";
@@ -487,9 +488,17 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 	};
 
 	const openUploadDocumentsTab = async () => {
+		if (detailsSaved && savedDriverId) {
+			setFormError("");
+			setActiveTab("Upload Documents");
+			return true;
+		}
 		if (!validateDetails()) return false;
 		const driverId = await persistDetails();
-		if (!driverId) return false;
+		if (!driverId) {
+			toast.info("Save driver details before moving to the next tab.");
+			return false;
+		}
 		setFormError("");
 		setActiveTab("Upload Documents");
 		return true;
@@ -623,25 +632,42 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 
 				<nav aria-label="Driver detail sections" className="shrink-0 overflow-x-auto px-5 pt-4 sm:px-6">
 					<div className={`flex min-w-max border-b ${isDark ? "border-white/[0.08]" : "border-slate-200"}`}>
-						{tabs.map((tab) => (
+						{tabs.map((tab) => {
+							const uploadLocked = tab === "Upload Documents" && !detailsSaved && !isEditMode;
+							return (
 							<button
 								key={tab}
 								type="button"
-								disabled={!isEditMode && detailsSaved && tab === "Add Driver Detail"}
+								disabled={uploadLocked && isSavingDetails}
 								onClick={() => {
 									if (tab === "Upload Documents") {
-										void openUploadDocumentsTab();
-									} else {
+										if (detailsSaved && savedDriverId) {
+											setActiveTab(tab);
+											setFormError("");
+											return;
+										}
+										if (!isEditMode) {
+											void openUploadDocumentsTab();
+											return;
+										}
 										setActiveTab(tab);
 										setFormError("");
+										return;
 									}
+									setActiveTab(tab);
+									setFormError("");
 								}}
 								aria-current={activeTab === tab ? "step" : undefined}
+								title={uploadLocked ? "Save driver details before opening documents." : undefined}
 								className={`min-h-[36px] flex-1 whitespace-nowrap border-b px-4 text-[12px] transition disabled:cursor-not-allowed disabled:opacity-50 ${
 									activeTab === tab
 										? isDark
 											? "border-cyan-300/40 bg-cyan-300/[0.08] font-semibold text-cyan-100"
 											: "border-cyan-500 bg-cyan-50 font-semibold text-cyan-800"
+										: uploadLocked
+											? isDark
+												? "border-transparent font-medium text-slate-500 opacity-60"
+												: "border-transparent font-medium text-slate-400 opacity-70"
 										: isDark
 											? "border-transparent font-medium text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
 											: "border-transparent font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
@@ -649,7 +675,8 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 							>
 								{tab}
 							</button>
-						))}
+							);
+						})}
 					</div>
 				</nav>
 

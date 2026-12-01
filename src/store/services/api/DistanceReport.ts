@@ -169,7 +169,15 @@ export const distanceReportApi = api.injectEndpoints({
 		getDistanceReport: builder.query<DistanceReportRow[], DistanceReportParams>({
 			query: ({ client, transporter, vehicle, from, to, reportType, sortOrder }) => ({
 				url: "/distance-reports",
-				params: { client, transporter, vehicle, from, to, reportType, sortOrder },
+				params: {
+					client,
+					transporter,
+					vehicle,
+					from,
+					to,
+					reportType,
+					...(sortOrder ? { sortOrder } : {}),
+				},
 			}),
 			transformResponse: (
 				response: ApiEnvelope<

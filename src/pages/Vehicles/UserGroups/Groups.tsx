@@ -72,8 +72,14 @@ export default function Groups() {
 	const [selectedStatus, setSelectedStatus] = useState<Status>(Status.ACTIVE);
 	const [statusReason, setStatusReason] = useState("");
 	const rows = useMemo(() => {
-		const vehicleNames = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle.name]));
-		const transporterNames = new Map(transporters.map((transporter) => [transporter.id, transporter.name]));
+		const vehicleNames = new Map<string, string>();
+		for (const vehicle of vehicles) {
+			if (vehicle.id) vehicleNames.set(String(vehicle.id), vehicle.name ?? "");
+		}
+		const transporterNames = new Map<string, string>();
+		for (const transporter of transporters) {
+			if (transporter.id) transporterNames.set(String(transporter.id), transporter.name ?? "");
+		}
 		return groups.map((group: Group): GroupRecord => ({
 			id: group.externalId,
 			name: group.groupName ?? "",

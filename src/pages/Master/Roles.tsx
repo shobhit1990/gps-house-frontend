@@ -1,8 +1,9 @@
 import {useMemo, useState, useRef} from "react";
+import { useNavigate } from "react-router-dom";
 import { useCloseOnOutsideClick } from "@/hooks/useCloseOnOutsideClick";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
-import { ChevronDown, ChevronLeft, ChevronRight, Columns3, Loader2, Pencil, Plus, Power, RefreshCw, Search, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Columns3, KeyRound, Loader2, Pencil, Plus, Power, RefreshCw, Search, Trash2 } from "lucide-react";
 import { ChangeStatusDialog } from "@/components/common/ChangeStatusDialog";
 import { DeleteConfirmDialog } from "@/components/common/DeleteConfirmDialog";
 import { AddRoleDialog } from "@/components/Master/AddRoleDialog";
@@ -37,6 +38,7 @@ const inputClass = (isDark: boolean) =>
 
 export default function Roles() {
 	const { logout } = useAuth();
+	const navigate = useNavigate();
 	const { theme } = useTheme();
 	const isDark = theme !== "light";
 	const { data: roles = [], isLoading, isFetching, isError, refetch } = useGetRolesQuery();
@@ -59,10 +61,14 @@ export default function Roles() {
 	const visibleColumns = columns.filter((column) => !hiddenColumns.includes(column.key));
 	const filteredRoles = useMemo(() => {
 		const query = search.trim().toLowerCase();
-		return roles.filter((role) =>
-			(!query || `${role.roleCode} ${role.name} ${role.reason ?? ""}`.toLowerCase().includes(query)) &&
-			(statusFilter === StatusFilter.ALL || role.status === statusFilter),
-		);
+		return roles.filter((role) => {
+			const matchesQuery =
+				!query ||
+				`${role.roleCode} ${role.name} ${role.reason}`.toLowerCase().includes(query);
+			const matchesStatus =
+				statusFilter === StatusFilter.ALL || (role.status as string) === statusFilter;
+			return matchesQuery && matchesStatus;
+		});
 	}, [roles, search, statusFilter]);
 	const pageCount = Math.max(1, Math.ceil(filteredRoles.length / pageSize));
 	const currentPage = Math.min(page, pageCount - 1);
@@ -227,6 +233,7 @@ export default function Roles() {
 										{visibleColumns.map((column) => <td key={column.key} className="whitespace-nowrap px-4 py-3 text-xs">{cell(role, column.key, index)}</td>)}
 										<td className="px-4 py-2.5"><div className="flex items-center justify-center gap-2">
 											<button type="button" title="Edit role" aria-label={`Edit ${role.name}`} onClick={() => openDialog(role)} className={iconButtonClass("neutral")}><Pencil className="h-3.5 w-3.5" /></button>
+											<button type="button" title="Role permissions" aria-label={`Manage permissions for ${role.name}`} onClick={() => navigate(`/role-permissions?roleId=${encodeURIComponent(role.externalId)}`)} className={iconButtonClass("violet")}><KeyRound className="h-3.5 w-3.5" /></button>
 											<button type="button" title="Change status" aria-label={`Change status of ${role.name}`} onClick={() => { setSelectedStatus(role.status === Status.ACTIVE ? Status.INACTIVE : Status.ACTIVE); setReason(""); setPendingAction({ type: "status", role }); }} className={iconButtonClass("violet")}><Power className="h-3.5 w-3.5" /></button>
 											<button type="button" title="Delete role" aria-label={`Delete ${role.name}`} onClick={() => { setReason(""); setPendingAction({ type: "delete", role }); }} className={iconButtonClass("rose")}><Trash2 className="h-3.5 w-3.5" /></button>
 										</div></td>

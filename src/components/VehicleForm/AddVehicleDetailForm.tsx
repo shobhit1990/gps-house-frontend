@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTheme } from "next-themes";
+import { toast } from "sonner";
 import { X } from "lucide-react";
 import { OwnedBy, ownedByLabels } from "@/enums/OwnedBy";
 import { VehicleBodyType } from "@/enums/VehicleBodyType";
@@ -69,6 +70,8 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 	const { data: clients = [] } = useGetClientMasterQuery();
 	const { data: allVehicles = [] } = useGetVehicleMasterQuery();
 	const [activeTab, setActiveTab] = useState<DetailTab>(tabs[0]);
+	const [maxUnlockedTabIndex, setMaxUnlockedTabIndex] = useState(isEdit ? tabs.length - 1 : 0);
+	const [detailSaved, setDetailSaved] = useState(isEdit);
 	const [values, setValues] = useState<VehicleDetailFormValues>(() => ({
 		...detailDefaults(),
 		...initialValues,
@@ -128,6 +131,16 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 		setFormError("");
 	};
 
+	const selectTab = (tab: DetailTab) => {
+		const nextIndex = tabs.indexOf(tab);
+		if (nextIndex > maxUnlockedTabIndex) {
+			toast.info("Save the current tab before moving to the next one.");
+			return;
+		}
+		setActiveTab(tab);
+		setFormError("");
+	};
+
 	const resetTab = () => {
 		if (activeTab === "Service And Maintenance") serviceRef.current?.reset();
 		else setValues({ ...detailDefaults(), ...initialValues });
@@ -137,6 +150,11 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 	const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (activeTab === "Service And Maintenance") {
+			if (!detailSaved) {
+				toast.info("Save vehicle details before saving service maintenance.");
+				setActiveTab("Add Vehicle Detail");
+				return;
+			}
 			const result = serviceRef.current?.submit();
 			if (!result || "error" in result) {
 				setFormError(result && "error" in result ? result.error : "Select a type.");
@@ -150,6 +168,14 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 			return;
 		}
 		onSubmit({ ...values, capacity: values.capacity.trim() || "0" });
+		setDetailSaved(true);
+		if (isEdit) {
+			onClose();
+			return;
+		}
+		setMaxUnlockedTabIndex((current) => Math.max(current, 1));
+		setActiveTab("Service And Maintenance");
+		setFormError("");
 	};
 
 	const field = (label: string, control: ReactNode, required?: boolean) => (
@@ -209,13 +235,14 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 
 				<nav aria-label="Vehicle detail sections" className="shrink-0 overflow-x-auto px-5 pt-4 sm:px-6">
 					<div className={`flex min-w-max border-b ${isDark ? "border-white/[0.08]" : "border-slate-200"}`}>
-						{tabs.map((tab) => (
+						{tabs.map((tab, index) => (
 							<button
 								key={tab}
 								type="button"
-								onClick={() => { setActiveTab(tab); setFormError(""); }}
+								onClick={() => selectTab(tab)}
+								disabled={index > maxUnlockedTabIndex}
 								aria-current={activeTab === tab ? "step" : undefined}
-								className={`min-h-[36px] whitespace-nowrap border-b px-4 text-[12px] transition ${
+								className={`min-h-[36px] whitespace-nowrap border-b px-4 text-[12px] transition disabled:cursor-not-allowed disabled:opacity-45 ${
 									activeTab === tab
 										? isDark
 											? "border-cyan-300/40 bg-cyan-300/[0.08] font-semibold text-cyan-100"
@@ -281,7 +308,11 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 						Reset
 					</button>
 					<button type="submit" className={`h-9 rounded-lg border px-4 text-[12px] font-semibold transition ${isDark ? "border-cyan-300/25 bg-cyan-300/[0.10] text-cyan-100 hover:bg-cyan-300/[0.16]" : "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100"}`}>
-						{isEdit ? "Update" : "Save"}
+						{isEdit
+							? "Update"
+							: activeTab === "Add Vehicle Detail"
+								? "Save & Continue"
+								: "Save"}
 					</button>
 				</footer>
 			</form>

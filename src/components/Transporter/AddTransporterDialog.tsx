@@ -297,8 +297,9 @@ export function AddTransporterDialog({
     const resolveTimezoneValue = (value?: string) =>
         timezoneOptions.find((option) => option.value === value || option.label === value)?.value ?? "";
     const [activeTab, setActiveTab] = useState<TransporterTab>("Add Transporter");
+    // Access Management stays unlocked so the tab is never disabled by step validation.
+    const [maxUnlockedTabIndex, setMaxUnlockedTabIndex] = useState(isEditMode ? tabs.length - 1 : 1);
     const [savedTransporterId, setSavedTransporterId] = useState(transporterId ?? "");
-    const [accessSaved, setAccessSaved] = useState(false);
     const [formError, setFormError] = useState("");
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -333,7 +334,7 @@ export function AddTransporterDialog({
                     language: nextLanguage,
                 });
                 setSavedTransporterId(transporter.externalId || transporterId);
-                setAccessSaved(true);
+                setMaxUnlockedTabIndex(tabs.length - 1);
                 const roles = Array.isArray((transporter as Transporter & { roles?: string[] }).roles)
                     ? (transporter as Transporter & { roles?: string[] }).roles!
                     : [];
@@ -364,6 +365,24 @@ export function AddTransporterDialog({
 
     const update = (name: keyof FormState, value: string) => {
         setValues((current) => ({ ...current, [name]: value }));
+        setFormError("");
+    };
+
+    const unlockAndGoToTab = (tab: TransporterTab) => {
+        const nextIndex = tabs.indexOf(tab);
+        if (nextIndex < 0) return;
+        setMaxUnlockedTabIndex((current) => Math.max(current, nextIndex));
+        setActiveTab(tab);
+        setFormError("");
+    };
+
+    const selectTab = (tab: TransporterTab) => {
+        const nextIndex = tabs.indexOf(tab);
+        if (nextIndex > maxUnlockedTabIndex) {
+            toast.info("Save the current tab before moving to the next one.");
+            return;
+        }
+        setActiveTab(tab);
         setFormError("");
     };
 
@@ -438,7 +457,7 @@ export function AddTransporterDialog({
                     const body = values.password ? payload : rest;
                     await updateTransporter({ externalId: savedTransporterId, body }).unwrap();
                     toast.success("Transporter updated.");
-                    setActiveTab("Access Management");
+                    unlockAndGoToTab("Access Management");
                 } else {
                     const saved = await createTransporter(payload).unwrap();
                     const nextId = String(saved?.externalId || saved?.id || "").trim();
@@ -447,7 +466,7 @@ export function AddTransporterDialog({
                         return;
                     }
                     setSavedTransporterId(nextId);
-                    setActiveTab("Access Management");
+                    unlockAndGoToTab("Access Management");
                     toast.success("Transporter saved. Set access roles and save to continue.");
                 }
             } catch (error) {
@@ -468,8 +487,7 @@ export function AddTransporterDialog({
                     externalId: savedTransporterId,
                     body: { roles: transporterRoles.filter((role) => rolePermissions[role]) },
                 }).unwrap();
-                setAccessSaved(true);
-                setActiveTab("Billing Detail");
+                unlockAndGoToTab("Billing Detail");
                 toast.success("Transporter access roles saved.");
             } catch (error) {
                 console.error("Failed to update transporter access roles.", error);
@@ -479,10 +497,6 @@ export function AddTransporterDialog({
         }
 
         if (activeTab === "Billing Detail") {
-            if (!accessSaved) {
-                setFormError("Save Access Management before finishing billing details.");
-                return;
-            }
             if (!values.billingCompanyName.trim() || !values.billingAddress.trim()) {
                 setFormError("Company Name and Address are required to save billing details.");
                 return;
@@ -561,16 +575,14 @@ export function AddTransporterDialog({
                 ) : null}
 
                 <div className={`grid shrink-0 grid-cols-3 border-b text-center text-[12px] ${isDark ? "border-white/[0.08]" : "border-slate-200"}`}>
-                    {tabs.map((tab) => (
+                    {tabs.map((tab, index) => (
                         <button
                             key={tab}
                             type="button"
-                            onClick={() => {
-                                setActiveTab(tab);
-                                setFormError("");
-                            }}
+                            onClick={() => selectTab(tab)}
+                            disabled={index > maxUnlockedTabIndex}
                             aria-current={activeTab === tab ? "page" : undefined}
-                            className={`min-h-10 px-2 transition ${
+                            className={`min-h-10 px-2 transition disabled:cursor-not-allowed disabled:opacity-45 ${
                                 activeTab === tab
                                     ? isDark
                                         ? "bg-cyan-300/[0.12] font-semibold text-cyan-50"

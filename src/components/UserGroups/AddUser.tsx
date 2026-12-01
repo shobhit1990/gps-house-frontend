@@ -88,6 +88,7 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 	const isEditMode = Boolean(user?.externalId);
 	const titleId = useId();
 	const [activeTab, setActiveTab] = useState<UserTab>(isEditMode ? "Add User" : "Add Group");
+	const [maxUnlockedTabIndex, setMaxUnlockedTabIndex] = useState(isEditMode ? tabs.length - 1 : 0);
 	const [groupValues, setGroupValues] = useState<UserGroupValues>(emptyGroup);
 	const [values, setValues] = useState<UserFormValues>(() => (user ? valuesFromUser(user) : emptyUser()));
 	const [formError, setFormError] = useState("");
@@ -179,6 +180,24 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 		</label>
 	);
 
+	const unlockAndGoToTab = (tab: UserTab) => {
+		const nextIndex = tabs.indexOf(tab);
+		if (nextIndex < 0) return;
+		setMaxUnlockedTabIndex((current) => Math.max(current, nextIndex));
+		setActiveTab(tab);
+		setFormError("");
+	};
+
+	const selectTab = (tab: UserTab) => {
+		const nextIndex = tabs.indexOf(tab);
+		if (nextIndex > maxUnlockedTabIndex) {
+			toast.info("Save the current tab before moving to the next one.");
+			return;
+		}
+		setActiveTab(tab);
+		setFormError("");
+	};
+
 	const submitGroup = async (event: FormEvent) => {
 		event.preventDefault();
 		const name = groupValues.name.trim();
@@ -210,8 +229,7 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 			toast.success(`${name} saved.`);
 			setValues((current) => ({ ...current, group: group.externalId }));
 			setGroupValues(emptyGroup());
-			setFormError("");
-			setActiveTab("Add User");
+			unlockAndGoToTab("Add User");
 		} catch (error) {
 			console.error("Failed to create group.", error);
 			setFormError(apiErrorMessage(error, "Could not save the group. Please try again."));
@@ -328,13 +346,14 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 				{!isEditMode ? (
 					<nav aria-label="User form sections" className="shrink-0 overflow-x-auto px-5 pt-4 sm:px-6">
 						<div className={`flex min-w-max border-b ${isDark ? "border-white/[0.08]" : "border-slate-200"}`}>
-							{tabs.map((tab) => (
+							{tabs.map((tab, index) => (
 								<button
 									key={tab}
 									type="button"
-									onClick={() => { setActiveTab(tab); setFormError(""); }}
+									onClick={() => selectTab(tab)}
+									disabled={index > maxUnlockedTabIndex}
 									aria-current={activeTab === tab ? "step" : undefined}
-									className={`min-h-[36px] whitespace-nowrap border-b px-4 text-[12px] transition ${
+									className={`min-h-[36px] whitespace-nowrap border-b px-4 text-[12px] transition disabled:cursor-not-allowed disabled:opacity-45 ${
 										activeTab === tab
 											? isDark
 												? "border-cyan-300/40 bg-cyan-300/[0.08] font-semibold text-cyan-100"
@@ -504,7 +523,14 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 
 				<footer className={`flex shrink-0 items-center justify-end gap-2 border-t px-5 py-3 ${isDark ? "border-white/[0.08] bg-[#08142e]/70" : "border-slate-200 bg-white"}`}>
 					{activeTab === "Add Group" && !isEditMode && (
-						<button type="button" onClick={() => { setFormError(""); setActiveTab("Add User"); }} className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]" : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"}`}>
+						<button
+							type="button"
+							onClick={() => {
+								// Optional: skip creating a new group and pick an existing one on the next tab.
+								unlockAndGoToTab("Add User");
+							}}
+							className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]" : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"}`}
+						>
 							Skip
 						</button>
 					)}

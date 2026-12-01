@@ -107,15 +107,17 @@ export default function TechnicianList() {
 	const [selectedStatus, setSelectedStatus] = useState<Status>(Status.ACTIVE);
 	const [statusReason, setStatusReason] = useState("");
 	const rows = useMemo<TechnicianRecord[]>(() => {
-		const clientNames = new Map(
-			clients.flatMap((client) => [
-				[String(client.id), client.name],
-				[client.externalId, client.name],
-			]),
-		);
-		const timezoneNames = new Map(
-			timezones.map((timezone) => [timezone.externalId ?? String(timezone.id ?? ""), timezone.timezone ?? ""]),
-		);
+		const clientNames = new Map<string, string>();
+		for (const client of clients) {
+			const name = stringValue(client.name);
+			clientNames.set(String(client.id), name);
+			if (client.externalId) clientNames.set(client.externalId, name);
+		}
+		const timezoneNames = new Map<string, string>();
+		for (const timezone of timezones) {
+			const key = timezone.externalId ?? String(timezone.id ?? "");
+			if (key) timezoneNames.set(key, timezone.timezone ?? "");
+		}
 		return technicians.map((technician) => {
 			const active = technician.status !== Status.INACTIVE;
 			return {
