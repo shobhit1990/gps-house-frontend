@@ -1584,9 +1584,6 @@ export default function Vehicle() {
                       const isStatus = column.key === "vehicleStatus";
                       const canDelete =
                         isInactiveVehicleStatus(row.lifecycleStatus) && Boolean(row.vehicleId);
-                      const editableField = column.key in editableFields
-                        ? column.key as EditableVehicleField
-                        : null;
 
                       return (
                         <td
@@ -1594,62 +1591,15 @@ export default function Vehicle() {
                           className="max-w-[280px] whitespace-nowrap px-3 py-3 first:px-4"
                         >
                           {column.key === "vehicleNo" ? (
-                            <button
-                              type="button"
-                              onClick={() => openVehicleEditor(row)}
-                              title={`Edit vehicle ${row.vehicleNo}`}
-                              className={`text-left font-semibold transition hover:underline ${isDark ? "text-cyan-200" : "text-cyan-700"}`}
-                            >
+                            <span className={`font-semibold ${isDark ? "text-cyan-200" : "text-cyan-700"}`}>
                               {value}
-                            </button>
+                            </span>
                           ) : column.key === "transporter" ? (
-                            row.transporterId && value !== "—" && value !== "Unassigned" ? (
-                              <button
-                                type="button"
-                                onClick={() => openTransporterEditor(row)}
-                                title={`Edit transporter ${value}`}
-                                className={`text-left font-semibold transition hover:underline ${isDark ? "text-cyan-200" : "text-cyan-700"}`}
-                              >
-                                {value}
-                              </button>
-                            ) : (
-                              value
-                            )
+                            value
                           ) : column.key === "client" ? (
-                            <button
-                              type="button"
-                              onClick={() => setChangeClientVehicle(row)}
-                              title={`Change client for ${row.vehicleNo}`}
-                              className={`text-left font-semibold transition hover:underline ${isDark ? "text-cyan-200" : "text-cyan-700"}`}
-                            >
-                              {value}
-                            </button>
+                            value
                           ) : column.key === "imei" ? (
-                            row.deviceId && value !== "—" ? (
-                              <button
-                                type="button"
-                                onClick={() => openDeviceEditor(row)}
-                                title={`Edit device ${value}`}
-                                className={`text-left font-semibold transition hover:underline ${isDark ? "text-cyan-200" : "text-cyan-700"}`}
-                              >
-                                {value}
-                              </button>
-                            ) : (
-                              value
-                            )
-                          ) : editableField ? (
-                            <button
-                              type="button"
-                              onClick={() => openFieldEditor(row, editableField)}
-                              title={`Edit ${editableFields[editableField].label}`}
-                              className={`text-left transition hover:underline ${
-                                isDark
-                                  ? "text-slate-300 hover:text-cyan-200"
-                                  : "text-slate-700 hover:text-cyan-700"
-                              } ${column.key === "address" ? "block max-w-[250px] truncate" : ""}`}
-                            >
-                              {value}
-                            </button>
+                            value
                           ) : column.key === "delete" ? (
                             canDelete ? (
                               <button

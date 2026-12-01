@@ -18,7 +18,7 @@ export interface Group extends CreateGroupRequest {
   id: string | number;
   externalId: string;
   /** Normalized party ids from list/detail responses. */
-  vehicles?: string[];
+  vehicles?: string[]; 
   transporters?: string[];
   createdAt?: string;
   updatedAt?: string;

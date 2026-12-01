@@ -10,10 +10,16 @@ export interface CreateParkedScheduleRequest {
   /** Vehicle externalId. */
   vehicle: string;
   scheduled: ParkedScheduleFrequency;
-  /** yyyy-MM-dd */
-  startDate: string;
-  /** yyyy-MM-dd */
-  endDate: string;
+  /**
+   * yyyy-MM-dd — required for Weekly/Monthly only.
+   * Must not be sent when `scheduled` is Daily.
+   */
+  startDate?: string;
+  /**
+   * yyyy-MM-dd — required for Weekly/Monthly only.
+   * Must not be sent when `scheduled` is Daily.
+   */
+  endDate?: string;
   /** HH:mm */
   scheduledFrom: string;
   /** HH:mm */

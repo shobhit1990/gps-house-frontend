@@ -139,11 +139,24 @@ type FormState = typeof emptyForm;
 
 const text = (value?: string | number | null) => (value === undefined || value === null ? "" : String(value));
 
+const refId = (value?: string | number | { id?: string | number; externalId?: string } | null) => {
+	if (value === undefined || value === null) return "";
+	if (typeof value === "object") return String(value.externalId ?? value.id ?? "").trim();
+	return String(value).trim();
+};
+
 const vehicleId = (vehicle: ServiceMaintenanceVehicle) =>
-	typeof vehicle === "string" ? vehicle : String(vehicle.id ?? vehicle.vehicle ?? vehicle.vehicleNo ?? vehicle.name ?? "");
+	typeof vehicle === "string"
+		? vehicle.trim()
+		: String(vehicle.externalId ?? vehicle.id ?? vehicle.vehicle ?? vehicle.vehicleNo ?? vehicle.name ?? "").trim();
 
 const vehicleLabel = (vehicle: ServiceMaintenanceVehicle) =>
 	typeof vehicle === "string" ? vehicle : vehicle.vehicle ?? vehicle.vehicleNo ?? vehicle.name ?? "";
+
+const nestedRef = (
+	vehicle: ServiceMaintenanceVehicle,
+	key: "client" | "transporter",
+) => (typeof vehicle === "object" && vehicle ? refId(vehicle[key]) : "");
 
 const dateLabel = (value?: string) => {
 	if (!value) return "";
@@ -248,12 +261,20 @@ export default function ServiceAndMaintenance() {
 		setVehicle("");
 	}, [vehicle, transporter, filterVehicles]);
 	const rows = useMemo<ServiceRow[]>(() => {
-		const vehicleNames = new Map(allVehicles.map((item) => [item.id, item.name]));
+		const vehicleById = new Map(allVehicles.map((item) => [item.id, item]));
 		return services.map((service) => {
 			const serviceVehicleId = vehicleId(service.vehicle);
+			const masterVehicle = vehicleById.get(serviceVehicleId);
+			const client =
+				refId(service.client) || nestedRef(service.vehicle, "client") || masterVehicle?.clientId || "";
+			const transporter =
+				refId(service.transporter) ||
+				nestedRef(service.vehicle, "transporter") ||
+				masterVehicle?.transporterId ||
+				"";
 			return {
-				id: service.externalId,
-				vehicleNo: vehicleNames.get(serviceVehicleId) ?? vehicleLabel(service.vehicle),
+				id: service.externalId || String(service.id ?? ""),
+				vehicleNo: masterVehicle?.name ?? vehicleLabel(service.vehicle),
 				serviceName: service.serviceName ?? "",
 				odometerInterval: text(service.odometerInterval),
 				lastServiceOdometer: text(service.lastServiceOdometer),
@@ -279,8 +300,8 @@ export default function ServiceAndMaintenance() {
 					currentStatus(service.status) === Status.INACTIVE
 						? (service.reason?.trim() ?? "")
 						: "",
-				client: service.client ?? "",
-				transporter: service.transporter ?? "",
+				client,
+				transporter,
 				vehicleId: serviceVehicleId,
 			};
 		});
@@ -433,6 +454,18 @@ export default function ServiceAndMaintenance() {
 		};
 	};
 
+	const refreshTable = async (options?: { clearFilters?: boolean }) => {
+		if (options?.clearFilters) {
+			setApplied({ client: "", transporter: "", vehicle: "" });
+			setClient("");
+			setTransporter("");
+			setVehicle("");
+			setSearch("");
+		}
+		setPage(0);
+		await refetch();
+	};
+
 	const saveForm = async () => {
 		if (isSaving) return;
 		const body = buildPayload();
@@ -441,12 +474,15 @@ export default function ServiceAndMaintenance() {
 			if (editingId) {
 				await updateService({ externalId: editingId, body }).unwrap();
 				toast.success("Service updated.");
+				closeForm();
+				await refreshTable();
 			} else {
 				await createService(body).unwrap();
 				toast.success("Service saved.");
+				closeForm();
+				// Clear filters/search so the new row is not hidden by a prior Search.
+				await refreshTable({ clearFilters: true });
 			}
-			closeForm();
-			setPage(0);
 		} catch (error) {
 			toast.error(apiErrorMessage(error, "Could not save the service."));
 		}
@@ -458,6 +494,7 @@ export default function ServiceAndMaintenance() {
 		try {
 			await createService(toCreateRequest(record)).unwrap();
 			toast.success("Service cloned.");
+			await refreshTable({ clearFilters: true });
 		} catch (error) {
 			toast.error(apiErrorMessage(error, "Could not clone the service."));
 		}
@@ -486,6 +523,7 @@ export default function ServiceAndMaintenance() {
 			}).unwrap();
 			toast.success(`${pendingStatus.serviceName || "Service"} is now ${statusLabel(selectedStatus).toLowerCase()}.`);
 			closeStatusDialog();
+			await refreshTable();
 		} catch (error) {
 			toast.error(apiErrorMessage(error, "Could not update the service status."));
 		}
@@ -497,6 +535,7 @@ export default function ServiceAndMaintenance() {
 			await deleteService(pendingDelete.id).unwrap();
 			toast.success("Service deleted.");
 			setPendingDelete(null);
+			await refreshTable();
 		} catch (error) {
 			toast.error(apiErrorMessage(error, "Could not delete the service."));
 		}

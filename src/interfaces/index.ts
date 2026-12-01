@@ -7,6 +7,8 @@ export * from "./Menu";
 export * from "./Owner";
 export * from "./OwnerMaster";
 export * from "./RoleManagement";
+export * from "./Permission";
+export * from "./RolePermission";
 export * from "./EntityMaster";
 export * from "./PaymentDetails";
 export * from "./Transporter";

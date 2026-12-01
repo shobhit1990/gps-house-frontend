@@ -49,56 +49,6 @@ const columns: { key: ColumnKey; label: string }[] = [
 	{ key: "service", label: "Service & Maintenance" },
 ];
 
-const seedRows: VehicleDetailRecord[] = [
-	{
-		id: 1,
-		client: "",
-		transporter: "",
-		vehicleNo: "UP32ER2711",
-		ownerName: "",
-		ownedBy: "",
-		vehicleBrand: "",
-		vehicleModel: "",
-		vehicleBody: "",
-		capacity: 0,
-		manufactureDate: "2025-10-26",
-		purchaseDate: "2025-10-26",
-		active: true,
-		reason: "",
-	},
-	{
-		id: 2,
-		client: "",
-		transporter: "",
-		vehicleNo: "UP45AC5536",
-		ownerName: "neeraj",
-		ownedBy: "market",
-		vehicleBrand: "",
-		vehicleModel: "",
-		vehicleBody: "Lowbed",
-		capacity: 0,
-		manufactureDate: "2026-10-21",
-		purchaseDate: "2026-10-21",
-		active: true,
-		reason: "",
-	},
-	{
-		id: 3,
-		client: "",
-		transporter: "",
-		vehicleNo: "UP32HN8013",
-		ownerName: "neeraj",
-		ownedBy: "market",
-		vehicleBrand: "",
-		vehicleModel: "",
-		vehicleBody: "Lowbed",
-		capacity: 0,
-		manufactureDate: "2026-10-21",
-		purchaseDate: "2026-10-21",
-		active: true,
-		reason: "",
-	},
-];
 
 const toFormValues = (row: VehicleDetailRecord): VehicleDetailFormValues => ({
 	client: row.client,
@@ -228,7 +178,7 @@ export default function VehicleDetail() {
 	const { logout } = useAuth();
 	const { theme } = useTheme();
 	const isDark = theme !== "light";
-	const [rows, setRows] = useState<VehicleDetailRecord[]>(seedRows);
+	const [rows, setRows] = useState<VehicleDetailRecord[]>();
 	const columnVisibilityRef = useRef<HTMLDetailsElement>(null);
 	useCloseDetailsOnOutsideClick(columnVisibilityRef);
 	const [month, setMonth] = useState("");
@@ -411,7 +361,7 @@ export default function VehicleDetail() {
 			]);
 			toast.success(`${values.vehicleNo} added.`);
 		}
-		closeForm();
+		// Keep dialog open so the next tab (Service And Maintenance) can be saved after details.
 	};
 
 	const confirmDelete = () => {

@@ -169,7 +169,7 @@ export default function DistanceReport() {
 	const [from, setFrom] = useState(initialRange.from);
 	const [to, setTo] = useState(initialRange.to);
 	const [applied, setApplied] = useState<AppliedFilters>({ days: [] });
-	const [reportType, setReportType] = useState<ReportType | "">("");
+	const [reportType, setReportType] = useState<ReportType | "">(ReportType.VEHICLE_WISE);
 	const [sortOrder, setSortOrder] = useState<SortOrder | "">("");
 
 	const {
@@ -185,6 +185,16 @@ export default function DistanceReport() {
 			return clientOk && item.transporterId === transporter;
 		});
 	}, [allVehicles, client, transporter]);
+
+	const clearReportResult = () => {
+		setRows([]);
+		setSearched(false);
+		setSearch("");
+		setApplied({ days: [] });
+		setReportType(ReportType.VEHICLE_WISE);
+		setSortOrder("");
+		setPage(0);
+	};
 
 	useEffect(() => {
 		if (!transporter) return;
@@ -207,6 +217,7 @@ export default function DistanceReport() {
 			const dayText = applied.days.map((day) => formatKm(row.byDay[day] ?? 0)).join(" ");
 			return [row.vehicle, row.alias, dayText, formatKm(row.total)].join(" ").toLowerCase().includes(query);
 		});
+		if (!sortOrder) return matched;
 		const direction = sortOrder === SortOrder.DESCENDING ? -1 : 1;
 		return [...matched].sort((left, right) => (left.total - right.total) * direction || left.vehicle.localeCompare(right.vehicle));
 	}, [applied.days, rows, search, sortOrder]);
@@ -220,7 +231,7 @@ export default function DistanceReport() {
 						km: filteredRows.reduce((sum, row) => sum + (row.byDay[day] ?? 0), 0),
 					}))
 				: filteredRows.map((row) => ({ id: row.id, label: row.vehicle, km: row.total }));
-		if (reportType !== ReportType.DAY_WISE) return items;
+		if (!sortOrder) return items;
 		const direction = sortOrder === SortOrder.DESCENDING ? -1 : 1;
 		return [...items].sort((left, right) => (left.km - right.km) * direction || left.label.localeCompare(right.label));
 	}, [applied.days, filteredRows, reportType, sortOrder]);
@@ -231,6 +242,7 @@ export default function DistanceReport() {
 	const dayTotals = applied.days.map((day) => filteredRows.reduce((sum, row) => sum + (row.byDay[day] ?? 0), 0));
 	const grandTotal = filteredRows.reduce((sum, row) => sum + row.total, 0);
 	const hasResult = searched && rows.length > 0;
+	const showTypeControls = searched;
 	const chartTitle =
 		reportType === ReportType.DAY_WISE
 			? "Total Distance Covered By Each Day In KM"
@@ -246,30 +258,31 @@ export default function DistanceReport() {
 		setClient(next);
 		setTransporter("");
 		setVehicles([]);
+		clearReportResult();
 	};
 
 	const onTransporterChange = (next: string) => {
 		setTransporter(next);
 		setVehicles([]);
+		clearReportResult();
 	};
 
-	const applyFilters = async () => {
+	const applyFilters = async (overrides?: { reportType?: ReportType | ""; sortOrder?: SortOrder | "" }) => {
 		if (!client || !transporter || vehicles.length === 0) {
 			toast.error("Select client, transporter, and at least one vehicle.");
-			return;
-		}
-		if (!reportType) {
-			toast.error("Select type.");
-			return;
-		}
-		if (!sortOrder) {
-			toast.error("Select sort order.");
 			return;
 		}
 		if (!from || !to) {
 			toast.error("Select from and to date.");
 			return;
 		}
+
+		const nextReportType = overrides?.reportType ?? reportType ?? ReportType.VEHICLE_WISE;
+		if (!nextReportType) {
+			toast.error("Select type.");
+			return;
+		}
+		const nextSortOrder = overrides?.sortOrder !== undefined ? overrides.sortOrder : sortOrder;
 
 		const days = daysInRange(from, to);
 		if (days.length === 0) {
@@ -293,8 +306,8 @@ export default function DistanceReport() {
 				vehicle: vehicleParam,
 				from: apiFrom,
 				to: apiTo,
-				reportType,
-				sortOrder,
+				reportType: nextReportType,
+				...(nextSortOrder ? { sortOrder: nextSortOrder } : {}),
 			}).unwrap();
 
 			const nextRows =
@@ -327,6 +340,7 @@ export default function DistanceReport() {
 							),
 						);
 
+			setReportType(nextReportType);
 			setRows(nextRows);
 			setApplied({ days });
 			setSearched(true);
@@ -341,21 +355,26 @@ export default function DistanceReport() {
 		}
 	};
 
+	const onReportTypeChange = (next: ReportType | "") => {
+		setReportType(next);
+		if (!searched || !next) return;
+		void applyFilters({ reportType: next });
+	};
+
+	const onVehiclesChange = (next: string[]) => {
+		setVehicles(next);
+		if (searched) clearReportResult();
+	};
+
 	const refresh = () => {
 		const range = todayRange();
-		setRows([]);
-		setSearched(false);
-		setSearch("");
 		setClient("");
 		setTransporter("");
 		setVehicles([]);
 		setFrom(range.from);
 		setTo(range.to);
-		setApplied({ days: [] });
-		setReportType("");
-		setSortOrder("");
-		setPage(0);
 		setPageSize(25);
+		clearReportResult();
 	};
 
 	const SelectField = ({
@@ -458,7 +477,7 @@ export default function DistanceReport() {
 							id="distance-vehicle"
 							options={vehicleOptions}
 							values={vehicles}
-							onValuesChange={setVehicles}
+							onValuesChange={onVehiclesChange}
 							disabled={vehiclesLoading}
 							placeholder={
 								!transporter
@@ -479,7 +498,10 @@ export default function DistanceReport() {
 								type="datetime-local"
 								aria-label="From date"
 								value={from}
-								onChange={(event) => setFrom(event.target.value)}
+								onChange={(event) => {
+									setFrom(event.target.value);
+									if (searched) clearReportResult();
+								}}
 								className={`h-8 min-w-0 flex-1 bg-transparent text-[11px] outline-none ${isDark ? "text-slate-300 [color-scheme:dark]" : "text-slate-700"}`}
 							/>
 							<span className="text-slate-500">-</span>
@@ -487,7 +509,10 @@ export default function DistanceReport() {
 								type="datetime-local"
 								aria-label="To date"
 								value={to}
-								onChange={(event) => setTo(event.target.value)}
+								onChange={(event) => {
+									setTo(event.target.value);
+									if (searched) clearReportResult();
+								}}
 								className={`h-8 min-w-0 flex-1 bg-transparent text-[11px] outline-none ${isDark ? "text-slate-300 [color-scheme:dark]" : "text-slate-700"}`}
 							/>
 						</div>
@@ -501,45 +526,47 @@ export default function DistanceReport() {
 						</button>
 					</div>
 
-					<div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto]">
-						<label className="relative block min-w-0">
-							<span className="sr-only">Select Type</span>
-							<select
-								aria-label="Select Type"
-								value={reportType}
-								onChange={(event) => setReportType(event.target.value as ReportType | "")}
-								className={`${selectClass} ${reportType ? "" : isDark ? "text-slate-400" : "text-slate-400"}`}
-							>
-								<option value="">Select Type</option>
-								{reportTypes.map((type) => (
-									<option key={type} value={type}>
-										{type}
-									</option>
-								))}
-							</select>
-							<ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-						</label>
-						<label className="relative block min-w-0">
-							<span className="sr-only">Sort By</span>
-							<select
-								aria-label="Sort By"
-								value={sortOrder}
-								onChange={(event) => {
-									setSortOrder(event.target.value as SortOrder | "");
-									setPage(0);
-								}}
-								className={`${selectClass} ${sortOrder ? "" : isDark ? "text-slate-400" : "text-slate-400"}`}
-							>
-								<option value="">Sort By</option>
-								{sortOptions.map((order) => (
-									<option key={order} value={order}>
-										{order}
-									</option>
-								))}
-							</select>
-							<ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-						</label>
-					</div>
+					{showTypeControls && (
+						<div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto]">
+							<label className="relative block min-w-0">
+								<span className="sr-only">Select Type</span>
+								<select
+									aria-label="Select Type"
+									value={reportType}
+									disabled={isFetching}
+									onChange={(event) => onReportTypeChange(event.target.value as ReportType | "")}
+									className={`${selectClass} disabled:cursor-not-allowed disabled:opacity-55`}
+								>
+									{reportTypes.map((type) => (
+										<option key={type} value={type}>
+											{type}
+										</option>
+									))}
+								</select>
+								<ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+							</label>
+							<label className="relative block min-w-0">
+								<span className="sr-only">Sort By</span>
+								<select
+									aria-label="Sort By"
+									value={sortOrder}
+									onChange={(event) => {
+										setSortOrder(event.target.value as SortOrder | "");
+										setPage(0);
+									}}
+									className={`${selectClass} ${sortOrder ? "" : isDark ? "text-slate-400" : "text-slate-400"}`}
+								>
+									<option value="">Sort By</option>
+									{sortOptions.map((order) => (
+										<option key={order} value={order}>
+											{order}
+										</option>
+									))}
+								</select>
+								<ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+							</label>
+						</div>
+					)}
 				</section>
 
 				{hasResult && (
@@ -702,7 +729,9 @@ export default function DistanceReport() {
 						className={`rounded-xl border px-6 py-16 text-center ${isDark ? "border-white/[0.09] bg-gradient-to-br from-[#0b1835]/95 via-[#08142e]/95 to-[#10102d]/90" : "border-slate-200 bg-white/90"}`}
 					>
 						<p className={`text-sm font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>No distance reports available</p>
-						<p className="mt-1 text-xs text-slate-500">Select client, transporter, and vehicle, then search.</p>
+						<p className="mt-1 text-xs text-slate-500">
+							Select client, transporter, and vehicle, then search. Vehicle Wise / Day Wise and Sort By open after the report loads.
+						</p>
 					</section>
 				)}
 			</main>

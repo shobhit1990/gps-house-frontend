@@ -36,9 +36,12 @@ export type ServiceMaintenanceVehicle =
   | string
   | {
       id?: string | number;
+      externalId?: string;
       vehicle?: string;
       vehicleNo?: string;
       name?: string;
+      client?: string | { id?: string | number; externalId?: string };
+      transporter?: string | { id?: string | number; externalId?: string };
     };
 
 export interface ServiceMaintenance extends Omit<CreateServiceMaintenanceRequest, "serviceDocument" | "vehicle"> {

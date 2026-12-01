@@ -34,7 +34,7 @@ const navMenus: NavMenu[] = [
   { label: "Alerts", icon: Bell, children: ["Add Alerts", "Notification List", "Service & Maintenance", "Parked Scheduler", "Announcement"] },
   { label: "Settings", icon: Settings, to: "/settings", children: [] },
   { label: "Support", icon: Video, children: ["Raise Ticket", "Answer Tickets", "Policy", "Contact"] },
-  { label: "Access Management", icon: Contact, children: ["Access Management"] },
+  { label: "Access Management", icon: Contact, children: ["User Permissions", "Role Permissions"] },
 ];
 
 /** Route for each leaf menu entry, keyed by its path of labels ("Menu/Child" or "Menu/Child/SubChild"). */
@@ -44,6 +44,8 @@ const menuRoutes: Record<string, string> = {
   "Home/Analytics Dashboard": "/analytics-dashboard",
   "Master/Owners": "/owners",
   "Master/Roles": "/roles",
+  "Access Management/User Permissions": "/user-permissions",
+  "Access Management/Role Permissions": "/role-permissions",
   "Master/Device Type": "/device-types",
   "Master/Geo Type": "/geo-types",
   "Master/Expense Type": "/expense-types",

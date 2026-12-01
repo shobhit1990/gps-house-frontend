@@ -63,6 +63,13 @@ const columns: { key: ColumnKey; label: string }[] = [
 
 const schedules: ParkedScheduleFrequency[] = ["Daily", "Weekly", "Monthly"];
 
+const normalizeFrequency = (value?: string): ParkedScheduleFrequency => {
+	const match = schedules.find((item) => item.toLowerCase() === String(value ?? "").trim().toLowerCase());
+	return match ?? "Daily";
+};
+
+const isDailySchedule = (value?: string) => normalizeFrequency(value) === "Daily";
+
 const emptyForm = {
 	client: "",
 	transporter: "",
@@ -241,14 +248,17 @@ export default function ParkScheduler() {
 			toast.error("Could not load this schedule for editing.");
 			return;
 		}
+		const scheduled = normalizeFrequency(record.scheduled);
+		const daily = isDailySchedule(scheduled);
 		setEditingId(row.id);
 		setForm({
 			client: refId(record.client),
 			transporter: refId(record.transporter),
 			vehicle: refId(record.vehicle),
-			scheduled: (record.scheduled as ParkedScheduleFrequency) || "Daily",
-			startDate: toDateInput(record.startDate),
-			endDate: toDateInput(record.endDate),
+			scheduled,
+			// Daily must never carry dates into the edit form / update payload.
+			startDate: daily ? "" : toDateInput(record.startDate),
+			endDate: daily ? "" : toDateInput(record.endDate),
 			from: toTimeInput(record.scheduledFrom),
 			till: toTimeInput(record.scheduledTill),
 		});
@@ -257,20 +267,21 @@ export default function ParkScheduler() {
 
 	const saveSchedule = async () => {
 		if (isSaving) return;
+		const scheduled = normalizeFrequency(form.scheduled);
+		const isDaily = isDailySchedule(scheduled);
 		if (
 			!form.client ||
 			!form.transporter ||
 			!form.vehicle ||
-			!form.scheduled ||
-			!form.startDate ||
-			!form.endDate ||
+			!scheduled ||
 			!form.from ||
-			!form.till
+			!form.till ||
+			(!isDaily && (!form.startDate || !form.endDate))
 		) {
 			toast.error("Please fill all required fields.");
 			return;
 		}
-		if (form.endDate < form.startDate) {
+		if (!isDaily && form.endDate < form.startDate) {
 			toast.error("Parked End Date cannot be before Parked Start Date.");
 			return;
 		}
@@ -278,13 +289,17 @@ export default function ParkScheduler() {
 			client: form.client,
 			transporter: form.transporter,
 			vehicle: form.vehicle,
-			scheduled: form.scheduled,
-			startDate: form.startDate,
-			endDate: form.endDate,
+			scheduled,
 			scheduledFrom: form.from,
 			scheduledTill: form.till,
 			status: Status.ACTIVE,
-			reason: editingId ? undefined : "New parked schedule created",
+			...(editingId ? {} : { reason: "New parked schedule created" }),
+			...(isDaily
+				? {}
+				: {
+						startDate: form.startDate,
+						endDate: form.endDate,
+					}),
 		};
 		try {
 			if (editingId) {
@@ -648,9 +663,14 @@ export default function ParkScheduler() {
 							<select
 								id="park-scheduled"
 								value={form.scheduled}
-								onChange={(event) =>
-									setForm({ ...form, scheduled: event.target.value as ParkedScheduleFrequency })
-								}
+								onChange={(event) => {
+									const scheduled = normalizeFrequency(event.target.value);
+									setForm({
+										...form,
+										scheduled,
+										...(isDailySchedule(scheduled) ? { startDate: "", endDate: "" } : {}),
+									});
+								}}
 								className={inputClass(isDark)}
 							>
 								{schedules.map((name) => (
@@ -660,29 +680,31 @@ export default function ParkScheduler() {
 								))}
 							</select>,
 						)}
-						{field(
-							"park-start-date",
-							"Parked Start Date",
-							<input
-								id="park-start-date"
-								type="date"
-								value={form.startDate}
-								onChange={(event) => setForm({ ...form, startDate: event.target.value })}
-								className={inputClass(isDark)}
-							/>,
-						)}
-						{field(
-							"park-end-date",
-							"Parked End Date",
-							<input
-								id="park-end-date"
-								type="date"
-								min={form.startDate || undefined}
-								value={form.endDate}
-								onChange={(event) => setForm({ ...form, endDate: event.target.value })}
-								className={inputClass(isDark)}
-							/>,
-						)}
+						{!isDailySchedule(form.scheduled) &&
+							field(
+								"park-start-date",
+								"Parked Start Date",
+								<input
+									id="park-start-date"
+									type="date"
+									value={form.startDate}
+									onChange={(event) => setForm({ ...form, startDate: event.target.value })}
+									className={inputClass(isDark)}
+								/>,
+							)}
+						{!isDailySchedule(form.scheduled) &&
+							field(
+								"park-end-date",
+								"Parked End Date",
+								<input
+									id="park-end-date"
+									type="date"
+									min={form.startDate || undefined}
+									value={form.endDate}
+									onChange={(event) => setForm({ ...form, endDate: event.target.value })}
+									className={inputClass(isDark)}
+								/>,
+							)}
 						{field(
 							"park-from",
 							"Scheduled From",

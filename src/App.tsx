@@ -59,6 +59,8 @@ import ExpenseType from "@/pages/Master/ExpenseType";
 import Roles from "@/pages/Master/Roles";
 import DriverLicense from "@/pages/Master/DriverLicense";
 import GeoType from "@/pages/Geofence/GeoType";
+import UserPermissions from "@/pages/AccessManagement/UserPermissions";
+import RolePermissions from "@/pages/AccessManagement/RolePermissions";
 import RaisedTicket from "@/pages/Support/RaisedTicket";
 import AnsweredTickets from "@/pages/Support/AnsweredTickets";
 import Policy from "@/pages/Support/Policy";
@@ -90,6 +92,8 @@ const AppContent = () => {
         <Route path="/history-tracking" element={<HistoryTrackingPage />} />
         <Route path="/owners" element={<Owners />} />
         <Route path="/roles" element={<Roles />} />
+        <Route path="/user-permissions" element={<UserPermissions />} />
+        <Route path="/role-permissions" element={<RolePermissions />} />
         <Route path="/device-types" element={<DeviceType />} />
         <Route path="/geo-types" element={<GeoType />} />
         <Route path="/expense-types" element={<ExpenseType />} />

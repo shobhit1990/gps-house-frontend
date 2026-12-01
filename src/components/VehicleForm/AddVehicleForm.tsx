@@ -432,6 +432,7 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
         [isEditMode],
     );
     const [activeTab, setActiveTab] = useState(tabs[0]);
+    const [maxUnlockedTabIndex, setMaxUnlockedTabIndex] = useState(0);
     const [formError, setFormError] = useState("");
     const [showTransporterForm, setShowTransporterForm] = useState(false);
     const [selectedTransporterId, setSelectedTransporterId] = useState("");
@@ -584,6 +585,38 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
     const regularFields = visibleFields.filter((field) => field.type !== "checkbox");
     const checkboxFields = visibleFields.filter((field) => field.type === "checkbox");
     const activeTabIndex = visibleTabs.indexOf(activeTab);
+    const accessManageTabIndex = visibleTabs.indexOf("Transporter Access Manage");
+    // Access Manage itself is never gated in the UI; other tabs still follow save-before-move.
+    const effectiveUnlockedTabIndex = maxUnlockedTabIndex;
+    const selectTab = (tab: (typeof tabs)[number]) => {
+        // No save-before-move lock / disable on Transporter Access Manage.
+        if (tab === "Transporter Access Manage") {
+            setActiveTab(tab);
+            setFormError("");
+            return;
+        }
+        const nextIndex = visibleTabs.indexOf(tab);
+        if (nextIndex > effectiveUnlockedTabIndex) {
+            toast.info("Save the current tab before moving to the next one.");
+            return;
+        }
+        setActiveTab(tab);
+        setFormError("");
+    };
+    const unlockAndGoToNextTab = () => {
+        if (activeTabIndex >= visibleTabs.length - 1) return;
+        const nextIndex = activeTabIndex + 1;
+        setMaxUnlockedTabIndex((current) => {
+            let unlocked = Math.max(current, nextIndex);
+            // Access Manage must not gate later tabs — unlock the next one when Access is reached.
+            if (accessManageTabIndex >= 0 && unlocked >= accessManageTabIndex) {
+                unlocked = Math.max(unlocked, accessManageTabIndex + 1);
+            }
+            return unlocked;
+        });
+        setActiveTab(visibleTabs[nextIndex]);
+        setFormError("");
+    };
     const filteredRoles = transporterRoles.filter((role) =>
         role.toLowerCase().includes(roleSearch.trim().toLowerCase()),
     );
@@ -902,7 +935,7 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
             // Keep the wizard open after vehicle create so transporter/device tabs can link next.
             if (target === "vehicle" && !vehicleExternalId) onSubmit(values);
             if (!isEditMode && activeTabIndex < visibleTabs.length - 1) {
-                setActiveTab(visibleTabs[activeTabIndex + 1]);
+                unlockAndGoToNextTab();
             }
         } catch (saveError) {
             console.error(`Failed to save ${target}.`, saveError);
@@ -951,16 +984,17 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
 
                 <nav aria-label="Vehicle setup sections" className="shrink-0 overflow-x-auto px-5 pt-4 sm:px-6">
                     <div className={`flex min-w-max border-b ${isDark ? "border-white/[0.08]" : "border-slate-200"}`}>
-                        {visibleTabs.map((tab) => (
+                        {visibleTabs.map((tab, index) => {
+                            const isAccessManageTab = tab === "Transporter Access Manage";
+                            const isLocked = !isAccessManageTab && index > effectiveUnlockedTabIndex;
+                            return (
                             <button
                                 key={tab}
                                 type="button"
-                                onClick={() => {
-                                    setActiveTab(tab);
-                                    setFormError("");
-                                }}
+                                onClick={() => selectTab(tab)}
+                                disabled={isLocked}
                                 aria-current={activeTab === tab ? "step" : undefined}
-                                className={`min-h-[36px] whitespace-nowrap border-b px-4 text-[12px] transition ${
+                                className={`min-h-[36px] whitespace-nowrap border-b px-4 text-[12px] transition disabled:cursor-not-allowed disabled:opacity-45 ${
                                     activeTab === tab
                                         ? isDark
                                             ? "border-cyan-300/40 bg-cyan-300/[0.08] font-semibold text-cyan-100"
@@ -972,7 +1006,8 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
                             >
                                 {tab === "Transporter" ? "Add Transporter" : isEditMode && tab === "Add Vehicle" ? "Vehicle" : tab}
                             </button>
-                        ))}
+                            );
+                        })}
                     </div>
                 </nav>
 
@@ -1248,12 +1283,15 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
                             <button
                                 type="button"
                                 onClick={() => {
-                                    if (activeTabIndex < visibleTabs.length - 1) {
-                                        setActiveTab(visibleTabs[activeTabIndex + 1]);
-                                        setFormError("");
+                                    if (activeTabIndex >= visibleTabs.length - 1) return;
+                                    if (!vehicleExternalId) {
+                                        toast.info("Save the current tab before moving to the next one.");
+                                        return;
                                     }
+                                    // Optional linking steps can be skipped only after the vehicle itself is saved.
+                                    unlockAndGoToNextTab();
                                 }}
-                                disabled={activeTabIndex === visibleTabs.length - 1}
+                                disabled={activeTabIndex === visibleTabs.length - 1 || activeTab === "Add Vehicle"}
                                 className={`h-9 rounded-lg border px-4 text-[12px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
                                     isDark
                                         ? "border-cyan-300/25 bg-cyan-300/[0.10] text-cyan-100 hover:bg-cyan-300/[0.16]"

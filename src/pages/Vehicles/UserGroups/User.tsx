@@ -112,16 +112,18 @@ export default function User() {
 	const [selectedStatus, setSelectedStatus] = useState<Status>(Status.ACTIVE);
 	const [statusReason, setStatusReason] = useState("");
 	const rows = useMemo(() => {
-		const groupNames = new Map(groups.map((group) => [group.externalId, group.groupName]));
-		const timezoneNames = new Map(
-			timezones.flatMap((timezone) => {
-				const label = timezone.timezone ?? "";
-				const ids = [timezone.externalId, timezone.id]
-					.map((id) => (id == null ? "" : String(id)))
-					.filter(Boolean);
-				return ids.map((id) => [id, label] as const);
-			}),
-		);
+		const groupNames = new Map<string, string>();
+		for (const group of groups) {
+			if (group.externalId) groupNames.set(group.externalId, group.groupName ?? "");
+		}
+		const timezoneNames = new Map<string, string>();
+		for (const timezone of timezones) {
+			const label = timezone.timezone ?? "";
+			for (const id of [timezone.externalId, timezone.id]) {
+				if (id == null) continue;
+				timezoneNames.set(String(id), label);
+			}
+		}
 		return users.map((user: UserEntity): UserRecord => {
 			const groupId = user.group ?? "";
 			const timezoneId = user.timezone ?? "";
