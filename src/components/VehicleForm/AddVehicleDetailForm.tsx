@@ -69,8 +69,9 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 	const serviceRef = useRef<ServiceMaintenanceHandle>(null);
 	const { data: clients = [] } = useGetClientMasterQuery();
 	const { data: allVehicles = [] } = useGetVehicleMasterQuery();
-	const [activeTab, setActiveTab] = useState<DetailTab>(tabs[0]);
-	const [maxUnlockedTabIndex, setMaxUnlockedTabIndex] = useState(isEdit ? tabs.length - 1 : 0);
+	const visibleTabs = useMemo(() => (isEdit ? (["Add Vehicle Detail"] as const) : tabs), [isEdit]);
+	const [activeTab, setActiveTab] = useState<DetailTab>("Add Vehicle Detail");
+	const [maxUnlockedTabIndex, setMaxUnlockedTabIndex] = useState(0);
 	const [detailSaved, setDetailSaved] = useState(isEdit);
 	const [values, setValues] = useState<VehicleDetailFormValues>(() => ({
 		...detailDefaults(),
@@ -132,8 +133,8 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 	};
 
 	const selectTab = (tab: DetailTab) => {
-		const nextIndex = tabs.indexOf(tab);
-		if (nextIndex > maxUnlockedTabIndex) {
+		const nextIndex = visibleTabs.indexOf(tab as (typeof visibleTabs)[number]);
+		if (nextIndex < 0 || nextIndex > maxUnlockedTabIndex) {
 			toast.info("Save the current tab before moving to the next one.");
 			return;
 		}
@@ -142,14 +143,14 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 	};
 
 	const resetTab = () => {
-		if (activeTab === "Service And Maintenance") serviceRef.current?.reset();
+		if (!isEdit && activeTab === "Service And Maintenance") serviceRef.current?.reset();
 		else setValues({ ...detailDefaults(), ...initialValues });
 		setFormError("");
 	};
 
 	const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		if (activeTab === "Service And Maintenance") {
+		if (!isEdit && activeTab === "Service And Maintenance") {
 			if (!detailSaved) {
 				toast.info("Save vehicle details before saving service maintenance.");
 				setActiveTab("Add Vehicle Detail");
@@ -220,7 +221,7 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 		>
 			<form
 				onSubmit={handleSubmit}
-				className={`flex max-h-[96vh] w-full max-w-[1160px] flex-col overflow-hidden rounded-2xl border shadow-[0_24px_80px_rgba(0,0,0,0.5)] ${isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"}`}
+				className={`app-dialog-panel flex w-full max-w-[1160px] flex-col overflow-hidden rounded-2xl border shadow-[0_24px_80px_rgba(0,0,0,0.5)] ${isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"}`}
 				aria-labelledby={titleId}
 			>
 				<header className={`flex h-[52px] shrink-0 items-center justify-between border-b px-5 ${isDark ? "border-white/[0.08] bg-[#08142e] text-white" : "border-slate-200 bg-white text-slate-900"}`}>
@@ -233,30 +234,32 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 					</button>
 				</header>
 
-				<nav aria-label="Vehicle detail sections" className="shrink-0 overflow-x-auto px-5 pt-4 sm:px-6">
-					<div className={`flex min-w-max border-b ${isDark ? "border-white/[0.08]" : "border-slate-200"}`}>
-						{tabs.map((tab, index) => (
-							<button
-								key={tab}
-								type="button"
-								onClick={() => selectTab(tab)}
-								disabled={index > maxUnlockedTabIndex}
-								aria-current={activeTab === tab ? "step" : undefined}
-								className={`min-h-[36px] whitespace-nowrap border-b px-4 text-[12px] transition disabled:cursor-not-allowed disabled:opacity-45 ${
-									activeTab === tab
-										? isDark
-											? "border-cyan-300/40 bg-cyan-300/[0.08] font-semibold text-cyan-100"
-											: "border-cyan-500 bg-cyan-50 font-semibold text-cyan-800"
-										: isDark
-											? "border-transparent font-medium text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
-											: "border-transparent font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-								}`}
-							>
-								{tab}
-							</button>
-						))}
-					</div>
-				</nav>
+				{!isEdit ? (
+					<nav aria-label="Vehicle detail sections" className="shrink-0 overflow-x-auto px-5 pt-4 sm:px-6">
+						<div className={`flex min-w-max border-b ${isDark ? "border-white/[0.08]" : "border-slate-200"}`}>
+							{visibleTabs.map((tab, index) => (
+								<button
+									key={tab}
+									type="button"
+									onClick={() => selectTab(tab)}
+									disabled={index > maxUnlockedTabIndex}
+									aria-current={activeTab === tab ? "step" : undefined}
+									className={`min-h-[36px] whitespace-nowrap border-b px-4 text-[12px] transition disabled:cursor-not-allowed disabled:opacity-45 ${
+										activeTab === tab
+											? isDark
+												? "border-cyan-300/40 bg-cyan-300/[0.08] font-semibold text-cyan-100"
+												: "border-cyan-500 bg-cyan-50 font-semibold text-cyan-800"
+											: isDark
+												? "border-transparent font-medium text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
+												: "border-transparent font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+									}`}
+								>
+									{tab}
+								</button>
+							))}
+						</div>
+					</nav>
+				) : null}
 
 				<div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6 sm:py-6">
 					{formError && (
@@ -264,7 +267,7 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 							{formError}
 						</p>
 					)}
-					{activeTab === "Add Vehicle Detail" ? (
+					{isEdit || activeTab === "Add Vehicle Detail" ? (
 						<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
 							{field("Client", select("client", "Select Client", clients, true), true)}
 							{field(
@@ -303,7 +306,16 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 					)}
 				</div>
 
-				<footer className={`flex shrink-0 items-center justify-end gap-2 border-t px-5 py-3 ${isDark ? "border-white/[0.08] bg-[#08142e]/70" : "border-slate-200 bg-white"}`}>
+				<footer className={`flex shrink-0 flex-col-reverse items-stretch gap-2 border-t px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-5 ${isDark ? "border-white/[0.08] bg-[#08142e]/70" : "border-slate-200 bg-white"}`}>
+					{isEdit ? (
+						<button
+							type="button"
+							onClick={onClose}
+							className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition ${isDark ? "border-white/[0.08] text-slate-300 hover:bg-white/[0.04]" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}
+						>
+							Close
+						</button>
+					) : null}
 					<button type="button" onClick={resetTab} className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition ${isDark ? "border-white/[0.08] text-slate-300 hover:bg-white/[0.04]" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
 						Reset
 					</button>

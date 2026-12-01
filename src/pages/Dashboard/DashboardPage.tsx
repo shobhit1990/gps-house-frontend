@@ -180,8 +180,8 @@ export default function DashboardPage() {
 
   return (
     <div
-      className={`relative min-h-screen overflow-hidden font-sans ${
-        isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"
+      className={`relative min-h-screen overflow-x-hidden font-sans ${
+        isDark ? "bg-[#03091c] text-white" : "bg-white text-slate-900"
       }`}
     >
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -264,7 +264,7 @@ export default function DashboardPage() {
               </div>
 
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <label className="relative block min-w-0 sm:min-w-[250px]">
+                <label className="relative block w-full min-w-0 sm:w-[300px]">
                   <Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${isDark ? "text-cyan-200/55" : "text-cyan-600/70"}`} />
                   <input
                     type="search"
@@ -349,7 +349,7 @@ export default function DashboardPage() {
 
             <div className="grid min-w-0 xl:grid-cols-[minmax(0,1fr)_minmax(350px,0.62fr)]">
               <div id="fleet" className="min-w-0 border-b border-white/[0.07] xl:border-b-0 xl:border-r xl:border-white/[0.07]">
-                <div className="overflow-x-auto">
+                <div className="app-table-scroll">
                   <table className="w-full min-w-[1900px] border-collapse text-left">
                     <thead>
                       <tr className="border-b border-white/[0.07] bg-white/[0.025] text-[9px] font-semibold uppercase tracking-[0.14em] text-black-500">

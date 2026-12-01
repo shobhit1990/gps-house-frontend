@@ -352,13 +352,13 @@ export default function HistoryTrackingPage() {
 
   return (
     <div
-      className={`relative min-h-[100dvh] overflow-hidden font-sans ${
-        isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"
+      className={`relative min-h-[100dvh] overflow-x-hidden font-sans ${
+        isDark ? "bg-[#03091c] text-white" : "bg-white text-slate-900"
       }`}
     >
       <Sidebar onLogout={logout} />
 
-      <main className="relative h-[100dvh] min-h-[640px]">
+      <main className="relative h-[100dvh] min-h-[100dvh] sm:min-h-[640px]">
         <div className="absolute inset-0">
           <HistoryRouteMap
             routePath={history?.route ?? null}
@@ -714,7 +714,7 @@ export default function HistoryTrackingPage() {
 
         <div className="pointer-events-none absolute right-3 top-3 z-[600]">
           <div
-            className={`pointer-events-auto w-[152px] overflow-hidden rounded-xl border shadow-[0_12px_40px_rgba(0,0,0,0.28)] ${
+            className={`pointer-events-auto w-[120px] overflow-hidden rounded-xl border shadow-[0_12px_40px_rgba(0,0,0,0.28)] sm:w-[152px] ${
               history ? "mt-[148px] sm:mt-[132px]" : ""
             } ${isDark ? "border-white/15 bg-[#07142f]/95" : "border-slate-200 bg-white"}`}
           >

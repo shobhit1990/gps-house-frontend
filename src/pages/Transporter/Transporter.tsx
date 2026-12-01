@@ -5,19 +5,30 @@ import { autoTable } from "jspdf-autotable";
 import { jsPDF } from "jspdf";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
-import { ChevronDown, ChevronLeft, ChevronRight, Columns3, FileDown, FileSpreadsheet, Pencil, Plus, Power, RefreshCw, Search, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Columns3, FileDown, FileSpreadsheet, Plus, Power, RefreshCw, Search, Trash2 } from "lucide-react";
 import { ChangeStatusDialog } from "@/components/common/ChangeStatusDialog";
 import { DeleteConfirmDialog } from "@/components/common/DeleteConfirmDialog";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { AddPayment, type PaymentFormValues } from "@/components/Payment/AddPayment";
 import { AddTransporterDialog } from "@/components/Transporter/AddTransporterDialog";
+import { ChangeTransporterClientDialog } from "@/components/Transporter/ChangeTransporterClientDialog";
 import { useAuth } from "@/contexts/AuthContext";
+import { paymentTermLabel } from "@/enums/PaymentTerm";
 import { Status, statusLabel } from "@/enums/Status";
+import type { PaymentDetails } from "@/interfaces/PaymentDetails";
+import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import {
 	useGetClientMasterQuery,
 	useGetLanguagesQuery,
 	useGetTransporterMasterQuery,
 } from "@/store/services/api/Master";
+import {
+	useCreatePaymentDetailsMutation,
+	useGetPaymentDetailsListQuery,
+	useLazyGetPaymentDetailsByIdQuery,
+	useUpdatePaymentDetailsMutation,
+} from "@/store/services/api/PaymentDetails";
 import {
 	useDeleteTransporterMutation,
 	useGetTransportersQuery,
@@ -29,8 +40,10 @@ type TransporterRecord = {
 	sn: number;
 	username: string;
 	client: string;
+	clientId: string;
 	vehicleCount: number;
 	payment: string;
+	paymentId: string;
 	contactPerson: string;
 	phone: string;
 	email: string;
@@ -150,9 +163,13 @@ export default function Transporter() {
 	const { data: transporterList = [], isFetching, refetch } = useGetTransportersQuery();
 	const { data: clientMaster = [] } = useGetClientMasterQuery();
 	const { data: languages = [] } = useGetLanguagesQuery();
+	const { data: paymentList = [] } = useGetPaymentDetailsListQuery();
 	const [deleteTransporter, { isLoading: isDeleting }] = useDeleteTransporterMutation();
 	const [updateTransporterStatus, { isLoading: isUpdatingStatus }] =
 		useUpdateTransporterStatusMutation();
+	const [createPaymentDetails, { isLoading: isCreatingPayment }] = useCreatePaymentDetailsMutation();
+	const [updatePaymentDetails, { isLoading: isUpdatingPayment }] = useUpdatePaymentDetailsMutation();
+	const [loadPaymentDetails] = useLazyGetPaymentDetailsByIdQuery();
 	const [pendingStatusTransporter, setPendingStatusTransporter] = useState<TransporterRecord | null>(null);
 	const [pendingDelete, setPendingDelete] = useState<TransporterRecord | null>(null);
 	const [selectedStatus, setSelectedStatus] = useState<Status>(Status.INACTIVE);
@@ -165,9 +182,9 @@ export default function Transporter() {
 		clientFilter ? { client: clientFilter } : undefined,
 	);
 	const rows = useMemo<TransporterRecord[]>(() => {
-		const resolveClientLabel = (clientRef: unknown): string => {
+		const resolveClient = (clientRef: unknown): { id: string; label: string } => {
 			const raw = clientRefText(clientRef);
-			if (!raw) return "";
+			if (!raw) return { id: "", label: "" };
 			const key = raw.toLowerCase();
 			const match = clientMaster.find(
 				(client) =>
@@ -176,7 +193,7 @@ export default function Transporter() {
 					client.name === raw ||
 					(client.aliases ?? []).includes(key),
 			);
-			return match?.name ?? raw;
+			return { id: match?.id ?? raw, label: match?.name ?? raw };
 		};
 		const languageNames = new Map<string, string>(
 			languages.map((language): [string, string] => [
@@ -184,18 +201,38 @@ export default function Transporter() {
 				language.language,
 			]),
 		);
+		const paymentByTransporter = new Map<string, PaymentDetails>();
+		for (const payment of paymentList) {
+			const transporterKey = String(payment.transporter ?? "").trim();
+			if (!transporterKey || paymentByTransporter.has(transporterKey)) continue;
+			paymentByTransporter.set(transporterKey, payment);
+			if (payment.transporterName) {
+				paymentByTransporter.set(payment.transporterName.trim().toLowerCase(), payment);
+			}
+		}
 		return transporterList.map((transporter, index) => {
 			const languageId = transporter.language != null ? String(transporter.language) : "";
 			const isActive =
 				transporter.active !== false &&
 				String(transporter.status ?? "").toLowerCase() !== Status.INACTIVE;
+			const transporterId = transporter.externalId || String(transporter.id || index);
+			const username = transporter.userName ?? "";
+			const resolvedClient = resolveClient(transporter.client);
+			const matchedPayment =
+				paymentByTransporter.get(transporterId) ||
+				paymentByTransporter.get(String(transporter.id ?? "").trim()) ||
+				paymentByTransporter.get(username.trim().toLowerCase());
 			return {
-				id: transporter.externalId || String(transporter.id || index),
+				id: transporterId,
 				sn: index + 1,
-				username: transporter.userName ?? "",
-				client: resolveClientLabel(transporter.client),
+				username,
+				client: resolvedClient.label,
+				clientId: resolvedClient.id,
 				vehicleCount: 0,
-				payment: "",
+				payment: matchedPayment
+					? paymentTermLabel(matchedPayment.paymentTerm) || "Payment"
+					: "Add Payment",
+				paymentId: matchedPayment?.externalId ?? "",
 				contactPerson: transporter.name ?? "",
 				phone: transporter.phone != null ? String(transporter.phone) : "",
 				email: transporter.email ?? "",
@@ -215,7 +252,7 @@ export default function Transporter() {
 				address: transporter.address ?? "",
 			};
 		});
-	}, [transporterList, clientMaster, languages]);
+	}, [transporterList, clientMaster, languages, paymentList]);
 	const [search, setSearch] = useState("");
 	const [pageSize, setPageSize] = useState(10);
 	const [page, setPage] = useState(0);
@@ -225,6 +262,11 @@ export default function Transporter() {
 	useCloseOnOutsideClick(columnVisibilityRef, showColumns, () => setShowColumns(false));
 	const [showAddDialog, setShowAddDialog] = useState(false);
 	const [editingTransporterId, setEditingTransporterId] = useState<string | undefined>();
+	const [changeClientRow, setChangeClientRow] = useState<TransporterRecord | null>(null);
+	const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+	const [paymentSeedTransporterId, setPaymentSeedTransporterId] = useState("");
+	const [editingPayment, setEditingPayment] = useState<PaymentDetails | null>(null);
+	const isSavingPayment = isCreatingPayment || isUpdatingPayment;
 
 	const clients = clientMaster;
 	const transporters = transporterMaster;
@@ -291,9 +333,62 @@ export default function Transporter() {
 		setShowAddDialog(true);
 	};
 
+	const openChangeClient = (row: TransporterRecord) => {
+		setChangeClientRow(row);
+	};
+
+	const closePaymentDialog = () => {
+		setPaymentDialogOpen(false);
+		setPaymentSeedTransporterId("");
+		setEditingPayment(null);
+	};
+
+	const openPaymentEditor = async (row: TransporterRecord) => {
+		setPaymentSeedTransporterId(row.id);
+		setPaymentDialogOpen(true);
+		if (!row.paymentId) {
+			setEditingPayment(null);
+			return;
+		}
+		const fromList = paymentList.find((item) => item.externalId === row.paymentId) ?? null;
+		setEditingPayment(fromList);
+		try {
+			const payment = await loadPaymentDetails(row.paymentId).unwrap();
+			setEditingPayment(payment);
+		} catch (error) {
+			console.error("Failed to refresh payment details by id.", error);
+			if (!fromList) {
+				toast.error(apiErrorMessage(error, "Could not load payment details."));
+			}
+		}
+	};
+
+	const savePayment = async (values: PaymentFormValues) => {
+		try {
+			if (editingPayment?.externalId) {
+				await updatePaymentDetails({
+					externalId: editingPayment.externalId,
+					body: values,
+				}).unwrap();
+				toast.success("Payment details updated.");
+			} else {
+				await createPaymentDetails(values).unwrap();
+				toast.success("Payment details created.");
+			}
+			closePaymentDialog();
+		} catch (error) {
+			console.error("Failed to save payment details.", error);
+			toast.error(apiErrorMessage(error, "Could not save payment details."));
+		}
+	};
+
 	const saveTransporter = () => {
 		closeTransporterDialog();
 	};
+
+	const linkButtonClass = `font-medium transition hover:underline ${
+		isDark ? "text-cyan-200 hover:text-cyan-100" : "text-cyan-700 hover:text-cyan-800"
+	}`;
 
 	const toggleColumn = (key: ColumnKey) => {
 		setHiddenColumns((current) =>
@@ -374,25 +469,55 @@ export default function Transporter() {
 		if (key === "reason") {
 			return row.reason.trim() ? row.reason : "—";
 		}
+		if (key === "username") {
+			return (
+				<button
+					type="button"
+					onClick={() => openEditTransporter(row)}
+					title={`Edit ${row.username || "transporter"}`}
+					aria-label={`Edit transporter ${row.username || row.id}`}
+					className={linkButtonClass}
+				>
+					{row.username || "—"}
+				</button>
+			);
+		}
+		if (key === "client") {
+			return (
+				<button
+					type="button"
+					onClick={() => openChangeClient(row)}
+					title={row.client ? `Change client (${row.client})` : "Change client"}
+					aria-label={`Change client for ${row.username || row.id}`}
+					className={linkButtonClass}
+				>
+					{row.client || "—"}
+				</button>
+			);
+		}
+		if (key === "payment") {
+			return (
+				<button
+					type="button"
+					onClick={() => void openPaymentEditor(row)}
+					title={row.paymentId ? "Edit payment" : "Add payment"}
+					aria-label={`${row.paymentId ? "Edit" : "Add"} payment for ${row.username || row.id}`}
+					className={linkButtonClass}
+				>
+					{row.payment || "Add Payment"}
+				</button>
+			);
+		}
 		if (key === "action") {
 			return (
 				<div className="flex items-center gap-1.5">
-					<button
-						type="button"
-						title="Edit transporter"
-						aria-label={`Edit ${row.username}`}
-						onClick={() => openEditTransporter(row)}
-						className={`flex h-8 w-8 items-center justify-center rounded-lg border transition ${isDark ? "border-cyan-300/20 bg-cyan-300/[0.08] text-cyan-100 hover:bg-cyan-300/[0.14]" : "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100"}`}
-					>
-						<Pencil className="h-3.5 w-3.5" />
-					</button>
 					<button
 						type="button"
 						title="Change status"
 						aria-label={`Change status of ${row.username}`}
 						onClick={() => openStatusChange(row)}
 						disabled={isUpdatingStatus}
-						className={`flex h-8 w-8 items-center justify-center rounded-lg border transition disabled:opacity-60 ${isDark ? "border-violet-300/20 bg-violet-300/[0.08] text-violet-100 hover:bg-violet-300/[0.14]" : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"}`}
+						className={actionIconButtonClass(isDark, "violet")}
 					>
 						<Power className="h-3.5 w-3.5" />
 					</button>
@@ -402,7 +527,7 @@ export default function Transporter() {
 						aria-label={`Delete ${row.username}`}
 						onClick={() => setPendingDelete(row)}
 						disabled={isDeleting}
-						className={`flex h-8 w-8 items-center justify-center rounded-lg border transition disabled:opacity-60 ${isDark ? "border-rose-300/20 bg-rose-400/[0.06] text-rose-300 hover:bg-rose-400/[0.15]" : "border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100"}`}
+						className={actionIconButtonClass(isDark, "rose")}
 					>
 						<Trash2 className="h-3.5 w-3.5" />
 					</button>
@@ -452,7 +577,7 @@ export default function Transporter() {
 	};
 
 	return (
-		<div className={`relative min-h-screen overflow-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"}`}>
+		<div className={`relative min-h-screen overflow-x-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-white text-slate-900"}`}>
 			<div className="pointer-events-none fixed inset-0 overflow-hidden">
 				<div className="absolute -left-52 -top-56 h-[620px] w-[620px] rounded-full bg-violet-700/[0.12] blur-[160px]" />
 				<div className="absolute right-[-200px] top-[10%] h-[600px] w-[600px] rounded-full bg-cyan-500/[0.08] blur-[170px]" />
@@ -465,7 +590,7 @@ export default function Transporter() {
 						<p className={`mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] ${isDark ? "text-cyan-200/70" : "text-cyan-700"}`}>Fleet operations</p>
 						<div className="flex items-center gap-3">
 							<h1 className={`text-xl font-semibold tracking-tight sm:text-2xl ${isDark ? "text-white" : "text-slate-900"}`}>Transporter</h1>
-							<span className={`rounded-full border px-2.5 py-1 text-[10px] ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300" : "border-slate-200 bg-white text-slate-600"}`}>{rows.length} records</span>
+							<span className={`rounded-full border px-2.5 py-1 text-[10px] ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300" : "border-slate-200 bg-slate-50 text-slate-600"}`}>{rows.length} records</span>
 						</div>
 					</div>
 					<button type="button" onClick={() => refetch()} disabled={isFetching} aria-label="Refresh transporters" className={`flex h-9 w-9 items-center justify-center rounded-lg border disabled:opacity-60 ${isDark ? "border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
@@ -510,7 +635,7 @@ export default function Transporter() {
 
 				<section className={`overflow-hidden rounded-xl border shadow-[0_24px_80px_rgba(0,0,0,0.24)] ${isDark ? "border-white/[0.09] bg-gradient-to-br from-[#0b1835]/95 via-[#08142e]/95 to-[#10102d]/90" : "border-slate-200 bg-white/90 shadow-[0_20px_50px_rgba(15,23,42,0.06)]"}`}>
 					<div className={`flex flex-col gap-3 border-b p-3 sm:p-4 xl:flex-row xl:items-center xl:justify-between ${isDark ? "border-white/[0.07] bg-gradient-to-r from-cyan-300/[0.035] via-transparent to-violet-400/[0.04]" : "border-slate-200 bg-gradient-to-r from-cyan-50 via-white to-violet-50"}`}>
-						<label className="relative block min-w-0 sm:w-[300px]">
+						<label className="relative block w-full min-w-0 sm:w-[300px]">
 							<Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${isDark ? "text-cyan-200/50" : "text-cyan-600/70"}`} />
 							<input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} placeholder="Search transporter, client, phone..." aria-label="Search transporters" className={`h-10 w-full rounded-lg border pl-9 pr-3 text-xs outline-none ${isDark ? "border-white/[0.12] bg-[#03091c]/80 text-white placeholder:text-slate-400 focus:border-cyan-300/40 focus:ring-2 focus:ring-cyan-300/[0.08]" : "border-slate-200 bg-white text-slate-900 placeholder:text-slate-500 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100"}`} />
 						</label>
@@ -548,7 +673,7 @@ export default function Transporter() {
 						</div>
 					</div>
 
-					<div className="overflow-x-auto">
+					<div className="app-table-scroll">
 						<table className="w-full min-w-[2200px] border-collapse text-left">
 							<thead>
 								<tr className={`border-b text-[9px] font-semibold uppercase tracking-[0.12em] ${isDark ? "border-white/[0.08] bg-white/[0.025] text-slate-400" : "border-slate-200 bg-slate-50 text-slate-600"}`}>
@@ -583,6 +708,29 @@ export default function Transporter() {
 					transporterId={editingTransporterId}
 					onClose={closeTransporterDialog}
 					onSave={saveTransporter}
+				/>
+			)}
+
+			{changeClientRow && (
+				<ChangeTransporterClientDialog
+					isDark={isDark}
+					transporterId={changeClientRow.id}
+					transporterName={changeClientRow.username}
+					clientId={changeClientRow.clientId}
+					onClose={() => setChangeClientRow(null)}
+					onSaved={() => {
+						void refetch();
+					}}
+				/>
+			)}
+
+			{paymentDialogOpen && (
+				<AddPayment
+					seedTransporterId={paymentSeedTransporterId}
+					initialValues={editingPayment ?? undefined}
+					isSaving={isSavingPayment}
+					onClose={closePaymentDialog}
+					onSubmit={savePayment}
 				/>
 			)}
 

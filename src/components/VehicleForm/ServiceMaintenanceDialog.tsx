@@ -110,7 +110,7 @@ export function ServiceMaintenanceDialog({ vehicleNo, records, isLoading = false
 		>
 			<section
 				aria-labelledby={titleId}
-				className={`flex max-h-[96vh] w-full max-w-[1280px] flex-col overflow-hidden rounded-2xl border shadow-[0_24px_80px_rgba(0,0,0,0.5)] ${isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"}`}
+				className={`app-dialog-panel flex w-full max-w-[1280px] flex-col overflow-hidden rounded-2xl border shadow-[0_24px_80px_rgba(0,0,0,0.5)] ${isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"}`}
 			>
 				<header className={`flex h-[52px] shrink-0 items-center justify-between border-b px-5 ${isDark ? "border-white/[0.08] bg-[#08142e] text-white" : "border-slate-200 bg-white text-slate-900"}`}>
 					<div>

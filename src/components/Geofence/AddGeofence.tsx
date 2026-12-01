@@ -332,7 +332,7 @@ export function AddGeofence({
 		>
 			<form
 				onSubmit={handleSubmit}
-				className={`flex max-h-[96vh] w-full max-w-[1040px] flex-col overflow-hidden rounded-2xl border shadow-[0_24px_80px_rgba(0,0,0,0.5)] ${isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"}`}
+				className={`app-dialog-panel flex w-full max-w-[1040px] flex-col overflow-hidden rounded-2xl border shadow-[0_24px_80px_rgba(0,0,0,0.5)] ${isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"}`}
 				aria-labelledby={titleId}
 			>
 				<header className={`flex h-[52px] shrink-0 items-center justify-between border-b px-5 ${isDark ? "border-white/[0.08] bg-[#08142e] text-white" : "border-slate-200 bg-white text-slate-900"}`}>
@@ -372,7 +372,7 @@ export function AddGeofence({
 								Use the tools to draw an area. Circle/rectangle: click and drag. Polygon: click points, double-click to finish.
 							</p>
 							<div
-								className={`relative overflow-hidden rounded-xl border ${expanded ? "h-[460px]" : "h-[320px]"} ${isDark ? "border-white/[0.08]" : "border-slate-200"} ${mapMode === "map" ? "[&_.leaflet-tile-pane]:[filter:invert(1)_hue-rotate(180deg)_brightness(0.82)_contrast(0.92)]" : ""}`}
+								className={`relative overflow-hidden rounded-xl border ${expanded ? "h-[40vh] sm:h-[50vh] xl:h-[460px]" : "h-[40vh] sm:h-[50vh] xl:h-[320px]"} ${isDark ? "border-white/[0.08]" : "border-slate-200"} ${mapMode === "map" ? "[&_.leaflet-tile-pane]:[filter:invert(1)_hue-rotate(180deg)_brightness(0.82)_contrast(0.92)]" : ""}`}
 							>
 								<MapContainer
 									center={[lat, lng]}

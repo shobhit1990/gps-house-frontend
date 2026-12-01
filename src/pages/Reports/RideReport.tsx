@@ -126,7 +126,7 @@ export default function RideReport() {
 	const [client, setClient] = useState("");
 	const [transporter, setTransporter] = useState("");
 	const [vehicles, setVehicles] = useState<string[]>([]);
-	const [duration, setDuration] = useState("5");
+	const [duration, setDuration] = useState("");
 	const [from, setFrom] = useState(initialRange.from);
 	const [to, setTo] = useState(initialRange.to);
 
@@ -259,7 +259,7 @@ export default function RideReport() {
 		setClient("");
 		setTransporter("");
 		setVehicles([]);
-		setDuration("5");
+		setDuration("");
 		setFrom(range.from);
 		setTo(range.to);
 		setHiddenColumns([]);
@@ -356,7 +356,7 @@ export default function RideReport() {
 	};
 
 	return (
-		<div className={`relative min-h-screen overflow-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"}`}>
+		<div className={`relative min-h-screen overflow-x-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-white text-slate-900"}`}>
 			<div className="pointer-events-none fixed inset-0 overflow-hidden">
 				<div className="absolute -left-52 -top-56 h-[620px] w-[620px] rounded-full bg-violet-700/[0.12] blur-[160px]" />
 				<div className="absolute right-[-200px] top-[10%] h-[600px] w-[600px] rounded-full bg-cyan-500/[0.08] blur-[170px]" />
@@ -567,7 +567,7 @@ export default function RideReport() {
 						</div>
 					</div>
 
-					<div className="overflow-x-auto">
+					<div className="app-table-scroll">
 						<table className="w-full min-w-[1680px] border-collapse text-left">
 							<thead>
 								<tr

@@ -92,8 +92,9 @@ function DistanceChart({ title, items }: { title: string; items: { id: string; l
 			{items.length === 0 ? (
 				<p className="py-10 text-center text-xs text-slate-400">No bars. The chart updates when matching rows are removed or restored.</p>
 			) : (
-				<div className="flex gap-3">
-					<div className="flex w-[124px] shrink-0 flex-col pb-10">
+				<div className="overflow-x-auto">
+					<div className="flex min-w-[240px] gap-3">
+					<div className="flex w-16 shrink-0 flex-col pb-10 sm:w-[124px]">
 						{items.map((item) => (
 							<div key={item.id} className="flex h-11 items-center justify-end pr-1 text-right text-[11px] leading-tight text-slate-300">
 								{item.label}
@@ -129,6 +130,7 @@ function DistanceChart({ title, items }: { title: string; items: { id: string; l
 						</div>
 						<p className="mt-1 text-center text-[11px] text-slate-400">Covered</p>
 					</div>
+				</div>
 				</div>
 			)}
 		</div>
@@ -415,7 +417,7 @@ export default function DistanceReport() {
 	);
 
 	return (
-		<div className={`relative min-h-screen overflow-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"}`}>
+		<div className={`relative min-h-screen overflow-x-hidden font-sans ${isDark ? "bg-[#03091c] text-white" : "bg-white text-slate-900"}`}>
 			<div className="pointer-events-none fixed inset-0 overflow-hidden">
 				<div className="absolute -left-52 -top-56 h-[620px] w-[620px] rounded-full bg-violet-700/[0.12] blur-[160px]" />
 				<div className="absolute right-[-200px] top-[10%] h-[600px] w-[600px] rounded-full bg-cyan-500/[0.08] blur-[170px]" />
@@ -428,8 +430,10 @@ export default function DistanceReport() {
 						<p className={`mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] ${isDark ? "text-cyan-200/70" : "text-cyan-700"}`}>
 							<Activity className="h-3.5 w-3.5" /> Reports
 						</p>
-						<h1 className={`text-xl font-semibold tracking-tight sm:text-2xl ${isDark ? "text-white" : "text-slate-900"}`}>Distance Report</h1>
-						<p className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-600"}`}>{hasResult ? filteredRows.length : 0} reports</p>
+						<div className="flex items-center gap-3">
+							<h1 className={`text-xl font-semibold tracking-tight sm:text-2xl ${isDark ? "text-white" : "text-slate-900"}`}>Distance Report</h1>
+							<span className={`rounded-full border px-2.5 py-1 text-[10px] ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300" : "border-slate-200 bg-slate-50 text-slate-600"}`}>{hasResult ? filteredRows.length : 0} records</span>
+						</div>
 					</div>
 					<button
 						type="button"
@@ -627,7 +631,7 @@ export default function DistanceReport() {
 								</span>
 							</label>
 						</div>
-						<div className="overflow-x-auto">
+						<div className="app-table-scroll">
 							<table className="w-full min-w-[720px] border-collapse text-left">
 								<thead>
 									<tr

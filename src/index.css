@@ -90,8 +90,25 @@
     @apply border-border;
   }
 
+  html {
+    @apply overflow-x-hidden;
+  }
+
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background text-foreground antialiased overflow-x-hidden;
+  }
+}
+
+@layer utilities {
+  /* Keep wide data tables scrollable without blowing out the page. */
+  .app-table-scroll {
+    @apply w-full max-w-full overflow-x-auto overscroll-x-contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Modal panels that already set max-w-* stay capped to the viewport. */
+  .app-dialog-panel {
+    @apply w-full max-h-[min(96vh,90dvh)];
   }
 }
 
@@ -100,4 +117,10 @@
 .leaflet-div-icon.history-vehicle-marker {
   background: transparent !important;
   border: none !important;
+}
+
+/* Leaflet map fills responsive containers. */
+.leaflet-container {
+  width: 100%;
+  height: 100%;
 }

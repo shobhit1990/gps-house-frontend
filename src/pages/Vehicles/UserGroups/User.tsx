@@ -24,6 +24,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Status, statusLabel } from "@/enums/Status";
 import { UserType, userTypeLabel } from "@/enums/UserType";
 import type { User as UserEntity } from "@/interfaces/User";
+import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { useGetGroupsQuery } from "@/store/services/api/Group";
 import { useGetTimezonesQuery } from "@/store/services/api/Master";
@@ -319,11 +320,7 @@ export default function User() {
 						onClick={() => openEdit(row.id)}
 						aria-label={`Edit ${row.username}`}
 						title="Edit"
-						className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition ${
-							isDark
-								? "border-white/[0.10] text-slate-300 hover:border-cyan-300/30 hover:bg-cyan-300/[0.10] hover:text-cyan-100"
-								: "border-slate-200 text-slate-600 hover:border-cyan-200 hover:bg-cyan-50 hover:text-cyan-700"
-						}`}
+						className={actionIconButtonClass(isDark, "cyan")}
 					>
 						<Pencil className="h-3.5 w-3.5" />
 					</button>
@@ -333,11 +330,7 @@ export default function User() {
 						disabled={isUpdatingStatus}
 						aria-label={`Change status of ${row.username}`}
 						title="Change status"
-						className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition disabled:opacity-50 ${
-							isDark
-								? "border-violet-300/20 bg-violet-300/[0.08] text-violet-100 hover:bg-violet-300/[0.14]"
-								: "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"
-						}`}
+						className={actionIconButtonClass(isDark, "violet")}
 					>
 						<Power className="h-3.5 w-3.5" />
 					</button>
@@ -347,11 +340,7 @@ export default function User() {
 						disabled={isDeleting}
 						aria-label={`Delete ${row.username}`}
 						title="Delete"
-						className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition disabled:opacity-50 ${
-							isDark
-								? "border-rose-300/20 bg-rose-300/[0.08] text-rose-200 hover:bg-rose-300/[0.14]"
-								: "border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100"
-						}`}
+						className={actionIconButtonClass(isDark, "rose")}
 					>
 						<Trash2 className="h-3.5 w-3.5" />
 					</button>
@@ -363,8 +352,8 @@ export default function User() {
 
 	return (
 		<div
-			className={`relative min-h-screen overflow-hidden font-sans ${
-				isDark ? "bg-[#03091c] text-white" : "bg-[#f5f8ff] text-slate-900"
+			className={`relative min-h-screen overflow-x-hidden font-sans ${
+				isDark ? "bg-[#03091c] text-white" : "bg-white text-slate-900"
 			}`}
 		>
 			<div className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -383,10 +372,12 @@ export default function User() {
 						>
 							<Activity className="h-3.5 w-3.5" /> Fleet operations
 						</p>
-						<h1 className={`text-xl font-semibold tracking-tight sm:text-2xl ${isDark ? "text-white" : "text-slate-900"}`}>
-							User
-						</h1>
-						<p className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-600"}`}>{rows.length} users</p>
+						<div className="flex items-center gap-3">
+							<h1 className={`text-xl font-semibold tracking-tight sm:text-2xl ${isDark ? "text-white" : "text-slate-900"}`}>
+								User
+							</h1>
+							<span className={`rounded-full border px-2.5 py-1 text-[10px] ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300" : "border-slate-200 bg-slate-50 text-slate-600"}`}>{rows.length} records</span>
+						</div>
 					</div>
 					<button
 						type="button"
@@ -418,7 +409,7 @@ export default function User() {
 								: "border-slate-200 bg-gradient-to-r from-cyan-50 via-white to-violet-50"
 						}`}
 					>
-						<label className="relative block min-w-0 sm:w-[300px]">
+						<label className="relative block w-full min-w-0 sm:w-[300px]">
 							<Search
 								className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${
 									isDark ? "text-cyan-200/50" : "text-cyan-600/70"
@@ -533,7 +524,7 @@ export default function User() {
 						</div>
 					</div>
 
-					<div className="overflow-x-auto">
+					<div className="app-table-scroll">
 						<table className="w-full min-w-[1400px] border-collapse text-left">
 							<thead>
 								<tr
@@ -641,7 +632,7 @@ export default function User() {
 			)}
 
 			{pendingStatusUser ? (
-				<div className="fixed inset-0 z-[820] flex items-center justify-center p-4">
+				<div className="fixed inset-0 z-[820] flex items-center justify-center p-2 sm:p-4">
 					<button
 						type="button"
 						aria-label="Close status dialog"

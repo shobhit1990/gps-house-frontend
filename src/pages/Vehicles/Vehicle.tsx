@@ -28,7 +28,6 @@ import {
   RotateCcw,
   Search,
   FileBadge,
-  Pencil,
   Power,
   ScrollText,
   Trash2,
@@ -38,8 +37,8 @@ import {
 import { ChangeStatusDialog } from "@/components/common/ChangeStatusDialog";
 import { DeleteConfirmDialog } from "@/components/common/DeleteConfirmDialog";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { AddClientForm } from "@/components/Client/AddClientForm";
 import { AddVehicleForm } from "@/components/VehicleForm/AddVehicleForm";
-import { ChangeVehicleClientDialog } from "@/components/VehicleForm/ChangeVehicleClientDialog";
 import { AddDeviceDialog } from "@/components/VehicleForm/AddDeviceDialog";
 import { VehicleCertificateDialog } from "@/components/VehicleForm/VehicleCertificateDialog";
 import { VehicleLogDialog } from "@/components/VehicleForm/VehicleLogDialog";
@@ -47,12 +46,15 @@ import { AddTransporterDialog } from "@/components/Transporter/AddTransporterDia
 import { AddJobSheet } from "@/components/ManageTechnician/AddJobSheet";
 import { useAuth } from "@/contexts/AuthContext";
 import { Status, statusLabel } from "@/enums/Status";
+import type { Client } from "@/interfaces/Client";
 import type { Vehicle } from "@/interfaces/Vehicle";
+import { useLazyGetClientByIdQuery } from "@/store/services/api/Client";
 import {
   useDeleteVehicleMutation,
   useGetVehiclesQuery,
   useUpdateVehicleStatusMutation,
 } from "@/store/services/api/Vehicle";
+import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 
 const isInactiveVehicleStatus = (status: string) =>
@@ -384,18 +386,6 @@ const toVehicleRow = (vehicle: Vehicle, index: number): VehicleRecord => {
   };
 };
 
-const statusTone: Record<VehicleState | "All", string> = {
-  All: "cyan",
-  Running: "emerald",
-  Stopped: "rose",
-  Overspeed: "orange",
-  Idle: "amber",
-  Unreachable: "blue",
-  New: "slate",
-  Inactive: "neutral",
-  Unreported: "violet",
-};
-
 export default function Vehicle() {
   const { logout } = useAuth();
   const { theme } = useTheme();
@@ -437,8 +427,9 @@ export default function Vehicle() {
   const [logVehicle, setLogVehicle] = useState<VehicleRecord | null>(null);
   const [editingTransporterId, setEditingTransporterId] = useState<string | null>(null);
   const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null);
-  const [changeClientVehicle, setChangeClientVehicle] = useState<VehicleRecord | null>(null);
+  const [editingClient, setEditingClient] = useState<Client | null>(null);
   const [assignVehicleId, setAssignVehicleId] = useState("");
+  const [loadClient] = useLazyGetClientByIdQuery();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] =
     useState<VehicleState | "All">("All");
@@ -510,6 +501,20 @@ export default function Vehicle() {
       return;
     }
     setEditingDeviceId(row.deviceId);
+  };
+
+  const openClientEditor = async (row: VehicleRecord) => {
+    if (!row.clientId || row.client === "Unassigned" || row.client === "—") {
+      toast.info("No client is linked to this vehicle.");
+      return;
+    }
+    try {
+      const client = await loadClient(row.clientId).unwrap();
+      setEditingClient(client);
+    } catch (error) {
+      console.error("Failed to load client for edit.", error);
+      toast.error(apiErrorMessage(error, "Could not load client details. Please try again."));
+    }
   };
 
   const saveFieldEdit = async (event: FormEvent<HTMLFormElement>) => {
@@ -691,20 +696,6 @@ export default function Vehicle() {
 
   const chartTotal = chartSummaryData.reduce((total, item) => total + item.count, 0);
 
-  const statusCounts = useMemo(() => {
-    const counts = Object.fromEntries(
-      statusOptions.map((status) => [status, 0]),
-    ) as Record<VehicleState | "All", number>;
-
-    counts.All = rows.length;
-
-    rows.forEach((row) => {
-      counts[row.filterStatus] += 1;
-    });
-
-    return counts;
-  }, [rows]);
-
   const visibleColumns = columns.filter(
     (column) => !hiddenColumns.includes(column.key),
   );
@@ -796,24 +787,12 @@ export default function Vehicle() {
     );
   };
 
-  const toneClasses: Record<string, string> = {
-    cyan: "border-cyan-200 bg-cyan-50 text-cyan-700",
-    emerald: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    rose: "border-rose-200 bg-rose-50 text-rose-700",
-    orange: "border-orange-200 bg-orange-50 text-orange-700",
-    amber: "border-amber-200 bg-amber-50 text-amber-700",
-    blue: "border-blue-200 bg-blue-50 text-blue-700",
-    slate: "border-slate-200 bg-slate-100 text-slate-700",
-    neutral: "border-slate-200 bg-slate-100 text-slate-700",
-    violet: "border-violet-200 bg-violet-50 text-violet-700",
-  };
-
   return (
     <div
-      className={`relative min-h-screen overflow-hidden font-sans ${
+      className={`relative min-h-screen overflow-x-hidden font-sans ${
         isDark
           ? "bg-[#03091c] text-white"
-          : "bg-[#f5f8ff] text-slate-900"
+          : "bg-white text-slate-900"
       }`}
     >
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -835,61 +814,27 @@ export default function Vehicle() {
               Fleet operations
             </p>
 
-            <h1
-              className={`text-xl font-semibold tracking-tight sm:text-2xl ${
-                isDark ? "text-white" : "text-slate-900"
-              }`}
-            >
-              Vehicles
-            </h1>
-
-            <p
-              className={`mt-1 text-xs ${
-                isDark ? "text-slate-500" : "text-slate-600"
-              }`}
-            >
-              Vehicle inventory, device status and subscriptions
-            </p>
+            <div className="flex items-center gap-3">
+              <h1
+                className={`text-xl font-semibold tracking-tight sm:text-2xl ${
+                  isDark ? "text-white" : "text-slate-900"
+                }`}
+              >
+                Vehicles
+              </h1>
+              <span
+                className={`rounded-full border px-2.5 py-1 text-[10px] ${
+                  isDark
+                    ? "border-white/[0.08] bg-white/[0.04] text-slate-300"
+                    : "border-slate-200 bg-slate-50 text-slate-600"
+                }`}
+              >
+                {rows.length} records
+              </span>
+            </div>
           </div>
 
           <div className="flex items-center gap-2"></div>
-        </section>
-
-        {/* Vehicle Status Filters */}
-        <section
-          aria-label="Vehicle status filters"
-          className="mb-4 overflow-x-auto scrollbar-none"
-        >
-          <div className="flex min-w-max items-center gap-2 pb-1">
-            {statusOptions.map((status) => {
-              const isSelected = statusFilter === status;
-              const tone = statusTone[status];
-
-              return (
-                <button
-                  key={status}
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter(status);
-                    setPage(0);
-                  }}
-                  aria-pressed={isSelected}
-                  className={`flex h-9 items-center gap-2 rounded-lg border px-3 text-[10px] font-semibold transition ${
-                    isSelected
-                      ? toneClasses[tone]
-                      : isDark
-                        ? "border-white/[0.07] bg-[#08142e]/60 text-slate-400 hover:border-white/[0.14] hover:text-slate-200"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
-                  }`}
-                >
-                  <span>{status === "All" ? "All" : status}</span>
-                  <span className="opacity-70">
-                    {statusCounts[status]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
         </section>
 
         {/* Vehicle Filters */}
@@ -1275,7 +1220,7 @@ export default function Vehicle() {
               </div>
             )}
 
-            <div className={`overflow-x-auto border-t ${isDark ? "border-white/[0.07]" : "border-slate-200"}`}>
+            <div className={`app-table-scroll border-t ${isDark ? "border-white/[0.07]" : "border-slate-200"}`}>
               <table className="w-full min-w-[420px] text-left text-xs">
                 <thead>
                   <tr className={`border-b text-[10px] font-semibold uppercase tracking-[0.1em] ${
@@ -1349,7 +1294,7 @@ export default function Vehicle() {
                 : "border-slate-200 bg-gradient-to-r from-cyan-50 via-white to-violet-50"
             }`}
           >
-            <label className="relative block min-w-0 sm:w-[300px]">
+            <label className="relative block w-full min-w-0 sm:w-[300px]">
               <Search
                 className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${
                   isDark ? "text-cyan-200/50" : "text-cyan-600/70"
@@ -1507,7 +1452,7 @@ export default function Vehicle() {
           </div>
 
           {/* Table */}
-          <div className="overflow-x-auto">
+          <div className="app-table-scroll">
             <table className="w-full min-w-[2500px] border-collapse text-left">
               <thead>
                 <tr
@@ -1591,15 +1536,62 @@ export default function Vehicle() {
                           className="max-w-[280px] whitespace-nowrap px-3 py-3 first:px-4"
                         >
                           {column.key === "vehicleNo" ? (
-                            <span className={`font-semibold ${isDark ? "text-cyan-200" : "text-cyan-700"}`}>
+                            <button
+                              type="button"
+                              onClick={() => openVehicleEditor(row)}
+                              disabled={!row.vehicleId}
+                              title={`Edit vehicle ${row.vehicleNo}`}
+                              className={`font-semibold transition hover:underline disabled:cursor-not-allowed disabled:opacity-50 ${
+                                isDark ? "text-cyan-200 hover:text-cyan-100" : "text-cyan-700 hover:text-cyan-800"
+                              }`}
+                            >
                               {value}
-                            </span>
+                            </button>
                           ) : column.key === "transporter" ? (
-                            value
+                            <button
+                              type="button"
+                              onClick={() => openTransporterEditor(row)}
+                              title={
+                                row.transporterId && row.transporter !== "Unassigned" && row.transporter !== "—"
+                                  ? `Edit transporter ${row.transporter}`
+                                  : "No transporter linked"
+                              }
+                              className={`font-medium transition hover:underline ${
+                                isDark ? "text-cyan-200 hover:text-cyan-100" : "text-cyan-700 hover:text-cyan-800"
+                              }`}
+                            >
+                              {value}
+                            </button>
                           ) : column.key === "client" ? (
-                            value
+                            <button
+                              type="button"
+                              onClick={() => void openClientEditor(row)}
+                              title={
+                                row.clientId && row.client !== "Unassigned" && row.client !== "—"
+                                  ? `Edit client ${row.client}`
+                                  : "No client linked"
+                              }
+                              className={`font-medium transition hover:underline ${
+                                isDark ? "text-cyan-200 hover:text-cyan-100" : "text-cyan-700 hover:text-cyan-800"
+                              }`}
+                            >
+                              {value}
+                            </button>
                           ) : column.key === "imei" ? (
-                            value
+                            <button
+                              type="button"
+                              onClick={() => openDeviceEditor(row)}
+                              title={
+                                row.deviceId && row.imei !== "—"
+                                  ? `Edit device ${row.imei}`
+                                  : "No device linked"
+                              }
+                              className={`font-medium transition hover:underline ${
+                                isDark ? "text-cyan-200 hover:text-cyan-100" : "text-cyan-700 hover:text-cyan-800"
+                              }`}
+                            >
+                              {value}
+                            </button>
                           ) : column.key === "delete" ? (
                             canDelete ? (
                               <button
@@ -1717,29 +1709,11 @@ export default function Vehicle() {
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => openVehicleEditor(row)}
-                          disabled={!row.vehicleId}
-                          aria-label={`Edit vehicle ${row.vehicleNo}`}
-                          title={`Edit vehicle ${row.vehicleNo}`}
-                          className={`flex h-8 w-8 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                            isDark
-                              ? "border-cyan-300/20 bg-cyan-300/[0.08] text-cyan-100 hover:bg-cyan-300/[0.14]"
-                              : "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100"
-                          }`}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
                           onClick={() => openStatusChange(row)}
                           disabled={isUpdatingVehicleStatus || !row.vehicleId}
                           aria-label={`Change status of ${row.vehicleNo}`}
                           title="Change status"
-                          className={`flex h-8 w-8 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                            isDark
-                              ? "border-violet-300/20 bg-violet-300/[0.08] text-violet-100 hover:bg-violet-300/[0.14]"
-                              : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"
-                          }`}
+                          className={`${actionIconButtonClass(isDark, "violet")} disabled:cursor-not-allowed`}
                         >
                           <Power className="h-3.5 w-3.5" />
                         </button>
@@ -1759,11 +1733,7 @@ export default function Vehicle() {
                               ? `Delete vehicle ${row.vehicleNo}`
                               : "Only inactive vehicles can be deleted"
                           }
-                          className={`flex h-8 w-8 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                            isDark
-                              ? "border-rose-300/20 bg-rose-300/[0.08] text-rose-200 hover:bg-rose-300/[0.14]"
-                              : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                          }`}
+                          className={`${actionIconButtonClass(isDark, "rose")} disabled:cursor-not-allowed`}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1883,7 +1853,7 @@ export default function Vehicle() {
 
       {editTarget && (
         <div
-          className={`fixed inset-0 z-[820] flex items-center justify-center p-4 backdrop-blur-sm ${
+          className={`fixed inset-0 z-[820] flex items-center justify-center p-2 backdrop-blur-sm sm:p-4 ${
             isDark ? "bg-[#020718]/80" : "bg-slate-900/50"
           }`}
           onMouseDown={(event) => {
@@ -1895,7 +1865,7 @@ export default function Vehicle() {
             aria-modal="true"
             aria-labelledby="vehicle-field-edit-title"
             onSubmit={saveFieldEdit}
-            className={`w-full max-w-xl overflow-hidden rounded-2xl border shadow-[0_24px_80px_rgba(0,0,0,0.5)] ${
+            className={`app-dialog-panel w-full max-w-xl overflow-hidden rounded-2xl border shadow-[0_24px_80px_rgba(0,0,0,0.5)] ${
               isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"
             }`}
           >
@@ -2050,12 +2020,13 @@ export default function Vehicle() {
         titleId="vehicle-status-title"
       />
 
-      {changeClientVehicle && (
-        <ChangeVehicleClientDialog
-          vehicleNo={changeClientVehicle.vehicleNo}
-          clientId={changeClientVehicle.clientId}
-          transporterId={changeClientVehicle.transporterId}
-          onClose={() => setChangeClientVehicle(null)}
+      {editingClient && (
+        <AddClientForm
+          client={editingClient}
+          onClose={() => {
+            setEditingClient(null);
+            void refetchVehicles();
+          }}
         />
       )}
 

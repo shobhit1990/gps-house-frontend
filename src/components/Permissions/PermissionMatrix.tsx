@@ -111,7 +111,7 @@ export function PermissionMatrix({
 				</div>
 			) : null}
 
-			<div className="overflow-x-auto">
+			<div className="app-table-scroll">
 				<table className={`w-full ${colMinWidth} border-collapse text-left`}>
 					<thead>
 						<tr
