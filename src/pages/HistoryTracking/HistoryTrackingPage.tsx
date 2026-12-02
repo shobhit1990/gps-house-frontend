@@ -411,16 +411,16 @@ export default function HistoryTrackingPage() {
         {history && (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-[600] p-2 sm:p-3">
             <div
-              className={`pointer-events-auto mx-auto w-full max-w-[1280px] overflow-hidden rounded-2xl border shadow-[0_16px_48px_rgba(15,23,42,0.18)] backdrop-blur-md ${
+              className={`pointer-events-auto mx-auto w-full max-w-[1280px] overflow-hidden rounded-2xl border ${
                 isDark
-                  ? "border-white/12 bg-[#07142f]/94 text-slate-100"
-                  : "border-slate-200/90 bg-white/95 text-slate-800"
+                  ? "history-playback-panel"
+                  : "border-slate-200/90 bg-white/95 text-slate-800 shadow-[0_16px_48px_rgba(15,23,42,0.18)] backdrop-blur-md"
               }`}
             >
               {/* Header row */}
               <div
                 className={`flex flex-col gap-3 border-b px-3 py-2.5 sm:px-4 lg:flex-row lg:items-center lg:justify-between ${
-                  isDark ? "border-white/[0.08]" : "border-slate-100"
+                  isDark ? "border-white/15" : "border-slate-100"
                 }`}
               >
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
@@ -429,7 +429,7 @@ export default function HistoryTrackingPage() {
                     onClick={() => navigate(returnTo)}
                     className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition ${
                       isDark
-                        ? "border-white/12 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]"
+                        ? "border-white/25 bg-white/10 text-white hover:bg-white/[0.16]"
                         : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                     }`}
                   >
@@ -453,7 +453,7 @@ export default function HistoryTrackingPage() {
                       </p>
                       <p
                         className={`truncate text-[10px] ${
-                          isDark ? "text-slate-400" : "text-slate-500"
+                          isDark ? "text-slate-200" : "text-slate-500"
                         }`}
                       >
                         {dateLabel} · {timeRangeLabel}
@@ -470,7 +470,7 @@ export default function HistoryTrackingPage() {
                   <div className="min-w-0 max-w-[220px]">
                     <p
                       className={`flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.12em] ${
-                        isDark ? "text-slate-500" : "text-slate-400"
+                        isDark ? "text-slate-200" : "text-slate-400"
                       }`}
                     >
                       <MapPin className="h-3 w-3" />
@@ -482,7 +482,7 @@ export default function HistoryTrackingPage() {
                   <div className="hidden min-w-0 flex-1 md:block md:max-w-[280px] xl:max-w-[360px]">
                     <p
                       className={`text-[9px] font-semibold uppercase tracking-[0.12em] ${
-                        isDark ? "text-slate-500" : "text-slate-400"
+                        isDark ? "text-slate-200" : "text-slate-400"
                       }`}
                     >
                       Route
@@ -494,7 +494,7 @@ export default function HistoryTrackingPage() {
                     <span
                       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
                         isDark
-                          ? "border-white/10 bg-white/[0.04] text-slate-300"
+                          ? "border-white/20 bg-white/10 text-white"
                           : "border-slate-200 bg-slate-50 text-slate-600"
                       }`}
                     >
@@ -504,7 +504,7 @@ export default function HistoryTrackingPage() {
                     <span
                       className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${
                         isDark
-                          ? "border-white/10 bg-white/[0.04] text-slate-300"
+                          ? "border-white/20 bg-white/10 text-white"
                           : "border-slate-200 bg-slate-50 text-slate-600"
                       }`}
                     >
@@ -513,7 +513,7 @@ export default function HistoryTrackingPage() {
                     <span
                       className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${
                         isDark
-                          ? "border-amber-300/20 bg-amber-300/[0.08] text-amber-100"
+                          ? "border-amber-200/50 bg-amber-400/20 text-amber-50"
                           : "border-amber-200 bg-amber-50 text-amber-700"
                       }`}
                     >
@@ -522,7 +522,7 @@ export default function HistoryTrackingPage() {
                     <span
                       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
                         isDark
-                          ? "border-white/10 bg-white/[0.04] text-slate-300"
+                          ? "border-white/20 bg-white/10 text-white"
                           : "border-slate-200 bg-slate-50 text-slate-600"
                       }`}
                     >
@@ -537,7 +537,7 @@ export default function HistoryTrackingPage() {
                   onClick={openNewSearch}
                   className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border px-3 text-[11px] font-semibold transition ${
                     isDark
-                      ? "border-cyan-300/35 bg-cyan-300/[0.14] text-cyan-50 hover:bg-cyan-300/[0.22]"
+                      ? "border-cyan-200/60 bg-cyan-400/30 text-white hover:bg-cyan-400/40"
                       : "border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100"
                   }`}
                 >
@@ -572,7 +572,7 @@ export default function HistoryTrackingPage() {
                       aria-label="Restart"
                       className={`flex h-9 w-9 items-center justify-center rounded-full border transition ${
                         isDark
-                          ? "border-white/12 text-slate-300 hover:bg-white/[0.06]"
+                          ? "border-white/25 bg-white/10 text-white hover:bg-white/[0.16]"
                           : "border-slate-200 text-slate-600 hover:bg-slate-50"
                       }`}
                     >
@@ -580,7 +580,7 @@ export default function HistoryTrackingPage() {
                     </button>
                     <div
                       className={`flex overflow-hidden rounded-full border ${
-                        isDark ? "border-white/12" : "border-slate-200"
+                        isDark ? "border-white/25 bg-[#03091c]" : "border-slate-200"
                       }`}
                     >
                       {PLAYBACK_SPEEDS.map((speed) => (
@@ -591,10 +591,10 @@ export default function HistoryTrackingPage() {
                           className={`h-8 min-w-[36px] px-2 text-[10px] font-bold transition ${
                             playbackSpeed === speed
                               ? isDark
-                                ? "bg-sky-400/20 text-sky-100"
+                                ? "bg-sky-500 text-white"
                                 : "bg-sky-50 text-sky-700"
                               : isDark
-                                ? "text-slate-400 hover:bg-white/[0.04]"
+                                ? "text-white hover:bg-white/10"
                                 : "text-slate-500 hover:bg-slate-50"
                           }`}
                         >
@@ -608,14 +608,14 @@ export default function HistoryTrackingPage() {
                     <div className="mb-1 flex items-center justify-between gap-2">
                       <p
                         className={`text-[9px] font-semibold uppercase tracking-[0.14em] ${
-                          isDark ? "text-slate-500" : "text-slate-400"
+                          isDark ? "text-slate-200" : "text-slate-400"
                         }`}
                       >
                         Progress
                       </p>
                       <p
                         className={`text-[10px] font-medium tabular-nums ${
-                          isDark ? "text-slate-300" : "text-slate-600"
+                          isDark ? "text-white" : "text-slate-600"
                         }`}
                       >
                         {(distanceM / 1000).toFixed(2)} km / {(totalDistanceM / 1000).toFixed(2)} km
@@ -629,12 +629,14 @@ export default function HistoryTrackingPage() {
                       value={progress}
                       onChange={(event) => handleProgressSeek(Number(event.target.value))}
                       aria-label="Playback progress"
-                      className="h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-sky-500 dark:bg-white/15"
+                      className={`history-range h-2 w-full cursor-pointer rounded-full ${
+                        isDark ? "bg-white/40" : "bg-slate-200"
+                      }`}
                     />
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
                       <span
                         className={`font-semibold tabular-nums ${
-                          isDark ? "text-slate-200" : "text-slate-700"
+                          isDark ? "text-white" : "text-slate-700"
                         }`}
                       >
                         {currentTimeLabel}
@@ -658,14 +660,14 @@ export default function HistoryTrackingPage() {
                   <div
                     className={`flex shrink-0 items-end gap-2 rounded-xl border px-2.5 py-1.5 ${
                       isDark
-                        ? "border-white/10 bg-white/[0.03]"
+                        ? "border-white/25 bg-[#03091c]"
                         : "border-slate-200 bg-slate-50"
                     }`}
                   >
                     <label className="block">
                       <span
                         className={`mb-0.5 block text-[9px] font-semibold uppercase tracking-[0.12em] ${
-                          isDark ? "text-slate-500" : "text-slate-400"
+                          isDark ? "text-slate-200" : "text-slate-400"
                         }`}
                       >
                         Min stop
@@ -683,13 +685,13 @@ export default function HistoryTrackingPage() {
                           }}
                           className={`h-8 w-14 rounded-lg border px-2 text-[12px] font-semibold outline-none ${
                             isDark
-                              ? "border-white/12 bg-[#03091c]/70 text-white"
+                              ? "border-white/30 bg-[#020817] text-white"
                               : "border-slate-200 bg-white text-slate-800"
                           }`}
                         />
                         <span
                           className={`text-[10px] ${
-                            isDark ? "text-slate-400" : "text-slate-500"
+                            isDark ? "text-slate-200" : "text-slate-500"
                           }`}
                         >
                           min
@@ -699,7 +701,7 @@ export default function HistoryTrackingPage() {
                     <span
                       className={`mb-0.5 inline-flex h-8 items-center rounded-lg border px-2 text-[10px] font-semibold ${
                         isDark
-                          ? "border-amber-300/20 bg-amber-300/[0.08] text-amber-100"
+                          ? "border-amber-200/50 bg-amber-400/20 text-amber-50"
                           : "border-amber-200 bg-amber-50 text-amber-700"
                       }`}
                     >

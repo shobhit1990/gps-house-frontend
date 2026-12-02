@@ -108,23 +108,6 @@ export default function VehicleLogReport() {
 		}
 	};
 
-	const refresh = async () => {
-		if (!searched || !modifiedType || !month) {
-			setRows([]);
-			setSearched(false);
-			setSearch("");
-			setPage(0);
-			return;
-		}
-		try {
-			const matched = await fetchLogs({ modifiedType, month }).unwrap();
-			setRows(matched);
-			setPage(0);
-		} catch (error) {
-			toast.error(apiErrorMessage(error, "Could not refresh vehicle log report."));
-		}
-	};
-
 	const headerCell = (key: SortKey, label: string) => (
 		<th scope="col" className="whitespace-nowrap px-4 py-3 font-medium" aria-sort={sortKey === key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
 			<button type="button" onClick={() => sortBy(key)} className="inline-flex items-center gap-1.5">
@@ -157,7 +140,7 @@ export default function VehicleLogReport() {
 					</div>
 					<button
 						type="button"
-						onClick={() => void refresh()}
+						onClick={() => void applyFilters()}
 						aria-label="Refresh vehicle log report"
 						className={`flex h-9 w-9 items-center justify-center rounded-lg border ${isDark ? "border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
 					>

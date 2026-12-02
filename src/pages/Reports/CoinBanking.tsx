@@ -203,11 +203,7 @@ export default function CoinBanking() {
 					</div>
 					<button
 						type="button"
-						onClick={() => {
-							setSearch("");
-							setPage(0);
-							void refetch();
-						}}
+						onClick={() => void refetch()}
 						aria-label="Refresh coin banking"
 						title="Refresh coin banking"
 						className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${isDark ? "border-white/[0.09] bg-white/[0.035] text-slate-400 hover:border-cyan-200/20 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700"}`}

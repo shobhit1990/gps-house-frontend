@@ -410,7 +410,7 @@ export default function ParkScheduler() {
 					</div>
 					<button
 						type="button"
-						onClick={() => refetch()}
+						onClick={() => void refetch()}
 						aria-label="Refresh parked schedules"
 						className={refreshButtonClass(isDark)}
 					>

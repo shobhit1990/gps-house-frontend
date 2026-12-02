@@ -22,6 +22,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { AddPayment, type PaymentFormValues } from "@/components/Payment/AddPayment";
 import {
 	displayText,
+	mergePaymentDetails,
 	toDateDisplay,
 	transporterDisplayName,
 	vehicleDisplayName,
@@ -202,7 +203,7 @@ export default function Payment() {
 		if (!row.externalId) return;
 		try {
 			const payment = await loadPaymentDetails(row.externalId).unwrap();
-			setEditingPayment(payment);
+			setEditingPayment((current) => mergePaymentDetails(current ?? row, payment));
 		} catch (error) {
 			console.error("Failed to refresh payment details by id.", error);
 			toast.error(apiErrorMessage(error, "Showing list data — could not refresh payment details."));
@@ -280,7 +281,7 @@ export default function Payment() {
 		}
 		if (key === "installationDate" || key === "rentalDueDate") return toDateDisplay(row[key]);
 		if (key === "sellingPrice" || key === "rental") return displayText(row[key]);
-		if (key === "paymentTerm") return displayText(paymentTermLabel[row.paymentTerm] ?? row.paymentTerm);
+		if (key === "paymentTerm") return displayText(paymentTermLabel(row.paymentTerm));
 		if (key === "status") {
 			const active = currentStatus(row.status) === Status.ACTIVE;
 			return (
@@ -415,7 +416,6 @@ export default function Payment() {
 						onClick={() => void refetch()}
 						aria-label="Refresh payments"
 						title="Refresh payments"
-						disabled={isFetching}
 						className={`flex h-9 w-9 items-center justify-center rounded-lg border transition disabled:opacity-50 ${isDark ? "border-white/[0.09] bg-white/[0.035] text-slate-400 hover:border-cyan-200/20 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700"}`}
 					>
 						<RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />

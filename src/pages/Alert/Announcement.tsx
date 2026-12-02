@@ -42,7 +42,7 @@ import type {
 	AnnouncementMessageType,
 	AnnouncementValidity,
 } from "@/interfaces/Announcement";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { apiErrorMessage, apiFieldError } from "@/lib/apiErrorMessage";
 
 type AnnouncementRow = {
 	id: string;
@@ -89,6 +89,9 @@ const messageTypes: { value: AnnouncementMessageType; label: string }[] = [
 	{ value: "text", label: "TEXT" },
 	{ value: "image", label: "IMAGE" },
 ];
+
+/** Backend limit for the announcement title; mirrored here so the error shows on the field, not after a failed save. */
+const MAX_TITLE_LENGTH = 255;
 
 const normalizeMessageType = (value?: string): AnnouncementMessageType | "" => {
 	const normalized = String(value ?? "").trim().toLowerCase();
@@ -172,7 +175,7 @@ const formFromRecord = (record: AnnouncementRecord): AnnouncementForm => ({
 	validity: record.validityTime ?? "",
 	duration: record.validityDuration === undefined || record.validityDuration === null ? "" : String(record.validityDuration),
 	messageType: normalizeMessageType(record.messageType),
-	messageTitle: (record.title ?? "").slice(0, 255),
+	messageTitle: (record.title ?? "").slice(0, MAX_TITLE_LENGTH),
 	messageBody: record.body ?? "",
 	messageImage: null,
 	dontShowAgain: Boolean(record.requestForDontShowAgainOption),
@@ -211,6 +214,7 @@ export default function Announcement() {
 	const [previewOpen, setPreviewOpen] = useState(false);
 	const [editorResetKey, setEditorResetKey] = useState(0);
 	const [form, setForm] = useState<AnnouncementForm>(emptyForm);
+	const [titleError, setTitleError] = useState("");
 	const {
 		data: transporters = [],
 		isLoading: transportersLoading,
@@ -290,12 +294,14 @@ export default function Announcement() {
 		setFormOpen(false);
 		setEditingId(null);
 		setForm({ ...emptyForm });
+		setTitleError("");
 		setPreviewOpen(false);
 	};
 
 	const openCreate = () => {
 		setEditingId(null);
 		setForm({ ...emptyForm });
+		setTitleError("");
 		setEditorResetKey((current) => current + 1);
 		setFormOpen(true);
 	};
@@ -305,6 +311,7 @@ export default function Announcement() {
 		if (!record) return;
 		setEditingId(externalId);
 		setForm(formFromRecord(record));
+		setTitleError("");
 		setEditorResetKey((current) => current + 1);
 		setFormOpen(true);
 	};
@@ -327,7 +334,15 @@ export default function Announcement() {
 			toast.error("Please select a valid message type.");
 			return;
 		}
-		const title = form.messageTitle.trim().slice(0, 255);
+		const title = form.messageTitle.trim();
+		if (!title) {
+			setTitleError("Message Title is required.");
+			return;
+		}
+		if (title.length > MAX_TITLE_LENGTH) {
+			setTitleError(`Title must be shorter than or equal to ${MAX_TITLE_LENGTH} characters.`);
+			return;
+		}
 		const existing = editingId ? announcements.find((item) => item.externalId === editingId) : undefined;
 		const needsNewImage = messageType === "image" && !form.messageImage && !existing?.messageImage;
 		if (needsNewImage) {
@@ -344,7 +359,7 @@ export default function Announcement() {
 				validityTime: form.validity as AnnouncementValidity,
 				validityDuration: Number(form.duration),
 				messageType,
-				title: title || undefined,
+				title,
 				body: messageType === "text" ? form.messageBody || undefined : undefined,
 				messageImage: messageType === "image" ? form.messageImage ?? undefined : undefined,
 				requestForDontShowAgainOption: form.dontShowAgain,
@@ -365,6 +380,12 @@ export default function Announcement() {
 			closeForm();
 			setPage(0);
 		} catch (error) {
+			// Show backend title errors (e.g. the 255-character limit) on the Message Title field itself.
+			const titleFieldError = apiFieldError(error, "title");
+			if (titleFieldError) {
+				setTitleError(titleFieldError);
+				return;
+			}
 			toast.error(apiErrorMessage(error, "Could not save the announcement."));
 		}
 	};
@@ -420,6 +441,7 @@ export default function Announcement() {
 	);
 
 	const updateAudience = (announcement: string) => {
+		setTitleError("");
 		setForm((current) => ({
 			...current,
 			announcement,
@@ -435,6 +457,7 @@ export default function Announcement() {
 	};
 
 	const updateMessageType = (messageType: string) => {
+		setTitleError("");
 		setForm((current) => ({
 			...current,
 			messageType,
@@ -447,17 +470,16 @@ export default function Announcement() {
 
 	const statusBadge = (status: Status) => (
 		<span
-			className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+			className={`inline-flex rounded-md px-2 py-1 text-[10px] font-semibold ${
 				status === Status.ACTIVE
 					? isDark
-						? "border-emerald-300/25 bg-emerald-300/[0.10] text-emerald-200"
-						: "border-emerald-200 bg-emerald-50 text-emerald-700"
+						? "bg-emerald-400/15 text-emerald-300"
+						: "bg-emerald-100 text-emerald-700"
 					: isDark
-						? "border-rose-300/25 bg-rose-300/[0.08] text-rose-200"
-						: "border-rose-200 bg-rose-50 text-rose-700"
+						? "bg-rose-400/15 text-rose-200"
+						: "bg-rose-50 text-rose-700"
 			}`}
 		>
-			<span className={`h-1.5 w-1.5 rounded-full ${status === Status.ACTIVE ? "bg-emerald-400" : "bg-rose-400"}`} />
 			{statusLabel(status)}
 		</span>
 	);
@@ -479,7 +501,7 @@ export default function Announcement() {
 							<span className={`rounded-full border px-2.5 py-1 text-[10px] ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300" : "border-slate-200 bg-slate-50 text-slate-600"}`}>{rows.length} records</span>
 						</div>
 					</div>
-					<button type="button" onClick={() => refetch()} aria-label="Refresh announcements" className={refreshButtonClass(isDark)}>
+					<button type="button" onClick={() => void refetch()} aria-label="Refresh announcements" className={refreshButtonClass(isDark)}>
 						<RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
 					</button>
 				</section>
@@ -595,6 +617,7 @@ export default function Announcement() {
 										return;
 									}
 									setForm({ ...emptyForm });
+									setTitleError("");
 									setEditorResetKey((current) => current + 1);
 									setPreviewOpen(false);
 								}}
@@ -663,15 +686,26 @@ export default function Announcement() {
 							</select>
 						))}
 						{form.messageType && field("announcement-title", "Message Title", (
-							<input
-								id="announcement-title"
-								value={form.messageTitle}
-								placeholder="Message Title"
-								maxLength={255}
-								onChange={(event) => setForm({ ...form, messageTitle: event.target.value.slice(0, 255) })}
-								className={inputClass(isDark)}
-							/>
-						), false)}
+							<>
+								<input
+									id="announcement-title"
+									value={form.messageTitle}
+									placeholder="Message Title"
+									required
+									maxLength={MAX_TITLE_LENGTH}
+									aria-invalid={Boolean(titleError)}
+									aria-describedby={titleError ? "announcement-title-error" : undefined}
+									onChange={(event) => {
+										setTitleError("");
+										setForm({ ...form, messageTitle: event.target.value.slice(0, MAX_TITLE_LENGTH) });
+									}}
+									className={inputClass(isDark)}
+								/>
+								{titleError && (
+									<p id="announcement-title-error" role="alert" className={`mt-1 text-[11px] ${isDark ? "text-rose-300" : "text-rose-600"}`}>{titleError}</p>
+								)}
+							</>
+						))}
 						{form.messageType === "image" && field("announcement-image", "Message Image", (
 							<input
 								id="announcement-image"

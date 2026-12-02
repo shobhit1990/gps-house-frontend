@@ -4,7 +4,7 @@ import { ChevronDown, Loader2, X } from "lucide-react";
 import { AssignType } from "@/enums/AssignType";
 import { InventoryType } from "@/enums/InventoryType";
 import { SimOperator } from "@/enums/SimOperator";
-import { useGetClientMasterQuery, useGetDeviceTypeMasterQuery } from "@/store/services/api/Master";
+import { useGetClientMasterQuery, useGetDeviceTypeMasterQuery, useGetTechnicianMasterQuery } from "@/store/services/api/Master";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { digitsOnly as keepDigits } from "@/lib/formValidation";
 
@@ -18,6 +18,7 @@ export type InventoryFormValues = {
 	deviceType: string;
 	assignType: string;
 	client: string;
+	technician: string;
 	active: boolean;
 	ignitionWire: boolean;
 	airConditionWire: boolean;
@@ -51,6 +52,7 @@ const emptyValues = (): InventoryFormValues => ({
 	deviceType: "",
 	assignType: "",
 	client: "",
+	technician: "",
 	active: true,
 	ignitionWire: false,
 	airConditionWire: false,
@@ -59,9 +61,17 @@ const emptyValues = (): InventoryFormValues => ({
 
 const digitsOnly = (value: string, maxLength = 24) => keepDigits(value, maxLength);
 
+const normalizeAssignType = (value?: string) => {
+	const raw = String(value ?? "").trim().toLowerCase();
+	if (raw === AssignType.CLIENT) return AssignType.CLIENT;
+	if (raw === AssignType.TECHNICIAN) return AssignType.TECHNICIAN;
+	return "";
+};
+
 export function AddInventory({ onClose, onSubmit, isSaving = false, initialValues }: AddInventoryProps) {
 	const { theme } = useTheme();
-	const { data: clients = [] } = useGetClientMasterQuery();
+	const { data: clients = [], isLoading: isLoadingClients, isError: clientsFailed } = useGetClientMasterQuery();
+	const { data: technicians = [], isLoading: isLoadingTechnicians, isError: techniciansFailed } = useGetTechnicianMasterQuery();
 	const {
 		data: deviceTypeMaster = [],
 		isLoading: isLoadingDeviceTypes,
@@ -81,8 +91,9 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 			secondarySim: incoming.secondarySim ?? base.secondarySim,
 			secondarySimOperator: incoming.secondarySimOperator ?? base.secondarySimOperator,
 			deviceType: incoming.deviceType ?? base.deviceType,
-			assignType: incoming.assignType ?? base.assignType,
+			assignType: normalizeAssignType(incoming.assignType ?? base.assignType),
 			client: incoming.client ?? base.client,
+			technician: incoming.technician ?? base.technician,
 			active: incoming.active ?? base.active,
 			ignitionWire: incoming.ignitionWire ?? base.ignitionWire,
 			airConditionWire: incoming.airConditionWire ?? base.airConditionWire,
@@ -115,7 +126,12 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 	const hintClass = "mt-1 block text-[11px] text-slate-500";
 
 	const update = <K extends keyof InventoryFormValues>(key: K, value: InventoryFormValues[K]) => {
-		setValues((current) => ({ ...current, [key]: value }));
+		setValues((current) => {
+			if (key === "assignType") {
+				return { ...current, assignType: String(value), client: "", technician: "" };
+			}
+			return { ...current, [key]: value };
+		});
 		setFormError("");
 	};
 
@@ -151,8 +167,10 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
-		if (!values.inventoryType || !values.operator || !values.deviceType || !values.assignType || !values.client) {
-			setFormError("Inventory Type, Sim Operator, Device Type, Assign Type, and Client are required.");
+		const assigneeLabel = values.assignType === AssignType.TECHNICIAN ? "Technician" : "Client";
+		const assigneeMissing = values.assignType === AssignType.TECHNICIAN ? !values.technician : !values.client;
+		if (!values.inventoryType || !values.operator || !values.deviceType || !values.assignType || assigneeMissing) {
+			setFormError(`Inventory Type, Sim Operator, Device Type, Assign Type, and ${assigneeLabel} are required.`);
 			return;
 		}
 		try {
@@ -219,7 +237,40 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 									: undefined,
 						)}
 						{field("Select Assign Type", select("assignType", "Select", assignTypes, true), true)}
-						{field("Client", select("client", "Select Client", clients.map((client) => ({ value: client.id, label: client.name })), true), true)}
+						{values.assignType === AssignType.CLIENT &&
+							field(
+								"Client",
+								select(
+									"client",
+									isLoadingClients ? "Loading clients..." : "Select Client",
+									clients.map((client) => ({ value: client.id, label: client.name })),
+									true,
+									isLoadingClients || clientsFailed || clients.length === 0,
+								),
+								true,
+								clientsFailed
+									? "Could not load clients."
+									: !isLoadingClients && clients.length === 0
+										? "No clients found."
+										: undefined,
+							)}
+						{values.assignType === AssignType.TECHNICIAN &&
+							field(
+								"Technician",
+								select(
+									"technician",
+									isLoadingTechnicians ? "Loading technicians..." : "Select Technician",
+									technicians.map((technician) => ({ value: technician.id, label: technician.name })),
+									true,
+									isLoadingTechnicians || techniciansFailed || technicians.length === 0,
+								),
+								true,
+								techniciansFailed
+									? "Could not load technicians."
+									: !isLoadingTechnicians && technicians.length === 0
+										? "No technicians found."
+										: undefined,
+							)}
 					</div>
 					<div className="mt-5 flex flex-col gap-2.5">
 						{check("ignitionWire", "Ignition wire connected in power(+)")}

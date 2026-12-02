@@ -251,22 +251,6 @@ export default function RideReport() {
 		}
 	};
 
-	const refresh = () => {
-		const range = todayRange();
-		setRows([]);
-		setSearched(false);
-		setSearch("");
-		setClient("");
-		setTransporter("");
-		setVehicles([]);
-		setDuration("");
-		setFrom(range.from);
-		setTo(range.to);
-		setHiddenColumns([]);
-		setPage(0);
-		setPageSize(10);
-	};
-
 	const openRidePlayback = (row: RideReportRow) => {
 		if (vehicles.length === 0) {
 			toast.error("Select vehicle for playback.");
@@ -378,7 +362,7 @@ export default function RideReport() {
 					</div>
 					<button
 						type="button"
-						onClick={refresh}
+						onClick={() => void applyFilters()}
 						aria-label="Refresh ride report"
 						title="Refresh ride report"
 						className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${isDark ? "border-white/[0.09] bg-white/[0.035] text-slate-400 hover:border-cyan-200/20 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700"}`}

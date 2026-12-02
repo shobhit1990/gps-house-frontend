@@ -26,10 +26,22 @@ export const localDate = (offsetDays = 0) => {
   return `${date.getFullYear()}-${month}-${day}`;
 };
 
-/** `<input type="date">` needs `YYYY-MM-DD`. */
+/** `<input type="date">` needs `YYYY-MM-DD`. Accepts ISO and `DD/MM/YYYY`. */
 export const toDateInputValue = (value?: string, fallback = localDate()) => {
-  const day = value?.trim().slice(0, 10) ?? "";
-  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : fallback;
+  const raw = value?.trim() ?? "";
+  if (!raw) return fallback;
+
+  const iso = raw.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+
+  const dmy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+  if (dmy) {
+    const day = dmy[1].padStart(2, "0");
+    const month = dmy[2].padStart(2, "0");
+    return `${dmy[3]}-${month}-${day}`;
+  }
+
+  return fallback;
 };
 
 export const toDateDisplay = (value?: string) => {
@@ -141,6 +153,24 @@ export const formFromPayment = (
   rental: numberText(payment.rental),
   remark: payment.remark ?? "",
 });
+
+const hasPaymentValue = (value: unknown) => {
+  if (value == null) return false;
+  if (typeof value === "string") return value.trim() !== "";
+  return true;
+};
+
+/** Prefer fresh getById fields, but keep list-row values when the detail call omits them. */
+export const mergePaymentDetails = (base: PaymentDetails, next: PaymentDetails): PaymentDetails => {
+  const merged: PaymentDetails = { ...base };
+  (Object.keys(next) as (keyof PaymentDetails)[]).forEach((key) => {
+    const value = next[key];
+    if (hasPaymentValue(value)) {
+      Object.assign(merged, { [key]: value });
+    }
+  });
+  return merged;
+};
 
 /** Build API create/update body from form state. Returns error string or payload. */
 export const buildPaymentPayload = (

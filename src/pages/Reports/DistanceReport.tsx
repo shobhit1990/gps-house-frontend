@@ -368,17 +368,6 @@ export default function DistanceReport() {
 		if (searched) clearReportResult();
 	};
 
-	const refresh = () => {
-		const range = todayRange();
-		setClient("");
-		setTransporter("");
-		setVehicles([]);
-		setFrom(range.from);
-		setTo(range.to);
-		setPageSize(25);
-		clearReportResult();
-	};
-
 	const SelectField = ({
 		id,
 		label,
@@ -437,7 +426,7 @@ export default function DistanceReport() {
 					</div>
 					<button
 						type="button"
-						onClick={refresh}
+						onClick={() => void applyFilters()}
 						aria-label="Refresh distance report"
 						title="Refresh distance report"
 						className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${isDark ? "border-white/[0.09] bg-white/[0.035] text-slate-400 hover:border-cyan-200/20 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700"}`}

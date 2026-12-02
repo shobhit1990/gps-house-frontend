@@ -364,27 +364,6 @@ export default function PoiReport() {
 		}
 	};
 
-	const refresh = () => {
-		const range = todayRange();
-		setRows([]);
-		setSearched(false);
-		setSearch("");
-		setReportType("");
-		setFilterType("");
-		setTransporter("");
-		setGroup("");
-		setVehicles([]);
-		setSelectedGeofences([]);
-		setFrom(range.from);
-		setTo(range.to);
-		setTransporterQuery("");
-		setGroupQuery("");
-		setHiddenColumns([]);
-		setPage(0);
-		setPageSize(10);
-		setOpenMenu(null);
-	};
-
 	const menuClass = `absolute left-0 top-12 z-40 w-full min-w-[200px] overflow-hidden rounded-xl border shadow-[0_12px_28px_rgba(15,23,42,0.12)] ${isDark ? "border-slate-600/40 bg-[#132038]" : "border-slate-200 bg-white"}`;
 	const controlClass = `flex h-10 w-full items-center justify-between rounded-lg border px-3 text-left text-xs outline-none transition ${isDark ? "border-slate-600/50 bg-[#15243a] text-slate-200 hover:border-cyan-400/40" : "border-slate-200 bg-white text-slate-700 hover:border-cyan-400"}`;
 	const optionClass = (selected: boolean) =>
@@ -490,7 +469,7 @@ export default function PoiReport() {
 					</div>
 					<button
 						type="button"
-						onClick={refresh}
+						onClick={() => void applyFilters()}
 						aria-label="Refresh POI report"
 						title="Refresh POI report"
 						className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${isDark ? "border-slate-600/50 bg-[#15243a] text-slate-300 hover:border-cyan-400/40 hover:text-cyan-200" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700"}`}

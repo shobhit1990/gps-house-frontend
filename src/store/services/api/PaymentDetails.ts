@@ -60,8 +60,24 @@ const toNumber = (value: string | number | null | undefined) => {
 };
 
 const toDateOnly = (value?: string) => {
-  const day = String(value ?? "").trim().slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : String(value ?? "").trim();
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  const iso = raw.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const dmy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+  return raw;
+};
+
+const firstText = (record: PaymentDetailsApiRecord, ...keys: string[]) => {
+  const source = record as Record<string, unknown>;
+  for (const key of keys) {
+    const value = source[key];
+    if (value == null || value === "") continue;
+    const text = String(value).trim();
+    if (text) return text;
+  }
+  return "";
 };
 
 const toStatus = (value?: string) =>
@@ -76,16 +92,16 @@ const normalizePaymentDetails = (record: PaymentDetailsApiRecord): PaymentDetail
     ...record,
     id: record.id ?? id,
     externalId: String(id),
-    type: record.type ?? "",
+    type: firstText(record, "type", "paymentType") || record.type || "",
     transporter: transporterId || (typeof record.transporter === "string" ? record.transporter : ""),
-    transporterName: refName(record.transporter) || record.transporterName || "",
-    sellingPrice: toNumber(record.sellingPrice),
-    paymentTerm: toPaymentTerm(record.paymentTerm),
-    installationDate: toDateOnly(record.installationDate),
-    rentalDueDate: toDateOnly(record.rentalDueDate),
-    technicianName: record.technicianName ?? "",
+    transporterName: refName(record.transporter) || record.transporterName || firstText(record, "transporterName"),
+    sellingPrice: toNumber(record.sellingPrice ?? (record as { selling_price?: string | number }).selling_price),
+    paymentTerm: toPaymentTerm(firstText(record, "paymentTerm", "payment_term") || record.paymentTerm),
+    installationDate: toDateOnly(firstText(record, "installationDate", "installation_date") || record.installationDate),
+    rentalDueDate: toDateOnly(firstText(record, "rentalDueDate", "rental_due_date") || record.rentalDueDate),
+    technicianName: firstText(record, "technicianName", "technician_name"),
     rental: toNumber(record.rental),
-    remark: record.remark ?? "",
+    remark: firstText(record, "remark"),
     status: toStatus(record.status),
     reason: record.reason ?? "",
     vehicle: vehicleId || (typeof record.vehicle === "string" ? record.vehicle : "") || record.vehicleName || "",

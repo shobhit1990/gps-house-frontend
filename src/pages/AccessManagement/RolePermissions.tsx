@@ -252,11 +252,7 @@ export default function RolePermissions() {
 					</div>
 					<button
 						type="button"
-						onClick={() => {
-							void refetchMenus();
-							void refetchRoles();
-							if (roleId) void refetchPermissions();
-						}}
+						onClick={() => window.location.reload()}
 						aria-label="Refresh role permissions"
 						className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
 							isDark

@@ -689,25 +689,7 @@ export default function ExpenseReport() {
 					</div>
 					<button
 						type="button"
-						onClick={() => {
-							const range = todayRange();
-							setSearch("");
-							setSelectedClient("");
-							setSelectedTransporter("");
-							setSelectedReportType("");
-							setSelectedEntity("");
-							setSelectedVehicles([]);
-							setFrom(range.from);
-							setTo(range.to);
-							setReportParams(null);
-							setClientQuery("");
-							setTransporterQuery("");
-							setReportTypeQuery("");
-							setEntityQuery("");
-							setOpenMenu(null);
-							setPage(0);
-							if (reportParams) void refetch();
-						}}
+						onClick={() => window.location.reload()}
 						aria-label="Refresh expenses"
 						title="Refresh expenses"
 						className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${isDark ? "border-white/[0.09] bg-white/[0.035] text-slate-400 hover:border-cyan-200/20 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700"}`}

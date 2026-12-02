@@ -310,26 +310,6 @@ export default function StoppageSummaryReport() {
 		}
 	};
 
-	const refresh = () => {
-		const range = todayRange();
-		setRows([]);
-		setSearched(false);
-		setSearch("");
-		setClient("");
-		setTransporter("");
-		setVehicles([]);
-		setDuration("");
-		setFrom(range.from);
-		setTo(range.to);
-		setClientQuery("");
-		setTransporterQuery("");
-		setDurationQuery("");
-		setHiddenColumns([]);
-		setOpenMenu(null);
-		setPage(0);
-		setPageSize(10);
-	};
-
 	const menuClass = `absolute left-0 top-12 z-[60] w-full min-w-[200px] overflow-hidden rounded-xl border shadow-[0_18px_40px_rgba(0,0,0,0.4)] ${isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"}`;
 	const controlClass = `flex h-10 w-full items-center justify-between rounded-lg border px-3 text-left text-xs outline-none transition ${isDark ? "border-white/[0.08] bg-[#03091c]/65 text-slate-300 hover:border-cyan-300/35" : "border-slate-200 bg-white text-slate-700 hover:border-cyan-400"}`;
 	const optionClass = (selected: boolean) =>
@@ -449,7 +429,7 @@ export default function StoppageSummaryReport() {
 							<span className={`rounded-full border px-2.5 py-1 text-[10px] ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300" : "border-slate-200 bg-slate-50 text-slate-600"}`}>{searched ? filteredRows.length : 0} records</span>
 						</div>
 					</div>
-					<button type="button" onClick={refresh} aria-label="Refresh stoppage summary" title="Refresh stoppage summary" className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${isDark ? "border-white/[0.09] bg-white/[0.035] text-slate-400 hover:border-cyan-200/20 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700"}`}>
+					<button type="button" onClick={() => void applyFilters()} aria-label="Refresh stoppage summary" title="Refresh stoppage summary" className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${isDark ? "border-white/[0.09] bg-white/[0.035] text-slate-400 hover:border-cyan-200/20 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700"}`}>
 						<RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
 					</button>
 				</section>

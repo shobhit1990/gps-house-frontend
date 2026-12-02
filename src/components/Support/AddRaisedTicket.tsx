@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
-import { X } from "lucide-react";
+import { ChevronDown, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Status } from "@/enums/Status";
 import { ticketTypes } from "@/interfaces/RaiseTicket";
@@ -62,13 +62,13 @@ export function AddRaisedTicket({ isDark, onClose, onSaved }: AddRaisedTicketPro
     setVehicle("");
   };
 
-  const inputClass = `h-11 w-full rounded-lg border px-3 text-sm outline-none transition focus:ring-2 ${
+  const inputClass = `h-9 w-full appearance-none rounded-md border px-3 pr-8 text-[12px] outline-none transition focus:ring-2 ${
     isDark
-      ? "border-white/[0.09] bg-[#03091c]/70 text-white placeholder:text-slate-500 focus:border-cyan-300/35 focus:ring-cyan-300/[0.08] [color-scheme:dark]"
+      ? "border-white/[0.09] bg-[#03091c]/70 text-white placeholder:text-slate-500 focus:border-cyan-300/35 focus:ring-cyan-300/10 [color-scheme:dark]"
       : "border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:border-cyan-400 focus:ring-cyan-100 [color-scheme:light]"
   }`;
 
-  const labelClass = `mb-1.5 block text-sm font-medium ${isDark ? "text-slate-200" : "text-slate-700"}`;
+  const labelClass = `mb-1.5 block text-[12px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -98,136 +98,150 @@ export function AddRaisedTicket({ isDark, onClose, onSaved }: AddRaisedTicketPro
     if (event.key === "Escape") onClose();
   };
 
+  const selectField = (
+    value: string,
+    onChange: (next: string) => void,
+    placeholder: string,
+    options: { id: string; name: string }[],
+    loading: boolean,
+    failed: boolean,
+    loadingLabel: string,
+    errorLabel: string,
+  ) => (
+    <span className="relative block">
+      <select value={value} onChange={(event) => onChange(event.target.value)} className={inputClass}>
+        <option value="">{placeholder}</option>
+        {loading ? <option disabled>{loadingLabel}</option> : null}
+        {failed ? <option disabled>{errorLabel}</option> : null}
+        {options.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.name}
+          </option>
+        ))}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+    </span>
+  );
+
   return (
-    <div
-      className={`fixed inset-0 z-[800] flex items-center justify-center overflow-y-auto p-3 backdrop-blur-sm sm:p-6 ${isDark ? "bg-[#020718]/80" : "bg-slate-900/50"}`}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-      onKeyDown={closeOnEscape}
-    >
+    <div className="fixed inset-0 z-[800] flex items-center justify-center p-2 sm:p-4" onKeyDown={closeOnEscape}>
+      <button type="button" aria-label="Close raise ticket form" className="absolute inset-0 bg-[#020617]/75 backdrop-blur-[2px]" onClick={onClose} />
       <form
         onSubmit={submit}
         role="dialog"
         aria-modal="true"
         aria-labelledby="raised-ticket-title"
-        className={`relative app-dialog-panel my-auto w-full max-w-[1100px] overflow-hidden rounded-2xl border shadow-[0_24px_80px_rgba(0,0,0,0.35)] ${
-          isDark ? "border-white/[0.10] bg-gradient-to-br from-[#0b1835] via-[#08142e] to-[#10102d]" : "border-slate-200 bg-white"
+        className={`relative app-dialog-panel flex w-full max-w-[1040px] flex-col overflow-hidden rounded-2xl border shadow-[0_30px_80px_rgba(0,0,0,0.45)] ${
+          isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"
         }`}
       >
-        <header className={`flex items-center justify-between border-b px-5 py-4 sm:px-7 ${isDark ? "border-white/[0.08] bg-[#08142e]/80" : "border-slate-200 bg-white"}`}>
+        <header className={`flex h-[52px] shrink-0 items-center justify-between border-b px-5 ${isDark ? "border-white/[0.08] bg-[#08142e] text-white" : "border-slate-200 bg-white text-slate-900"}`}>
           <div>
-            <p className={`text-[10px] font-semibold uppercase tracking-[0.14em] ${isDark ? "text-cyan-200/70" : "text-cyan-700"}`}>Support</p>
-            <h2 id="raised-ticket-title" className={`mt-1 text-lg font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>Raise a Ticket</h2>
+            <p className={`mb-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] ${isDark ? "text-cyan-200/70" : "text-cyan-700"}`}>Support</p>
+            <h2 id="raised-ticket-title" className="text-[15px] font-semibold">Raise a Ticket</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className={`rounded-lg p-2 transition ${isDark ? "text-slate-400 hover:bg-white/[0.06] hover:text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"}`}
+            className={`rounded-lg p-1.5 transition ${isDark ? "text-slate-400 hover:bg-white/[0.06] hover:text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"}`}
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5 stroke-[3]" />
           </button>
         </header>
 
-        <div className="grid gap-x-6 gap-y-5 px-5 py-6 sm:grid-cols-2 sm:px-7 lg:grid-cols-4">
-          <label>
-            <span className={labelClass}>Client <span className="font-normal text-slate-500">(Optional)</span></span>
-            <select className={inputClass} value={client} onChange={(event) => onClientChange(event.target.value)}>
-              <option value="">Select Client</option>
-              {clientsLoading ? <option disabled>Loading clients...</option> : null}
-              {clientsError ? <option disabled>Could not load clients</option> : null}
-              {clients.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6 sm:py-6">
+          {formError ? (
+            <p role="alert" className={`mb-5 rounded-lg border px-3 py-2 text-[12px] ${isDark ? "border-rose-400/20 bg-rose-400/[0.08] text-rose-200" : "border-rose-200 bg-rose-50 text-rose-700"}`}>
+              {formError}
+            </p>
+          ) : null}
+          <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
+            <label className="block min-w-0">
+              <span className={labelClass}>Client <span className="font-normal text-slate-500">(Optional)</span></span>
+              {selectField(client, onClientChange, "Select Client", clients, clientsLoading, clientsError, "Loading clients...", "Could not load clients")}
+            </label>
 
-          <label>
-            <span className={labelClass}>Transporter <span className="font-normal text-slate-500">(Optional)</span></span>
-            <select
-              className={inputClass}
-              value={transporter}
-              disabled={false}
-              onChange={(event) => onTransporterChange(event.target.value)}
-            >
-              <option value="">Select Transporter</option>
-              {transportersLoading ? <option disabled>Loading transporters...</option> : null}
-              {transportersError ? <option disabled>Could not load transporters</option> : null}
-              {transporters.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
+            <label className="block min-w-0">
+              <span className={labelClass}>Transporter <span className="font-normal text-slate-500">(Optional)</span></span>
+              {selectField(transporter, onTransporterChange, "Select Transporter", transporters, transportersLoading, transportersError, "Loading transporters...", "Could not load transporters")}
+            </label>
 
-          <label>
-            <span className={labelClass}>Vehicle <span className="font-normal text-slate-500">(Optional)</span></span>
-            <select
-              className={inputClass}
-              value={vehicle}
-              disabled={false}
-              onChange={(event) => setVehicle(event.target.value)}
-            >
-              <option value="">Select Vehicle</option>
-              {vehiclesLoading ? <option disabled>Loading vehicles...</option> : null}
-              {vehiclesError ? <option disabled>Could not load vehicles</option> : null}
-              {vehicles.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
+            <label className="block min-w-0">
+              <span className={labelClass}>Vehicle <span className="font-normal text-slate-500">(Optional)</span></span>
+              {selectField(vehicle, setVehicle, "Select Vehicle", vehicles, vehiclesLoading, vehiclesError, "Loading vehicles...", "Could not load vehicles")}
+            </label>
 
-          <label>
-            <span className={labelClass}>Ticket Type <span className="text-rose-500">*</span></span>
-            <select
-              value={ticketType}
-              onChange={(event) => {
-                setTicketType(event.target.value);
-                setFormError("");
-              }}
-              aria-invalid={Boolean(formError && !ticketType)}
-              className={inputClass}
-            >
-              <option value="">Select</option>
-              {ticketTypes.map((type) => <option key={type} value={type}>{type}</option>)}
-            </select>
-          </label>
+            <label className="block min-w-0">
+              <span className={labelClass}>Ticket Type <span className="text-rose-400">*</span></span>
+              <span className="relative block">
+                <select
+                  value={ticketType}
+                  onChange={(event) => {
+                    setTicketType(event.target.value);
+                    setFormError("");
+                  }}
+                  aria-invalid={Boolean(formError && !ticketType)}
+                  className={inputClass}
+                >
+                  <option value="">Select</option>
+                  {ticketTypes.map((type) => <option key={type} value={type}>{type}</option>)}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              </span>
+            </label>
 
-          <label className="sm:col-span-2 lg:col-span-2">
-            <span className={labelClass}>Description <span className="text-rose-500">*</span></span>
-            <textarea
-              value={description}
-              onChange={(event) => {
-                setDescription(event.target.value);
-                setFormError("");
-              }}
-              aria-invalid={Boolean(formError && !description.trim())}
-              rows={5}
-              placeholder="Describe your issue..."
-              className={`w-full resize-y rounded-lg border px-3 py-3 text-sm outline-none transition focus:ring-2 ${
-                isDark
-                  ? "border-white/[0.09] bg-[#03091c]/70 text-white placeholder:text-slate-500 focus:border-cyan-300/35 focus:ring-cyan-300/[0.08]"
-                  : "border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:border-cyan-400 focus:ring-cyan-100"
-              }`}
-            />
-            {formError ? <span role="alert" className={`mt-1 block text-xs ${isDark ? "text-rose-300" : "text-rose-600"}`}>{formError}</span> : null}
-          </label>
+            <label className="block min-w-0 sm:col-span-2">
+              <span className={labelClass}>Description <span className="text-rose-400">*</span></span>
+              <textarea
+                value={description}
+                onChange={(event) => {
+                  setDescription(event.target.value);
+                  setFormError("");
+                }}
+                aria-invalid={Boolean(formError && !description.trim())}
+                rows={4}
+                placeholder="Describe your issue..."
+                className={`w-full resize-y rounded-md border px-3 py-2 text-[12px] outline-none transition focus:ring-2 ${
+                  isDark
+                    ? "border-white/[0.09] bg-[#03091c]/70 text-white placeholder:text-slate-500 focus:border-cyan-300/35 focus:ring-cyan-300/10"
+                    : "border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:border-cyan-400 focus:ring-cyan-100"
+                }`}
+              />
+            </label>
+          </div>
         </div>
 
-        <footer className={`flex justify-end border-t px-5 py-4 sm:px-7 ${isDark ? "border-white/[0.08] bg-[#08142e]/70" : "border-slate-200 bg-slate-50/70"}`}>
+        <footer className={`flex shrink-0 flex-col-reverse items-stretch gap-2 border-t px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-5 ${isDark ? "border-white/[0.08] bg-[#08142e]/70" : "border-slate-200 bg-white"}`}>
+          <button
+            type="button"
+            onClick={onClose}
+            className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]" : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"}`}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setClient("");
+              setTransporter("");
+              setVehicle("");
+              setTicketType("");
+              setDescription("");
+              setFormError("");
+            }}
+            className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition ${isDark ? "border-violet-300/20 bg-violet-300/[0.10] text-violet-100 hover:bg-violet-300/[0.16]" : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"}`}
+          >
+            Reset
+          </button>
           <button
             type="submit"
             disabled={isSaving}
-            className={`inline-flex h-10 items-center justify-center gap-2 rounded-lg border px-5 text-sm font-semibold transition disabled:opacity-60 ${
-              isDark ? "border-cyan-300/35 bg-cyan-300/[0.16] text-cyan-50 hover:bg-cyan-300/[0.24]" : "border-cyan-300 bg-cyan-50 text-cyan-800 hover:bg-cyan-100"
+            className={`flex h-9 items-center justify-center gap-2 rounded-lg border px-4 text-[12px] font-semibold transition disabled:opacity-60 ${
+              isDark ? "border-cyan-300/25 bg-cyan-300/[0.10] text-cyan-100 hover:bg-cyan-300/[0.16]" : "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100"
             }`}
           >
+            {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
             {isSaving ? "Raising..." : "Raise Ticket"}
           </button>
         </footer>

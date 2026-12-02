@@ -13,7 +13,7 @@ export interface CreateAnnouncementRequest {
   validityTime: AnnouncementValidity;
   validityDuration: number;
   messageType: AnnouncementMessageType;
-  title?: string;
+  title: string;
   /** HTML body for TEXT announcements. */
   body?: string;
   /** Image file for IMAGE announcements; sent as multipart form data. */

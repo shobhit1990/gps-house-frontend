@@ -29,6 +29,7 @@ type InventoryRecord = InventoryFormValues & {
 	externalId?: string;
 	clientId?: string;
 	deviceTypeId?: string;
+	technicianId?: string;
 	technician: string;
 	inventoryStatus: string;
 	added: string;
@@ -172,10 +173,12 @@ export default function DeviceInventory() {
 			: "";
 		const clientName = text(item.clientName).trim() || masterName(clientMaster, item.client);
 		const assignType = text(item.assignType);
+		const technicianId =
+			text(item.technician) ||
+			(assignType.toLowerCase() === AssignType.TECHNICIAN ? text(item.client) : "");
 		const technicianName =
 			text(item.technicianName).trim() ||
-			masterName(technicianMaster, item.technician) ||
-			(assignType.toLowerCase() === AssignType.TECHNICIAN ? masterName(technicianMaster, item.client) : "");
+			masterName(technicianMaster, technicianId);
 		const deviceTypeName =
 			text(item.deviceTypeName).trim() ||
 			masterName(deviceTypeNames, item.deviceType);
@@ -191,7 +194,8 @@ export default function DeviceInventory() {
 			deviceType: deviceTypeName || text(item.deviceType),
 			assignType,
 			client: clientName || "",
-			clientId: text(item.client),
+			clientId: assignType.toLowerCase() === AssignType.TECHNICIAN ? "" : text(item.client),
+			technicianId,
 			deviceTypeId: text(item.deviceType),
 			active: item.status === "active",
 			ignitionWire: Boolean(item.ignitionWireConnected),
@@ -263,8 +267,9 @@ export default function DeviceInventory() {
 					}
 				: {}),
 			deviceType: text(values.deviceType),
-			assignType: text(values.assignType),
-			client: text(values.client),
+			assignType: text(values.assignType).toLowerCase(),
+			client: text(values.assignType).toLowerCase() === AssignType.TECHNICIAN ? "" : text(values.client),
+			technician: text(values.assignType).toLowerCase() === AssignType.TECHNICIAN ? text(values.technician) : null,
 			ignitionWireConnected: Boolean(values.ignitionWire),
 			airConditionWireConnected: Boolean(values.airConditionWire),
 			analogSensor: Boolean(values.analogSensor),
@@ -331,7 +336,9 @@ export default function DeviceInventory() {
 		setStatusFilter("All");
 		setMonth("");
 		setSearch("");
+		setSummarySearch("");
 		setPage(0);
+		setSummaryPage(0);
 	};
 
 	const confirmDeleteInventory = async () => {
@@ -683,11 +690,14 @@ export default function DeviceInventory() {
 						</section>
 
 						<section className={cardClass}>
-							<div className={`border-b p-3 sm:p-4 ${isDark ? "border-white/[0.07]" : "border-slate-200"}`}>
-								<label className="relative block sm:w-[280px]">
+							<div className={`flex flex-col gap-2 border-b p-3 sm:flex-row sm:items-center sm:p-4 ${isDark ? "border-white/[0.07]" : "border-slate-200"}`}>
+								<label className="relative block min-w-0 sm:w-[280px]">
 									<Search className={`absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${isDark ? "text-cyan-200/50" : "text-cyan-600/70"}`} />
 									<input type="search" value={summarySearch} onChange={(event) => { setSummarySearch(event.target.value); setSummaryPage(0); }} placeholder="Search" aria-label="Search summary" className={`h-10 w-full rounded-lg border pl-9 pr-3 text-xs outline-none transition ${isDark ? "border-white/[0.08] bg-[#03091c]/65 text-white placeholder:text-slate-600 focus:border-cyan-300/35" : "border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:border-cyan-400"}`} />
 								</label>
+								<button type="button" onClick={resetFilters} className={`h-10 shrink-0 rounded-lg border px-4 text-[12px] font-semibold transition ${isDark ? "border-violet-300/20 bg-violet-300/[0.10] text-violet-100 hover:bg-violet-300/[0.16]" : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"}`}>
+									<span className="inline-flex items-center gap-2"><RotateCcw className="h-3.5 w-3.5" /> Reset</span>
+								</button>
 							</div>
 							<div className="app-table-scroll">
 								<table className="w-full min-w-[640px] border-collapse text-left">
@@ -739,7 +749,8 @@ export default function DeviceInventory() {
 						secondarySimOperator: editingInventory.secondarySimOperator || "",
 						deviceType: editingInventory.deviceTypeId || editingInventory.deviceType || "",
 						assignType: editingInventory.assignType || "",
-						client: editingInventory.clientId || editingInventory.client || "",
+						client: editingInventory.clientId || "",
+						technician: editingInventory.technicianId || "",
 						active: editingInventory.active,
 						ignitionWire: editingInventory.ignitionWire,
 						airConditionWire: editingInventory.airConditionWire,

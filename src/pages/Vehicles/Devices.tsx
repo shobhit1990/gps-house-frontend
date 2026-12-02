@@ -308,7 +308,6 @@ export default function Devices() {
 							onClick={() => void refetch()}
 							aria-label="Refresh device list"
 							title="Refresh device list"
-							disabled={isFetching}
 							className={`ml-2 flex h-9 w-9 items-center justify-center rounded-lg border transition disabled:opacity-50 ${
 								isDark ? "border-white/[0.09] bg-white/[0.035] text-slate-400 hover:border-cyan-200/20 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700"
 							}`}

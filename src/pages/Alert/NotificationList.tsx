@@ -18,6 +18,7 @@ import {
 	toolbarClass,
 } from "@/components/Alert/alertTheme";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { VehicleMultiSelect } from "@/components/Reports/VehicleMultiSelect";
 import { useAuth } from "@/contexts/AuthContext";
 import { notificationTypeOptions } from "@/enums/NotificationType";
 import type { NotificationListParams } from "@/interfaces/NotificationList";
@@ -26,6 +27,17 @@ import { useGetNotificationListQuery } from "@/store/services/api/AddAlert";
 import { useGetClientMasterQuery, useGetTransporterMasterQuery, useGetVehicleMasterQuery } from "@/store/services/api/Master";
 
 type ColumnKey = "sn" | "vehicleNo" | "type" | "location" | "message" | "address" | "added";
+
+const notificationOptions = notificationTypeOptions.map((item) => ({
+	id: item.value,
+	name: item.label,
+}));
+
+const matchesSelectedNotifications = (type: string, selected: string[]) => {
+	if (selected.length <= 1) return true;
+	const normalized = type.trim().toLowerCase();
+	return selected.some((item) => item.trim().toLowerCase() === normalized);
+};
 
 const columns: { key: ColumnKey; label: string }[] = [
 	{ key: "sn", label: "SN" },
@@ -46,7 +58,8 @@ export default function NotificationList() {
 	const [client, setClient] = useState("");
 	const [transporter, setTransporter] = useState("");
 	const [vehicle, setVehicle] = useState("");
-	const [notification, setNotification] = useState("");
+	const [notifications, setNotifications] = useState<string[]>([]);
+	const [appliedNotifications, setAppliedNotifications] = useState<string[]>([]);
 	const [applied, setApplied] = useState<NotificationListParams | null>(null);
 	const [search, setSearch] = useState("");
 	const [pageSize] = useState(10);
@@ -81,12 +94,13 @@ export default function NotificationList() {
 		if (!notifySearchRef.current || !applied || notificationsLoading || notificationsFetching) return;
 		notifySearchRef.current = false;
 		if (notificationsError) return;
-		if (rows.length === 0) {
+		const visible = rows.filter((row) => matchesSelectedNotifications(row.type, appliedNotifications));
+		if (visible.length === 0) {
 			toast.message("No notifications for this filter.");
 		} else {
 			toast.success("Notification list loaded");
 		}
-	}, [applied, notificationsError, notificationsFetching, notificationsLoading, rows]);
+	}, [applied, appliedNotifications, notificationsError, notificationsFetching, notificationsLoading, rows]);
 
 	const transporters = useMemo(() => {
 		if (!client) return [];
@@ -120,6 +134,7 @@ export default function NotificationList() {
 	const filteredRows = useMemo(() => {
 		const query = search.trim().toLowerCase();
 		const matched = rows.filter((row) => {
+			if (!matchesSelectedNotifications(row.type, appliedNotifications)) return false;
 			if (!query) return true;
 			return [row.vehicleNo, row.type, row.location, row.message, row.address, row.added]
 				.join(" ")
@@ -133,7 +148,7 @@ export default function NotificationList() {
 				? String(leftValue).localeCompare(String(rightValue))
 				: String(rightValue).localeCompare(String(leftValue));
 		});
-	}, [rows, search, sortKey, sortDir]);
+	}, [appliedNotifications, rows, search, sortKey, sortDir]);
 
 	const pageRows = filteredRows.slice(page * pageSize, (page + 1) * pageSize);
 	const isLoadingList = Boolean(applied) && (notificationsLoading || notificationsFetching);
@@ -176,11 +191,12 @@ export default function NotificationList() {
 		}
 		setFilterError("");
 		notifySearchRef.current = true;
+		setAppliedNotifications(notifications);
 		setApplied({
 			client,
 			...(transporter ? { transporter } : {}),
 			...(vehicle ? { vehicle } : {}),
-			...(notification ? { notification } : {}),
+			...(notifications.length === 1 ? { notification: notifications[0] } : {}),
 		});
 		setPage(0);
 	};
@@ -228,10 +244,7 @@ export default function NotificationList() {
 					</div>
 					<button
 						type="button"
-						onClick={() => {
-							if (applied) void refetch();
-							else window.location.reload();
-						}}
+						onClick={() => window.location.reload()}
 						aria-label="Refresh notifications"
 						className={refreshButtonClass(isDark)}
 					>
@@ -310,25 +323,20 @@ export default function NotificationList() {
 							))}
 						</select>
 
-						<label className="sr-only" htmlFor="notification-type">
-							Notification
-						</label>
-						<select
+						<VehicleMultiSelect
 							id="notification-type"
-							value={notification}
-							onChange={(event) => {
-								setNotification(event.target.value);
+							options={notificationOptions}
+							values={notifications}
+							onValuesChange={(next) => {
+								setNotifications(next);
 								setFilterError("");
 							}}
-							className={inputClass(isDark)}
-						>
-							<option value="">Select Notification</option>
-							{notificationTypeOptions.map((item) => (
-								<option key={item.value} value={item.value}>
-									{item.label}
-								</option>
-							))}
-						</select>
+							placeholder="Select Notification"
+							emptyText="No notifications"
+							entityLabel="notifications"
+							searchLabel="Search notifications"
+							isDark={isDark}
+						/>
 
 						<button type="button" onClick={runSearch} className={primaryButtonClass(isDark)}>
 							{isLoadingList ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
