@@ -5,7 +5,6 @@ import { useDispatch } from "@/store/hooks";
 import { useLoginMutation } from "@/store/services/api/login";
 import { useLazyGetSidebarMenusQuery } from "@/store/services/api/Menu";
 import { setCredentials, setMenus } from "@/store/slices/authSlice";
-import { AUTH_CONFIG } from "@/config/env";
 import { userFromLoginResponse } from "@/lib/authUser";
 import {
   ArrowRight,
@@ -17,7 +16,6 @@ import {
   Gauge,
   LockKeyhole,
   MapPin,
-  Navigation,
   Route,
   ShieldCheck,
   User,
@@ -98,28 +96,9 @@ const Login = () => {
     }
   };
 
-  const handleDemoLogin = () => {
-    if (!AUTH_CONFIG.DEMO_LOGIN_ENABLED) return;
-
-    dispatch(
-      setCredentials({
-        token: "demo-session-token",
-        user: {
-          id: "demo-user",
-          username: "demo",
-          name: "Demo User",
-          role: "Administrator",
-          roleName: "Administrator",
-          roleCode: "ADMIN",
-        },
-        menus: [],
-      }),
-    );
-  };
-
   return (
     <div
-      className={`min-h-screen overflow-hidden transition-all duration-500 lg:h-[100svh] lg:min-h-0 ${
+      className={`min-h-[100svh] overflow-x-hidden transition-all duration-500 ${
         isDark ? "bg-[#03091c] text-white" : "bg-slate-100 text-slate-900"
       }`}
     >
@@ -153,7 +132,7 @@ const Login = () => {
       <button
         type="button"
         onClick={() => setTheme(isDark ? "light" : "dark")}
-        className="fixed right-4 top-2 z-30 flex h-8 items-center gap-0.5 rounded-full border border-slate-200/80 bg-white/80 p-0.5 shadow-sm backdrop-blur-xl transition hover:bg-white dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10 lg:right-6"
+        className="fixed right-3 top-3 z-30 flex h-8 items-center gap-0.5 rounded-full border border-slate-200/80 bg-white/80 p-0.5 shadow-sm backdrop-blur-xl transition hover:bg-white dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10 sm:right-5 lg:right-6 lg:top-4"
         aria-label="Toggle theme"
       >
         <span
@@ -177,14 +156,14 @@ const Login = () => {
           MAIN CONTAINER
       ========================================================= */}
 
-      <main className="relative z-10 mx-auto flex min-h-[100svh] w-full max-w-[1600px] items-center px-5 py-5 lg:h-full lg:min-h-0 lg:px-8">
-        <div className="grid w-full grid-cols-1 gap-6 lg:h-full lg:min-h-0 lg:grid-cols-[1.15fr_0.85fr] lg:gap-8 xl:gap-10">
+      <main className="relative z-10 mx-auto flex min-h-[100svh] w-full max-w-[1600px] items-center px-3 py-14 sm:px-5 sm:py-16 lg:px-8 lg:py-5">
+        <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-4 sm:gap-6 lg:min-h-[calc(100svh-2.5rem)] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-8 xl:gap-10">
           {/* =====================================================
               LEFT SIDE
           ===================================================== */}
 
           <section
-            className={`relative flex min-h-[min(620px,70vh)] flex-col justify-start overflow-hidden rounded-[28px] border p-5 backdrop-blur-sm sm:rounded-[36px] sm:p-7 lg:h-full lg:min-h-0 lg:p-9 ${
+            className={`relative flex min-h-[440px] w-full min-w-0 flex-col overflow-hidden rounded-[24px] border p-4 backdrop-blur-sm sm:min-h-[500px] sm:rounded-[36px] sm:p-7 lg:min-h-full lg:p-9 ${
               isDark
                 ? "border-white/10 bg-white/[0.025]"
                 : "border-slate-200 bg-white/80 shadow-[0_18px_40px_rgba(15,23,42,0.05)]"
@@ -203,15 +182,15 @@ const Login = () => {
                 <img
                   src={logoGpsHouse}
                   alt="GPS House"
-                  className="h-12 w-12 rounded-2xl object-contain"
+                  className="h-10 w-10 rounded-2xl object-contain sm:h-12 sm:w-12"
                 />
 
                 <div>
-                  <h1 className={`text-3xl font-black tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
+                  <h1 className={`text-2xl font-black tracking-tight sm:text-3xl ${isDark ? "text-white" : "text-slate-900"}`}>
                     GPS
                   </h1>
 
-                  <div className={`mt-1 flex items-center gap-2 text-sm ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                  <div className={`mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm ${isDark ? "text-slate-400" : "text-slate-500"}`}>
                     <span className={isDark ? "text-white" : "text-slate-700"}>Track</span>
                     <span>•</span>
                     <span>Navigate</span>
@@ -226,14 +205,14 @@ const Login = () => {
                 HERO TEXT
             ================================================= */}
 
-            <div className="relative z-20 mt-12 lg:mt-[8vh]">
+            <div className="relative z-20 mt-6 shrink-0 sm:mt-8 lg:mt-[clamp(1.25rem,4vh,3rem)]">
               <div className="max-w-[650px]">
-                <p className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.25em] text-cyan-400">
+                <p className="mb-2 flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.22em] text-cyan-400 sm:mb-3 sm:text-xs sm:tracking-[0.25em]">
                   <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-400 shadow-[0_0_15px_#22d3ee]" />
                   Live GPS Intelligence
                 </p>
 
-                <h2 className="text-4xl font-black leading-[1.05] tracking-tight xl:text-5xl">
+                <h2 className="text-3xl font-black leading-[1.05] tracking-tight sm:text-4xl xl:text-5xl">
                   Smarter Tracking.
                   <br />
 
@@ -242,18 +221,19 @@ const Login = () => {
                   </span>
                 </h2>
 
-                <p className={`mt-4 max-w-xl text-base leading-7 ${isDark ? "text-slate-400" : "text-slate-600"}`}>
+                <p className={`mt-3 max-w-xl text-sm leading-6 sm:mt-4 sm:text-base sm:leading-7 ${isDark ? "text-slate-400" : "text-slate-600"}`}>
                   Real-time location tracking, route management and
                   complete fleet visibility — all in one powerful
                   platform.
                 </p>
               </div>
+            </div>
 
-              {/* =================================================
-                  FEATURE CARDS
-              ================================================= */}
+            <div className="min-h-4 flex-1" aria-hidden="true" />
 
-              <div className="mt-5 grid max-w-3xl grid-cols-2 gap-3 xl:grid-cols-4">
+            {/* Map is in normal flow at the bottom, so short screens scroll instead of clipping it. Cards sit on the map and stay with it. */}
+            <div className="relative z-10 -mx-4 -mb-4 mt-4 flex shrink-0 flex-col overflow-hidden bg-gradient-to-t from-slate-200 via-sky-100/80 to-transparent sm:-mx-7 sm:-mb-7 lg:-mx-9 lg:-mb-9 dark:from-blue-950 dark:via-blue-950/80">
+              <div className="relative z-30 grid shrink-0 grid-cols-2 gap-2 px-3 pt-3 sm:gap-3 sm:px-6 lg:grid-cols-4 lg:px-8">
                 <Feature
                   icon={<MapPin size={19} />}
                   title="Live"
@@ -278,31 +258,26 @@ const Login = () => {
                   subtitle="Reports"
                 />
               </div>
-            </div>
 
-            {/* =================================================
-                MAP VISUAL
-            ================================================= */}
-
-            <div className="absolute bottom-0 left-0 right-0 h-[38%] overflow-hidden">
+              <div className="relative h-[132px] sm:h-[168px] lg:h-[clamp(176px,24vh,260px)]">
               {/* City background */}
-              <div className="absolute inset-0 bg-gradient-to-t from-blue-950/80 via-blue-950/20 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-300/70 via-sky-100/60 to-transparent dark:from-blue-950 dark:via-blue-950/70" />
 
               {/* Fake map blocks */}
               <div className="absolute inset-x-0 bottom-0 h-[82%] opacity-30">
-                <div className="absolute left-[5%] bottom-[12%] h-20 w-32 rounded-lg bg-slate-700/60" />
-                <div className="absolute left-[24%] bottom-[25%] h-28 w-24 rounded-lg bg-slate-700/50" />
-                <div className="absolute left-[48%] bottom-[5%] h-32 w-44 rounded-lg bg-slate-700/40" />
-                <div className="absolute right-[8%] bottom-[22%] h-24 w-36 rounded-lg bg-slate-700/50" />
-                <div className="absolute right-[30%] bottom-[40%] h-20 w-28 rounded-lg bg-slate-700/40" />
+                <div className="absolute left-[5%] bottom-[12%] h-20 w-32 rounded-lg bg-slate-400/50 dark:bg-slate-700/60" />
+                <div className="absolute left-[24%] bottom-[25%] h-28 w-24 rounded-lg bg-slate-400/40 dark:bg-slate-700/50" />
+                <div className="absolute left-[48%] bottom-[5%] h-32 w-44 rounded-lg bg-slate-400/30 dark:bg-slate-700/40" />
+                <div className="absolute right-[8%] bottom-[22%] h-24 w-36 rounded-lg bg-slate-400/40 dark:bg-slate-700/50" />
+                <div className="absolute right-[30%] bottom-[40%] h-20 w-28 rounded-lg bg-slate-400/30 dark:bg-slate-700/40" />
               </div>
 
               {/* Roads */}
-              <div className="absolute bottom-[10%] left-[-10%] h-3 w-[120%] rotate-[-17deg] rounded-full bg-slate-700/80" />
+              <div className="absolute bottom-[10%] left-[-10%] h-3 w-[120%] rotate-[-17deg] rounded-full bg-slate-400/60 dark:bg-slate-700/80" />
 
-              <div className="absolute bottom-[30%] left-[-10%] h-2 w-[120%] rotate-[8deg] bg-slate-700/70" />
+              <div className="absolute bottom-[30%] left-[-10%] h-2 w-[120%] rotate-[8deg] bg-slate-400/50 dark:bg-slate-700/70" />
 
-              <div className="absolute bottom-[35%] left-[30%] h-[250px] w-2 rotate-[25deg] bg-slate-700/70" />
+              <div className="absolute bottom-[35%] left-[30%] h-[250px] w-2 rotate-[25deg] bg-slate-400/50 dark:bg-slate-700/70" />
 
               {/* Neon route */}
               <svg
@@ -330,7 +305,7 @@ const Login = () => {
                   d="M40 370 C180 330 180 230 310 270 S440 370 540 250 S700 120 850 170"
                   fill="none"
                   stroke="#0ea5e9"
-                  strokeOpacity="0.2"
+                  strokeOpacity={isDark ? 0.2 : 0.08}
                   strokeWidth="20"
                   filter="url(#glow)"
                 />
@@ -346,14 +321,14 @@ const Login = () => {
               </svg>
 
               {/* Destination marker */}
-              <div className="absolute right-[24%] top-[22%]">
+              <div className="absolute bottom-[18%] right-[8%] sm:right-[16%]">
                 <div className="relative">
                   <div className="absolute -inset-5 animate-ping rounded-full bg-cyan-400/20" />
 
-                  <div className="relative flex h-16 w-16 items-center justify-center rounded-full border border-cyan-300/40 bg-cyan-400/20 shadow-[0_0_40px_rgba(34,211,238,0.5)] backdrop-blur-md">
+                  <div className="relative flex h-11 w-11 items-center justify-center rounded-full border border-cyan-400/30 bg-cyan-400/10 shadow-[0_0_40px_rgba(34,211,238,0.35)] backdrop-blur-md sm:h-16 sm:w-16 dark:border-cyan-300/40 dark:bg-cyan-400/20 dark:shadow-[0_0_40px_rgba(34,211,238,0.5)]">
                     <MapPin
-                      size={35}
-                      className="fill-cyan-300 text-cyan-300"
+                      size={28}
+                      className="fill-cyan-500 text-cyan-600 sm:h-9 sm:w-9 dark:fill-cyan-300 dark:text-cyan-300"
                     />
                   </div>
                 </div>
@@ -363,7 +338,7 @@ const Login = () => {
               <img
                 src="/carimage.png"
                 alt="Tracked vehicle"
-                className="absolute bottom-[16%] left-[43%] h-20 w-40 object-contain drop-shadow-[0_8px_12px_rgba(0,0,0,0.6)]"
+                className="absolute bottom-[8%] left-[38%] h-12 w-24 object-contain drop-shadow-[0_6px_10px_rgba(15,23,42,0.25)] sm:bottom-[12%] sm:left-[42%] sm:h-16 sm:w-32 lg:h-20 lg:w-40 dark:drop-shadow-[0_8px_12px_rgba(0,0,0,0.6)]"
               />
 
               {/* Speed card */}
@@ -390,21 +365,22 @@ const Login = () => {
               </div> */}
 
               {/* Fleet status */}
-              <div className="absolute bottom-7 left-8 flex items-center gap-3 rounded-2xl border border-white/10 bg-[#07142f]/80 px-5 py-3 backdrop-blur-xl">
+              <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-2xl border border-slate-200 bg-white/85 px-3 py-2 backdrop-blur-xl sm:bottom-5 sm:left-6 sm:gap-3 sm:px-5 sm:py-3 lg:bottom-7 lg:left-8 dark:border-white/10 dark:bg-[#07142f]/80">
                 <div className="h-3 w-3 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_15px_#34d399]" />
 
                 <div>
-                  <p className="text-xs font-semibold text-white">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-white">
                     Fleet Online
                   </p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     24 / 24 Vehicles Active
                   </p>
                 </div>
               </div>
 
               {/* Bottom gradient */}
-              <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#03091c] to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-slate-200/80 to-transparent sm:h-32 dark:from-[#03091c]" />
+              </div>
             </div>
           </section>
 
@@ -412,13 +388,13 @@ const Login = () => {
               RIGHT LOGIN PANEL
           ===================================================== */}
 
-          <section className="relative flex items-center justify-center lg:min-h-0">
+          <section className="relative flex min-w-0 items-center justify-center">
             {/* Login card */}
-            <div className="relative w-full max-w-[550px] pt-10">
+            <div className="relative w-full max-w-[550px]">
               {/* Glow behind card */}
               <div className="absolute -inset-5 rounded-[45px] bg-gradient-to-r from-cyan-500/10 via-blue-500/10 to-violet-500/10 blur-2xl" />
 
-              <div className={`relative overflow-hidden rounded-[34px] border p-4 shadow-[0_30px_100px_rgba(0,0,0,0.45)] backdrop-blur-2xl sm:p-5 ${
+              <div className={`relative overflow-hidden rounded-[24px] border p-4 shadow-[0_30px_100px_rgba(0,0,0,0.45)] backdrop-blur-2xl sm:rounded-[34px] sm:p-5 ${
                 isDark
                   ? "border-white/10 bg-[#08142e]/80"
                   : "border-slate-200 bg-white/90 shadow-[0_30px_80px_rgba(15,23,42,0.10)]"
@@ -443,7 +419,7 @@ const Login = () => {
                     Welcome Back
                   </div>
 
-                  <h2 className={`text-2xl font-bold tracking-tight sm:text-3xl ${isDark ? "text-white" : "text-slate-900"}`}>
+                  <h2 className={`text-xl font-bold tracking-tight sm:text-3xl ${isDark ? "text-white" : "text-slate-900"}`}>
                     Login to Your GPS Account
                   </h2>
 
@@ -549,21 +525,23 @@ const Login = () => {
                   </div>
 
                   {/* Remember / Forgot */}
-                  <div className="flex items-center justify-between gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                     <button
                       type="button"
                       onClick={() =>
                         setRememberMe((prev) => !prev)
                       }
-                      className={`flex items-center gap-3 text-sm transition ${
+                      className={`flex items-center gap-2 text-xs transition sm:gap-3 sm:text-sm ${
                         isDark ? "text-slate-400 hover:text-white" : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
                       <span
-                        className={`flex h-5 w-5 items-center justify-center rounded-md border transition ${
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
                           rememberMe
                             ? "border-cyan-400 bg-cyan-400 text-[#041127]"
-                            : "border-white/20 bg-white/5"
+                            : isDark
+                              ? "border-white/20 bg-white/5"
+                              : "border-slate-300 bg-white"
                         }`}
                       >
                         {rememberMe && <Check size={14} strokeWidth={3} />}
@@ -574,7 +552,7 @@ const Login = () => {
 
                     <button
                       type="button"
-                      className={`text-sm font-medium transition ${
+                      className={`shrink-0 text-xs font-medium transition sm:text-sm ${
                         isDark ? "text-cyan-400 hover:text-cyan-300" : "text-cyan-600 hover:text-cyan-500"
                       }`}
                     >
@@ -596,44 +574,18 @@ const Login = () => {
                       <ArrowRight size={21} />
                     </span>
                   </button>
-
-                  {AUTH_CONFIG.DEMO_LOGIN_ENABLED && (
-                    <>
-                      <div className="flex items-center gap-4 py-1">
-                        <div className="h-px flex-1 bg-white/10" />
-                        <span className="text-xs font-medium text-slate-500">
-                          OR
-                        </span>
-                        <div className="h-px flex-1 bg-white/10" />
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleDemoLogin}
-                        className={`flex h-11 w-full items-center justify-center gap-3 rounded-2xl border text-sm font-semibold transition ${
-                          isDark
-                            ? "border-white/10 bg-white/[0.025] text-slate-200 hover:border-white/20 hover:bg-white/[0.06]"
-                            : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
-                        }`}
-                      >
-                        <Navigation size={17} className="text-cyan-400" />
-                        Demo Login
-                        <ArrowRight size={17} className="text-slate-500" />
-                      </button>
-                    </>
-                  )}
                 </form>
 
                 {/* =================================================
                     SECURITY
                 ================================================= */}
 
-                <div className="relative z-10 mt-2 flex items-center justify-center gap-3 border-t border-white/5 pt-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-400">
+                <div className="relative z-10 mt-2 flex items-center gap-3 border-t border-white/5 pt-2">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-400">
                     <ShieldCheck size={18} />
                   </div>
 
-                  <p className="text-xs text-slate-500">
+                  <p className="min-w-0 text-xs leading-4 text-slate-500">
                     Your location and data are protected with
                     enterprise-grade security.
                   </p>
@@ -685,18 +637,18 @@ interface FeatureProps {
 
 const Feature = ({ icon, title, subtitle }: FeatureProps) => {
   return (
-    <div className="group rounded-2xl border border-white/10 bg-white/[0.035] p-3 backdrop-blur-md transition hover:-translate-y-1 hover:border-cyan-400/20 hover:bg-white/[0.06]">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500/30 to-cyan-400/10 text-cyan-300">
+    <div className="group min-w-0 rounded-2xl border border-slate-200/80 bg-white/60 p-2.5 backdrop-blur-md transition hover:-translate-y-1 hover:border-cyan-300/60 hover:bg-white/85 sm:p-3 dark:border-white/10 dark:bg-white/[0.035] dark:hover:border-cyan-400/20 dark:hover:bg-white/[0.06]">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-100 text-cyan-600 sm:h-10 sm:w-10 dark:bg-gradient-to-br dark:from-blue-500/30 dark:to-cyan-400/10 dark:text-cyan-300">
           {icon}
         </div>
 
-        <div>
-          <p className="text-xs font-semibold text-white">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
             {title}
           </p>
 
-          <p className="text-[11px] text-slate-500">
+          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
             {subtitle}
           </p>
         </div>

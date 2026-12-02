@@ -470,16 +470,17 @@ export default function Announcement() {
 
 	const statusBadge = (status: Status) => (
 		<span
-			className={`inline-flex rounded-md px-2 py-1 text-[10px] font-semibold ${
+			className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
 				status === Status.ACTIVE
 					? isDark
-						? "bg-emerald-400/15 text-emerald-300"
-						: "bg-emerald-100 text-emerald-700"
+						? "border-emerald-300/25 bg-emerald-300/[0.10] text-emerald-200"
+						: "border-emerald-200 bg-emerald-50 text-emerald-700"
 					: isDark
-						? "bg-rose-400/15 text-rose-200"
-						: "bg-rose-50 text-rose-700"
+						? "border-rose-300/25 bg-rose-300/[0.08] text-rose-200"
+						: "border-rose-200 bg-rose-50 text-rose-700"
 			}`}
 		>
+			<span className={`h-1.5 w-1.5 rounded-full ${status === Status.ACTIVE ? "bg-emerald-400" : "bg-rose-400"}`} />
 			{statusLabel(status)}
 		</span>
 	);

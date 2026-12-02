@@ -1656,16 +1656,21 @@ export default function Vehicle() {
                               onClick={() => openStatusChange(row)}
                               disabled={isUpdatingVehicleStatus || !row.vehicleId}
                               title="Change status"
-                              className={`rounded-md border px-2 py-1 text-[9px] font-semibold uppercase tracking-wide transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
                                 isInactiveVehicleStatus(row.lifecycleStatus)
                                   ? isDark
-                                    ? "border-rose-300/20 bg-rose-300/[0.10] text-rose-200 hover:bg-rose-300/[0.16]"
+                                    ? "border-rose-300/25 bg-rose-300/[0.08] text-rose-200 hover:bg-rose-300/[0.14]"
                                     : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
                                   : isDark
-                                    ? "border-emerald-300/20 bg-emerald-300/[0.10] text-emerald-200 hover:bg-emerald-300/[0.16]"
+                                    ? "border-emerald-300/25 bg-emerald-300/[0.10] text-emerald-200 hover:bg-emerald-300/[0.16]"
                                     : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                               }`}
                             >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  isInactiveVehicleStatus(row.lifecycleStatus) ? "bg-rose-400" : "bg-emerald-400"
+                                }`}
+                              />
                               {row.status || statusLabel(normalizeLifecycleStatus(row.lifecycleStatus))}
                             </button>
                           ) : isStatus ? (
