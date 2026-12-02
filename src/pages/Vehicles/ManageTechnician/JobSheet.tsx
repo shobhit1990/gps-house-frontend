@@ -142,7 +142,7 @@ export default function JobSheet() {
 				(transporterId ? transporterNames.get(transporterId) ?? "" : "") ||
 				"";
 			const reason = String(job.reason ?? "").trim();
-			const systemReasons = new Set(["New jobsheet created", "Job completed", "Jobsheet updated"]);
+			const systemReasons = new Set(["New jobsheet created", "Job completed", "Jobsheet updated", "Jobsheet activated"]);
 			const inactiveReason = inactive && reason && !systemReasons.has(reason) ? reason : "";
 			return {
 				id: job.externalId || String(job.id),
@@ -248,7 +248,8 @@ export default function JobSheet() {
 				externalId: pendingStatusJob.id,
 				body: {
 					status: selectedStatus,
-					reason: selectedStatus === Status.INACTIVE ? statusReason.trim() : "",
+					// Job sheet API rejects an empty reason, even when activating.
+					reason: selectedStatus === Status.INACTIVE ? statusReason.trim() : "Jobsheet activated",
 				},
 			}).unwrap();
 			toast.success(`Job sheet is now ${statusLabel(selectedStatus).toLowerCase()}.`);
@@ -343,7 +344,7 @@ export default function JobSheet() {
 							<span className={`rounded-full border px-2.5 py-1 text-[10px] ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300" : "border-slate-200 bg-slate-50 text-slate-600"}`}>{rows.length} records</span>
 						</div>
 					</div>
-					<button type="button" onClick={() => refetch()} disabled={isFetching} aria-label="Refresh job sheets" title="Refresh job sheets" className={`flex h-9 w-9 items-center justify-center rounded-lg border transition disabled:opacity-60 ${isDark ? "border-white/[0.09] bg-white/[0.035] text-slate-400 hover:border-cyan-200/20 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700"}`}>
+					<button type="button" onClick={() => void refetch()} aria-label="Refresh job sheets" title="Refresh job sheets" className={`flex h-9 w-9 items-center justify-center rounded-lg border transition disabled:opacity-60 ${isDark ? "border-white/[0.09] bg-white/[0.035] text-slate-400 hover:border-cyan-200/20 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700"}`}>
 						<RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
 					</button>
 				</section>

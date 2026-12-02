@@ -380,17 +380,6 @@ export default function SubscriptionExpiredDate() {
 		}
 	};
 
-	const refresh = () => {
-		setRows([]);
-		setSearched(false);
-		setSearch("");
-		setSelectedClient("");
-		setSelectedTransporter("");
-		setHiddenColumns([]);
-		setPage(0);
-		setPageSize(10);
-	};
-
 	const labelClass = `mb-1.5 block text-[12px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`;
 	const selectClass = `h-10 w-full appearance-none rounded-lg border px-3 pr-8 text-xs outline-none transition ${isDark ? "border-white/[0.08] bg-[#03091c]/65 text-slate-300 hover:border-cyan-300/35 [color-scheme:dark]" : "border-slate-200 bg-white text-slate-700 hover:border-cyan-400"}`;
 
@@ -423,7 +412,7 @@ export default function SubscriptionExpiredDate() {
 							<span className={`rounded-full border px-2.5 py-1 text-[10px] ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300" : "border-slate-200 bg-slate-50 text-slate-600"}`}>{searched ? filteredRows.length : 0} records</span>
 						</div>
 					</div>
-					<button type="button" onClick={refresh} aria-label="Refresh subscription expired report" title="Refresh subscription expired report" className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${isDark ? "border-white/[0.09] bg-white/[0.035] text-slate-400 hover:border-cyan-200/20 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700"}`}>
+					<button type="button" onClick={() => void applyFilters()} aria-label="Refresh subscription expired report" title="Refresh subscription expired report" className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${isDark ? "border-white/[0.09] bg-white/[0.035] text-slate-400 hover:border-cyan-200/20 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700"}`}>
 						<RefreshCw className="h-4 w-4" />
 					</button>
 				</section>

@@ -381,8 +381,7 @@ export default function User() {
 					</div>
 					<button
 						type="button"
-						onClick={() => refetch()}
-						disabled={isFetching}
+						onClick={() => void refetch()}
 						aria-label="Refresh users"
 						title="Refresh users"
 						className={`flex h-9 w-9 items-center justify-center rounded-lg border transition disabled:opacity-60 ${

@@ -130,17 +130,6 @@ export default function SimTrackingReport() {
 		}
 	};
 
-	const refresh = () => {
-		setRows([]);
-		setRemainingCoins(0);
-		setSearched(false);
-		setSearch("");
-		setStatus("Active");
-		setStatusOpen(false);
-		setHiddenColumns([]);
-		setPage(0);
-	};
-
 	const cell = (key: ColumnKey, row: SimTrackingRow) => {
 		if (key === "vehicleNo") {
 			return (
@@ -204,7 +193,7 @@ export default function SimTrackingReport() {
 					</div>
 					<button
 						type="button"
-						onClick={refresh}
+						onClick={() => void applyFilters()}
 						aria-label="Refresh SIM tracking report"
 						title="Refresh SIM tracking report"
 						className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${isDark ? "border-white/[0.09] bg-white/[0.035] text-slate-400 hover:border-cyan-200/20 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700"}`}

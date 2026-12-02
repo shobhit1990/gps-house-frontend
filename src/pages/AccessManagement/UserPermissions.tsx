@@ -61,13 +61,17 @@ const selectClass = (isDark: boolean) =>
 
 type SubjectOption = { id: string; label: string };
 
+// Stable empty references so `= []` defaults don't create a new array every render
+// (which would retrigger effects/memos and cause an infinite update loop).
+const EMPTY_MENUS: MenuItem[] = [];
+
 export default function UserPermissions() {
 	const { logout } = useAuth();
 	const { theme } = useTheme();
 	const isDark = theme !== "light";
 
 	const authMenus = useSelector(selectMenus);
-	const { data: sidebarMenus = [], isFetching: isMenusFetching, refetch: refetchMenus } = useGetSidebarMenusQuery();
+	const { data: sidebarMenus = EMPTY_MENUS, isFetching: isMenusFetching, refetch: refetchMenus } = useGetSidebarMenusQuery();
 
 	const [subjectType, setSubjectType] = useState<SubjectType | "">("");
 	const [subjectId, setSubjectId] = useState("");
@@ -90,7 +94,7 @@ export default function UserPermissions() {
 	const { data: users = [], isFetching: isUsersFetching } = useGetUsersQuery(undefined, { skip: !loadUsers });
 
 	const {
-		data: permissionRecords = [],
+		data: permissionData,
 		isFetching: isPermissionsFetching,
 		isError: isPermissionsError,
 		refetch: refetchPermissions,
@@ -98,6 +102,8 @@ export default function UserPermissions() {
 		{ page: 1, limit: 1000, userId: subjectId || undefined },
 		{ skip: !subjectId },
 	);
+
+	const permissionRecords = useMemo(() => permissionData ?? [], [permissionData]);
 
 	const [createPermission] = useCreateUserPermissionMutation();
 	const [updatePermission] = useUpdateUserPermissionMutation();
@@ -319,10 +325,7 @@ export default function UserPermissions() {
 					</div>
 					<button
 						type="button"
-						onClick={() => {
-							void refetchMenus();
-							if (subjectId) void refetchPermissions();
-						}}
+						onClick={() => window.location.reload()}
 						aria-label="Refresh permissions"
 						className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
 							isDark

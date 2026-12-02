@@ -577,7 +577,7 @@ export default function ServiceAndMaintenance() {
 							<span className={`rounded-full border px-2.5 py-1 text-[10px] ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300" : "border-slate-200 bg-slate-50 text-slate-600"}`}>{rows.length} records</span>
 						</div>
 					</div>
-					<button type="button" onClick={() => refetch()} aria-label="Refresh services" className={refreshButtonClass(isDark)}>
+					<button type="button" onClick={() => window.location.reload()} aria-label="Refresh services" className={refreshButtonClass(isDark)}>
 						<RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
 					</button>
 				</section>

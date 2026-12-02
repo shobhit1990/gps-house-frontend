@@ -51,15 +51,33 @@ export function AddPayment({
 		};
 	};
 
-	const [form, setForm] = useState<PaymentFormState>(seededForm);
+	const [form, setForm] = useState<PaymentFormState>(() =>
+		initialValues ? formFromPayment(initialValues, transporterMaster, vehicleMaster) : seededForm(),
+	);
 	const [formError, setFormError] = useState("");
 
 	const isVehicleType = form.type === PaymentDetailsType.VEHICLE;
 
 	const vehicleOptions = useMemo(() => {
-		if (!form.transporter) return [];
-		return vehicleMaster.filter((item) => item.transporterId === form.transporter);
-	}, [form.transporter, vehicleMaster]);
+		const filtered = form.transporter
+			? vehicleMaster.filter((item) => item.transporterId === form.transporter)
+			: [];
+		if (!form.vehicle || filtered.some((item) => item.id === form.vehicle)) return filtered;
+		const current = vehicleMaster.find(
+			(item) => item.id === form.vehicle || item.externalId === form.vehicle,
+		);
+		if (current) return [current, ...filtered];
+		return [{ id: form.vehicle, name: initialValues?.vehicleName || form.vehicle }, ...filtered];
+	}, [form.transporter, form.vehicle, initialValues?.vehicleName, vehicleMaster]);
+
+	const transporterOptions = useMemo(() => {
+		const options = transporterMaster.map((item) => ({ value: item.id, label: item.name }));
+		if (!form.transporter || options.some((item) => item.value === form.transporter)) return options;
+		return [
+			{ value: form.transporter, label: initialValues?.transporterName || form.transporter },
+			...options,
+		];
+	}, [form.transporter, initialValues?.transporterName, transporterMaster]);
 
 	const update = <K extends keyof PaymentFormState>(key: K, value: PaymentFormState[K]) => {
 		setForm((current) => {
@@ -100,12 +118,6 @@ export function AddPayment({
 		hydrate();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [seedTransporterId, transporterMaster]);
-
-	useEffect(() => {
-		if (!form.vehicle) return;
-		if (vehicleOptions.some((item) => item.id === form.vehicle)) return;
-		setForm((current) => ({ ...current, vehicle: "" }));
-	}, [form.vehicle, vehicleOptions]);
 
 	const inputClass = `h-9 w-full rounded-md border px-3 text-[12px] outline-none transition focus:ring-2 ${
 		isDark
@@ -212,7 +224,7 @@ export function AddPayment({
 							selectControl(
 								"transporter",
 								transportersLoading ? "Loading..." : "Select Transporter",
-								transporterMaster.map((item) => ({ value: item.id, label: item.name })),
+								transporterOptions,
 								transportersLoading,
 							),
 							true,
@@ -306,14 +318,6 @@ export function AddPayment({
 				</div>
 
 				<footer className={`flex shrink-0 flex-col-reverse items-stretch gap-2 border-t px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-5 ${isDark ? "border-white/[0.08] bg-[#08142e]/70" : "border-slate-200 bg-white"}`}>
-					<button
-						type="button"
-						onClick={() => hydrate(initialValues)}
-						disabled={isSaving}
-						className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition disabled:opacity-50 ${isDark ? "border-violet-300/20 bg-violet-300/[0.10] text-violet-100 hover:bg-violet-300/[0.16]" : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"}`}
-					>
-						Reset
-					</button>
 					<button
 						type="submit"
 						disabled={isSaving}

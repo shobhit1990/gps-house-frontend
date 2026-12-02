@@ -13,6 +13,7 @@ import { AddPayment, type PaymentFormValues } from "@/components/Payment/AddPaym
 import { AddTransporterDialog } from "@/components/Transporter/AddTransporterDialog";
 import { ChangeTransporterClientDialog } from "@/components/Transporter/ChangeTransporterClientDialog";
 import { useAuth } from "@/contexts/AuthContext";
+import { mergePaymentDetails } from "@/components/Payment/paymentFormHelpers";
 import { paymentTermLabel } from "@/enums/PaymentTerm";
 import { Status, statusLabel } from "@/enums/Status";
 import type { PaymentDetails } from "@/interfaces/PaymentDetails";
@@ -354,7 +355,7 @@ export default function Transporter() {
 		setEditingPayment(fromList);
 		try {
 			const payment = await loadPaymentDetails(row.paymentId).unwrap();
-			setEditingPayment(payment);
+			setEditingPayment((current) => mergePaymentDetails(current ?? payment, payment));
 		} catch (error) {
 			console.error("Failed to refresh payment details by id.", error);
 			if (!fromList) {
@@ -593,7 +594,7 @@ export default function Transporter() {
 							<span className={`rounded-full border px-2.5 py-1 text-[10px] ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300" : "border-slate-200 bg-slate-50 text-slate-600"}`}>{rows.length} records</span>
 						</div>
 					</div>
-					<button type="button" onClick={() => refetch()} disabled={isFetching} aria-label="Refresh transporters" className={`flex h-9 w-9 items-center justify-center rounded-lg border disabled:opacity-60 ${isDark ? "border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
+					<button type="button" onClick={() => void refetch()} aria-label="Refresh transporters" className={`flex h-9 w-9 items-center justify-center rounded-lg border disabled:opacity-60 ${isDark ? "border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
 						<RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
 					</button>
 				</section>

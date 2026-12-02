@@ -190,7 +190,6 @@ export default function Contact() {
 					<button
 						type="button"
 						onClick={() => void refetch()}
-						disabled={isFetching}
 						aria-label="Refresh contacts"
 						className={`flex h-9 w-9 items-center justify-center rounded-lg border disabled:opacity-60 ${isDark ? "border-white/[0.08] bg-white/[0.03] text-slate-400 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
 					>

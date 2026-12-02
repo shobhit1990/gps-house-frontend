@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
-import { ChevronDown, Loader2, X } from "lucide-react";
+import { ChevronDown, Eye, EyeOff, Loader2, X } from "lucide-react";
 import { Status } from "@/enums/Status";
 import type { Technician } from "@/interfaces/Technician";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
@@ -92,6 +92,8 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 		technician ? valuesFromTechnician(technician) : emptyValues(),
 	);
 	const [formError, setFormError] = useState("");
+	const [showPassword, setShowPassword] = useState(false);
+	const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 	const { data: timezones = [], isLoading: timezonesLoading } = useGetTimezonesQuery();
 	const { data: clients = [], isLoading: clientsLoading } = useGetClientMasterQuery();
 	const [loadTechnician, { isFetching: loadingTechnician }] = useLazyGetTechnicianByIdQuery();
@@ -309,27 +311,47 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 						)}
 						{field(
 							"Password",
-							<input
-								required={!isEditMode}
-								type="password"
-								value={values.password}
-								placeholder={isEditMode ? "Leave blank to keep current" : "Password"}
-								onChange={(event) => update("password", event.target.value)}
-								className={inputClass}
-							/>,
+							<span className="relative block">
+								<input
+									required={!isEditMode}
+									type={showPassword ? "text" : "password"}
+									value={values.password}
+									placeholder={isEditMode ? "Leave blank to keep current" : "Password"}
+									onChange={(event) => update("password", event.target.value)}
+									className={`${inputClass} pr-10`}
+								/>
+								<button
+									type="button"
+									onClick={() => setShowPassword((visible) => !visible)}
+									aria-label={showPassword ? "Hide password" : "Show password"}
+									className={`absolute inset-y-0 right-0 flex w-10 items-center justify-center ${isDark ? "text-slate-400 hover:text-cyan-100" : "text-slate-500 hover:text-cyan-700"}`}
+								>
+									{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+								</button>
+							</span>,
 							!isEditMode,
 							isEditMode,
 						)}
 						{field(
 							"Confirm Password",
-							<input
-								required={!isEditMode || Boolean(values.password)}
-								type="password"
-								value={values.confirmPassword}
-								placeholder="Confirm Password"
-								onChange={(event) => update("confirmPassword", event.target.value)}
-								className={inputClass}
-							/>,
+							<span className="relative block">
+								<input
+									required={!isEditMode || Boolean(values.password)}
+									type={showConfirmPassword ? "text" : "password"}
+									value={values.confirmPassword}
+									placeholder="Confirm Password"
+									onChange={(event) => update("confirmPassword", event.target.value)}
+									className={`${inputClass} pr-10`}
+								/>
+								<button
+									type="button"
+									onClick={() => setShowConfirmPassword((visible) => !visible)}
+									aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+									className={`absolute inset-y-0 right-0 flex w-10 items-center justify-center ${isDark ? "text-slate-400 hover:text-cyan-100" : "text-slate-500 hover:text-cyan-700"}`}
+								>
+									{showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+								</button>
+							</span>,
 							!isEditMode,
 							isEditMode,
 						)}
@@ -452,6 +474,8 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 						onClick={() => {
 							setValues(technician ? valuesFromTechnician(technician) : emptyValues());
 							setFormError("");
+							setShowPassword(false);
+							setShowConfirmPassword(false);
 						}}
 						className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition ${
 							isDark
