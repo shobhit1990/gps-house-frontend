@@ -12,6 +12,7 @@ import { addVehicleFields, type VehicleFieldConfig } from "@/interfaces/AddVehic
 import { addDeviceFields } from "@/interfaces/AddDeviceFields";
 import type { Device } from "@/interfaces/AddDevice";
 import type { Transporter } from "@/interfaces/Transporter";
+import { masterOptionValue, resolveMasterSelect } from "@/lib/masterRef";
 import { useGetClientMasterQuery, useGetLanguagesQuery, useGetTimezonesQuery, useGetTransporterMasterQuery } from "@/store/services/api/Master";
 import { useLazyGetTransporterByIdQuery, useUpdateTransporterMutation } from "@/store/services/api/Transporter";
 import { useCreateVehicleMutation, useLazyGetVehicleByIdQuery, useUpdateVehicleMutation } from "@/store/services/api/Vehicle";
@@ -372,7 +373,7 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
         () =>
             languages.length > 0
                 ? languages.map((item) => ({
-                    value: String(item.externalId ?? item.id ?? item.language),
+                    value: masterOptionValue(item, item.language),
                     label: item.language,
                 }))
                 : fallbackLanguages.map((language) => ({ value: language, label: language })),
@@ -383,17 +384,18 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
         () => Object.fromEntries(languageOptions.map((item) => [item.value, item.label])),
         [languageOptions],
     );
-    const resolveLanguageValue = (value?: string) =>
-        languageOptions.find((option) => option.value === value || option.label === value)?.value
-        ?? languageOptions[0]?.value
-        ?? "";
+    const resolveLanguageValue = (value?: unknown) =>
+        resolveMasterSelect(
+            value,
+            languages.map((item) => ({ id: item.id, externalId: item.externalId, label: item.language })),
+        ) || (typeof value === "string" ? value : languageOptions[0]?.value ?? "");
     const timezoneOptions = useMemo(
         () =>
             timezones.length > 0
                 ? timezones
                     .filter((item) => item.timezone)
                     .map((item) => ({
-                        value: String(item.externalId ?? item.id ?? item.timezone),
+                        value: masterOptionValue(item, item.timezone ?? ""),
                         label: item.timezone ?? "",
                     }))
                 : fallbackTimezones.map((timezone) => ({ value: timezone, label: timezone })),
@@ -404,10 +406,11 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
         () => Object.fromEntries(timezoneOptions.map((item) => [item.value, item.label])),
         [timezoneOptions],
     );
-    const resolveTimezoneValue = (value?: string) =>
-        timezoneOptions.find((option) => option.value === value || option.label === value)?.value
-        ?? timezoneOptions[0]?.value
-        ?? "";
+    const resolveTimezoneValue = (value?: unknown) =>
+        resolveMasterSelect(
+            value,
+            timezones.map((item) => ({ id: item.id, externalId: item.externalId, label: item.timezone ?? "" })),
+        ) || (typeof value === "string" ? value : timezoneOptions[0]?.value ?? "");
     const fieldsByTabWithMaster = useMemo(() => {
         const transporterFields = fieldsByTab.Transporter.map((field) => {
             if (field.name === "language") {
@@ -501,7 +504,7 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
             accessLanguage: resolveLanguageValue(current.accessLanguage),
             accessTimezone: resolveTimezoneValue(current.accessTimezone),
         }));
-    }, [languageOptions, timezoneOptions]);
+    }, [languages, timezones, languageOptions, timezoneOptions]);
 
     useEffect(() => {
         if (!vehicleId) return;

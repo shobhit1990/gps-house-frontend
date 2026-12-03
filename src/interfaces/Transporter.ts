@@ -31,6 +31,8 @@ export type UpdateTransporterRequest = Partial<CreateTransporterRequest>;
 export interface Transporter extends Omit<CreateTransporterRequest, "password" | "confirmPassword"> {
   id: string | number;
   externalId: string;
+  timezoneName?: string;
+  languageName?: string;
   password?: string;
   suspended?: boolean;
   inactiveDate?: string;

@@ -17,6 +17,8 @@ type VehicleMapProps = {
   focusZoom?: number;
   showPopup?: boolean;
   lockFitOnSelect?: boolean;
+  /** Defaults to dark so existing callers keep their current look. */
+  isDark?: boolean;
   /** Historical path to draw on the map. */
   routePath?: RoutePoint[] | null;
   /** Selected geofence drawn when map visibility is enabled. */
@@ -81,12 +83,12 @@ function FitVehicles({
     if (hasRoute) return;
     const mappable = vehicles.filter(hasValidCoords);
     if (lockFitOnSelect && selectedVehicleSn != null) return;
-    if (mappable.length === 0 && !geofenceShape) return;
+    if (mappable.length === 0) return;
 
-    const bounds = mappable.length
-      ? L.latLngBounds(mappable.map((vehicle) => [vehicle.lat, vehicle.lng] as RoutePoint))
-      : boundsFromShape(geofenceShape as DrawnShape);
-    if (mappable.length > 0 && geofenceShape) bounds.extend(boundsFromShape(geofenceShape));
+    const bounds = L.latLngBounds(
+      mappable.map((vehicle) => [vehicle.lat, vehicle.lng] as RoutePoint),
+    );
+    if (geofenceShape) bounds.extend(boundsFromShape(geofenceShape));
     map.fitBounds(bounds.pad(0.35));
   }, [map, vehicles, selectedVehicleSn, lockFitOnSelect, hasRoute, geofenceShape]);
 
@@ -158,11 +160,15 @@ export function VehicleMap({
   focusZoom = 9,
   showPopup = false,
   lockFitOnSelect = false,
+  isDark = true,
   routePath = null,
   geofence = null,
 }: VehicleMapProps) {
   const mappableVehicles = vehicles.filter(hasValidCoords);
-  const geofenceShape = useMemo(() => shapeFromInitial(geofence ?? undefined), [geofence]);
+  const geofenceShape = useMemo(
+    () => (mappableVehicles.length > 0 ? shapeFromInitial(geofence ?? undefined) : null),
+    [geofence, mappableVehicles.length],
+  );
   const selected = vehicles.find((vehicle) => vehicle.sn === selectedVehicleSn) ?? null;
   const validRoutePath = (routePath ?? []).filter(isValidRoutePoint);
   const hasRoute = validRoutePath.length > 0;
@@ -235,38 +241,52 @@ export function VehicleMap({
 
       {showPopup && selected && (
         <div className="pointer-events-none absolute left-1/2 top-[42%] z-[1100] w-[min(168px,52vw)] -translate-x-1/2 -translate-y-full">
-          <div className="rounded-xl border border-white/20 bg-[#07142f]/95 px-2.5 py-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.4)] backdrop-blur-xl">
-            <p className="truncate text-[10px] font-semibold text-white">{selected.vehicle}</p>
-            <p className="mt-0.5 line-clamp-1 text-[8px] leading-snug text-slate-300">
+          <div className={`rounded-xl border px-2.5 py-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.4)] backdrop-blur-xl ${
+            isDark
+              ? "border-white/20 bg-[#07142f]/95"
+              : "border-slate-200 bg-white/95 shadow-[0_12px_28px_rgba(15,23,42,0.14)]"
+          }`}>
+            <p className={`truncate text-[10px] font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>{selected.vehicle}</p>
+            <p className={`mt-0.5 line-clamp-1 text-[8px] leading-snug ${isDark ? "text-slate-300" : "text-slate-500"}`}>
               {selected.address}
             </p>
-            <div className="mt-1 flex items-center justify-between gap-1.5 text-[8px] text-slate-400">
+            <div className={`mt-1 flex items-center justify-between gap-1.5 text-[8px] ${isDark ? "text-slate-400" : "text-slate-500"}`}>
               <span className="truncate">{selected.updatedAt}</span>
               <span
                 className={
                   selected.ignition
-                    ? "shrink-0 font-medium text-emerald-300"
-                    : "shrink-0 font-medium text-rose-300"
+                    ? `shrink-0 font-medium ${isDark ? "text-emerald-300" : "text-emerald-600"}`
+                    : `shrink-0 font-medium ${isDark ? "text-rose-300" : "text-rose-600"}`
                 }
               >
                 Ign {selected.ignition ? "on" : "off"}
               </span>
             </div>
           </div>
-          <div className="mx-auto h-2.5 w-2.5 -translate-y-1 rotate-45 border-b border-r border-white/20 bg-[#07142f]/95" />
+          <div className={`mx-auto h-2.5 w-2.5 -translate-y-1 rotate-45 border-b border-r ${
+            isDark ? "border-white/20 bg-[#07142f]/95" : "border-slate-200 bg-white/95"
+          }`} />
         </div>
       )}
 
       <button
         type="button"
-        className="absolute right-3 top-3 z-[500] flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-[#07142f]/90 text-cyan-100 shadow-lg backdrop-blur-md transition hover:border-cyan-200/40 hover:bg-[#10234a]"
+        className={`absolute right-3 top-3 z-[500] flex h-9 w-9 items-center justify-center rounded-xl border shadow-lg backdrop-blur-md transition ${
+          isDark
+            ? "border-white/20 bg-[#07142f]/90 text-cyan-100 hover:border-cyan-200/40 hover:bg-[#10234a]"
+            : "border-slate-200 bg-white/95 text-cyan-700 hover:border-cyan-200 hover:bg-cyan-50"
+        }`}
         aria-label="Map settings"
       >
         <Layers3 className="h-4 w-4" />
       </button>
       <button
         type="button"
-        className="absolute right-3 top-[54px] z-[500] flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-[#07142f]/90 text-cyan-100 shadow-lg backdrop-blur-md transition hover:border-cyan-200/40 hover:bg-[#10234a]"
+        className={`absolute right-3 top-[54px] z-[500] flex h-9 w-9 items-center justify-center rounded-xl border shadow-lg backdrop-blur-md transition ${
+          isDark
+            ? "border-white/20 bg-[#07142f]/90 text-cyan-100 hover:border-cyan-200/40 hover:bg-[#10234a]"
+            : "border-slate-200 bg-white/95 text-cyan-700 hover:border-cyan-200 hover:bg-cyan-50"
+        }`}
         aria-label="Center map"
       >
         <LocateFixed className="h-4 w-4" />

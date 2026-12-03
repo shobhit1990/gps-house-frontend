@@ -96,11 +96,12 @@ export default function DashboardPage() {
   const [showFilterDialog, setShowFilterDialog] = useState(false);
   const [filterValues, setFilterValues] = useState<DashboardFilterValues | null>(null);
   const [enableGeofenceOnMap, setEnableGeofenceOnMap] = useState(false);
-  const selectedGeofenceId = enableGeofenceOnMap ? filterValues?.geofenceId || "" : "";
+  const vehicles = filteredApiVehicles ?? liveVehicles;
+  const selectedGeofenceId =
+    enableGeofenceOnMap && vehicles.length > 0 ? filterValues?.geofenceId || "" : "";
   const { data: selectedGeofence } = useGetGeofenceByIdQuery(selectedGeofenceId, {
     skip: !selectedGeofenceId,
   });
-  const vehicles = filteredApiVehicles ?? liveVehicles;
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<VehicleFilter>("all");
   const [selectedVehicleSn, setSelectedVehicleSn] = useState<number | null>(null);
@@ -186,13 +187,13 @@ export default function DashboardPage() {
   return (
     <div
       className={`relative min-h-screen overflow-x-hidden font-sans ${
-        isDark ? "bg-[#03091c] text-white" : "bg-white text-slate-900"
+        isDark ? "bg-[#03091c] text-white" : "bg-slate-50 text-slate-900"
       }`}
     >
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -left-52 -top-56 h-[620px] w-[620px] rounded-full bg-violet-700/[0.14] blur-[160px]" />
-        <div className="absolute right-[-200px] top-[10%] h-[600px] w-[600px] rounded-full bg-cyan-500/[0.10] blur-[170px]" />
-        <div className="absolute bottom-[-300px] left-[30%] h-[500px] w-[700px] rounded-full bg-blue-700/[0.08] blur-[180px]" />
+        <div className={`absolute -left-52 -top-56 h-[620px] w-[620px] rounded-full blur-[160px] ${isDark ? "bg-violet-700/[0.14]" : "bg-violet-500/[0.06]"}`} />
+        <div className={`absolute right-[-200px] top-[10%] h-[600px] w-[600px] rounded-full blur-[170px] ${isDark ? "bg-cyan-500/[0.10]" : "bg-cyan-400/[0.07]"}`} />
+        <div className={`absolute bottom-[-300px] left-[30%] h-[500px] w-[700px] rounded-full blur-[180px] ${isDark ? "bg-blue-700/[0.08]" : "bg-blue-500/[0.05]"}`} />
       </div>
 
       <Sidebar onLogout={logout} />
@@ -213,8 +214,12 @@ export default function DashboardPage() {
                 History Tracking
               </button>
             </div>
-            <div className="flex w-fit items-center gap-2 rounded-xl border border-white/[0.08] bg-[#08142e]/70 px-3 py-2 text-[11px] text-slate-300 shadow-[0_10px_30px_rgba(0,0,0,0.12)]">
-              <Clock3 className="h-3.5 w-3.5 text-violet-200" />
+            <div className={`flex w-fit items-center gap-2 rounded-xl border px-3 py-2 text-[11px] shadow-[0_10px_30px_rgba(0,0,0,0.12)] ${
+              isDark
+                ? "border-white/[0.08] bg-[#08142e]/70 text-slate-300"
+                : "border-slate-200 bg-white/90 text-slate-600 shadow-[0_10px_30px_rgba(15,23,42,0.06)]"
+            }`}>
+              <Clock3 className={`h-3.5 w-3.5 ${isDark ? "text-violet-200" : "text-violet-600"}`} />
               <span>
                 {new Date().toLocaleDateString(undefined, {
                   day: "2-digit",
@@ -353,11 +358,15 @@ export default function DashboardPage() {
             </div>
 
             <div className="grid min-w-0 xl:grid-cols-[minmax(0,1fr)_minmax(350px,0.62fr)]">
-              <div id="fleet" className="min-w-0 border-b border-white/[0.07] xl:border-b-0 xl:border-r xl:border-white/[0.07]">
+              <div id="fleet" className={`min-w-0 border-b xl:border-b-0 xl:border-r ${isDark ? "border-white/[0.07]" : "border-slate-200"}`}>
                 <div className="app-table-scroll">
                   <table className="w-full min-w-[1900px] border-collapse text-left">
                     <thead>
-                      <tr className="border-b border-white/[0.07] bg-white/[0.025] text-[9px] font-semibold uppercase tracking-[0.14em] text-black-500">
+                      <tr className={`border-b text-[9px] font-semibold uppercase tracking-[0.14em] ${
+                        isDark
+                          ? "border-white/[0.07] bg-white/[0.025] text-slate-400"
+                          : "border-slate-200 bg-slate-50 text-slate-500"
+                      }`}>
                         <th className="px-4 py-3.5 font-medium sm:px-5">Vehicle</th>
                         <th className="px-3 py-3.5 font-medium">Branch</th>
                         <th className="px-3 py-3.5 font-medium">Last known location</th>
@@ -393,10 +402,16 @@ export default function DashboardPage() {
                             key={vehicle.id ?? vehicle.sn}
                             onClick={() => selectVehicle(vehicle.sn)}
                             aria-selected={isSelected}
-                            className={`group cursor-pointer border-b border-white/[0.055] transition last:border-0 ${
+                            className={`group cursor-pointer border-b transition last:border-0 ${
+                              isDark ? "border-white/[0.055]" : "border-slate-100"
+                            } ${
                               isSelected
-                                ? "bg-gradient-to-r from-cyan-300/[0.085] via-cyan-300/[0.035] to-violet-400/[0.035]"
-                                : "hover:bg-white/[0.035]"
+                                ? isDark
+                                  ? "bg-gradient-to-r from-cyan-300/[0.085] via-cyan-300/[0.035] to-violet-400/[0.035]"
+                                  : "bg-gradient-to-r from-cyan-50 via-cyan-50/60 to-violet-50"
+                                : isDark
+                                  ? "hover:bg-white/[0.035]"
+                                  : "hover:bg-slate-50"
                             }`}
                           >
                             <td className={`border-l-2 px-4 py-3.5 sm:px-5 ${isSelected ? "border-cyan-300" : "border-transparent"}`}>
@@ -408,52 +423,52 @@ export default function DashboardPage() {
                                   size="md"
                                 />
                                 <div>
-                                  <p className={`text-[11px] font-semibold ${isSelected ? "text-black-900" : "text-black-900"}`}>
+                                  <p className={`text-[11px] font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>
                                     {vehicle.vehicle}
                                   </p>
-                                  <p className="mt-1 text-[9px] capitalize text-black-900">
+                                  <p className={`mt-1 text-[9px] capitalize ${isDark ? "text-slate-400" : "text-slate-500"}`}>
                                     {typeLabel}
                                   </p>
                                 </div>
                               </div>
                             </td>
-                            <td className="px-3 py-3.5 text-[11px] text-black-300">
-                              {vehicle.branch || <span className="text-black-600">—</span>}
+                            <td className={`px-3 py-3.5 text-[11px] ${isDark ? "text-slate-300" : "text-slate-600"}`}>
+                              {vehicle.branch || <span className={isDark ? "text-slate-500" : "text-slate-400"}>—</span>}
                             </td>
                             <td className="max-w-[230px] px-3 py-3.5">
                               <div className="flex items-start gap-2">
-                                <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-cyan-200/65" />
-                                <span className="line-clamp-2 text-[10px] leading-[1.55] text-black-400">
+                                <MapPin className={`mt-0.5 h-3 w-3 shrink-0 ${isDark ? "text-cyan-200/65" : "text-cyan-600/70"}`} />
+                                <span className={`line-clamp-2 text-[10px] leading-[1.55] ${isDark ? "text-slate-400" : "text-slate-600"}`}>
                                   {vehicle.address}
                                 </span>
                               </div>
                             </td>
-                            <td className="px-3 py-3.5 text-[11px] text-black-400">{vehicle.poi}</td>
+                            <td className={`px-3 py-3.5 text-[11px] ${isDark ? "text-slate-400" : "text-slate-600"}`}>{vehicle.poi}</td>
                             <td className="px-4 py-3.5">
-                              <p className="text-[10px] text-black-300">{date}</p>
-                              <p className="mt-1 text-[9px] text-black-500">{time}</p>
+                              <p className={`text-[10px] ${isDark ? "text-slate-300" : "text-slate-700"}`}>{date}</p>
+                              <p className={`mt-1 text-[9px] ${isDark ? "text-slate-500" : "text-slate-500"}`}>{time}</p>
                             </td>
-                            <td className="px-3 py-3.5 text-[10px] text-black-300">{displayTelemetry(vehicle.parking)}</td>
-                            <td className="px-3 py-3.5 text-[10px] text-black-300">{displayTelemetry(vehicle.speedKmph)}</td>
-                            <td className="px-3 py-3.5 text-[10px] text-black-300">{displayTelemetry(vehicle.kmSinceAc)}</td>
-                            <td className="px-3 py-3.5 text-[10px] text-black-300">{displayTelemetry(vehicle.ac)}</td>
-                            <td className="px-3 py-3.5 text-[10px] text-black-300">{displayTelemetry(vehicle.btr)}</td>
-                            <td className="px-3 py-3.5 text-[10px] text-black-300">{displayTelemetry(vehicle.gsm)}</td>
-                            <td className="px-3 py-3.5 text-[10px] text-black-300">{displayTelemetry(vehicle.gps)}</td>
-                            <td className="px-3 py-3.5 text-[10px] text-black-300">{displayTelemetry(vehicle.lockStatus)}</td>
-                            <td className="px-3 py-3.5 text-[10px] text-black-300">{displayTelemetry(vehicle.iccid)}</td>
-                            <td className="px-3 py-3.5 text-[10px] text-black-300">{displayTelemetry(vehicle.driverName)}</td>
-                            <td className="px-3 py-3.5 text-[10px] text-black-300">{displayTelemetry(vehicle.socPercent)}</td>
-                            <td className="px-3 py-3.5 text-[10px] text-black-300">{displayTelemetry(vehicle.excPowerVolt)}</td>
-                            <td className="px-3 py-3.5 text-[10px] text-black-300">{displayTelemetry(vehicle.panic)}</td>
+                            <td className={`px-3 py-3.5 text-[10px] ${isDark ? "text-slate-400" : "text-slate-600"}`}>{displayTelemetry(vehicle.parking)}</td>
+                            <td className={`px-3 py-3.5 text-[10px] ${isDark ? "text-slate-400" : "text-slate-600"}`}>{displayTelemetry(vehicle.speedKmph)}</td>
+                            <td className={`px-3 py-3.5 text-[10px] ${isDark ? "text-slate-400" : "text-slate-600"}`}>{displayTelemetry(vehicle.kmSinceAc)}</td>
+                            <td className={`px-3 py-3.5 text-[10px] ${isDark ? "text-slate-400" : "text-slate-600"}`}>{displayTelemetry(vehicle.ac)}</td>
+                            <td className={`px-3 py-3.5 text-[10px] ${isDark ? "text-slate-400" : "text-slate-600"}`}>{displayTelemetry(vehicle.btr)}</td>
+                            <td className={`px-3 py-3.5 text-[10px] ${isDark ? "text-slate-400" : "text-slate-600"}`}>{displayTelemetry(vehicle.gsm)}</td>
+                            <td className={`px-3 py-3.5 text-[10px] ${isDark ? "text-slate-400" : "text-slate-600"}`}>{displayTelemetry(vehicle.gps)}</td>
+                            <td className={`px-3 py-3.5 text-[10px] ${isDark ? "text-slate-400" : "text-slate-600"}`}>{displayTelemetry(vehicle.lockStatus)}</td>
+                            <td className={`px-3 py-3.5 text-[10px] ${isDark ? "text-slate-400" : "text-slate-600"}`}>{displayTelemetry(vehicle.iccid)}</td>
+                            <td className={`px-3 py-3.5 text-[10px] ${isDark ? "text-slate-400" : "text-slate-600"}`}>{displayTelemetry(vehicle.driverName)}</td>
+                            <td className={`px-3 py-3.5 text-[10px] ${isDark ? "text-slate-400" : "text-slate-600"}`}>{displayTelemetry(vehicle.socPercent)}</td>
+                            <td className={`px-3 py-3.5 text-[10px] ${isDark ? "text-slate-400" : "text-slate-600"}`}>{displayTelemetry(vehicle.excPowerVolt)}</td>
+                            <td className={`px-3 py-3.5 text-[10px] ${isDark ? "text-slate-400" : "text-slate-600"}`}>{displayTelemetry(vehicle.panic)}</td>
                           </tr>
                         );
                       })}
                       {filteredVehicles.length === 0 && (
                         <tr>
                           <td colSpan={18} className="px-5 py-16 text-center">
-                            <Search className="mx-auto h-5 w-5 text-slate-600" />
-                            <p className="mt-3 text-sm font-medium text-slate-300">
+                            <Search className={`mx-auto h-5 w-5 ${isDark ? "text-slate-600" : "text-slate-400"}`} />
+                            <p className={`mt-3 text-sm font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>
                               {isLoading ? "Loading vehicles…" : isError ? "Could not load live tracking" : "No vehicles found"}
                             </p>
                             <p className="mt-1 text-xs text-slate-500">
@@ -465,9 +480,11 @@ export default function DashboardPage() {
                     </tbody>
                   </table>
                 </div>
-                <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] px-4 py-3 text-[10px] text-slate-500 sm:px-5">
+                <div className={`flex items-center justify-between gap-2 border-t px-4 py-3 text-[10px] text-slate-500 sm:px-5 ${
+                  isDark ? "border-white/[0.06]" : "border-slate-200"
+                }`}>
                   <span>
-                    Showing <span className="font-medium text-slate-300">{filteredVehicles.length}</span> of {vehicles.length}
+                    Showing <span className={`font-medium ${isDark ? "text-slate-300" : "text-slate-800"}`}>{filteredVehicles.length}</span> of {vehicles.length}
                   </span>
                   <span className="flex items-center gap-1.5">
                     <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />
@@ -476,18 +493,26 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              <section id="map" aria-label="Vehicle map" className="min-w-0 bg-[#071229]/45">
-                <div className="flex items-center justify-between border-b border-white/[0.07] bg-gradient-to-r from-violet-400/[0.06] to-transparent px-4 py-3.5 sm:px-5">
+              <section id="map" aria-label="Vehicle map" className={`min-w-0 ${isDark ? "bg-[#071229]/45" : "bg-slate-50/80"}`}>
+                <div className={`flex items-center justify-between border-b px-4 py-3.5 sm:px-5 ${
+                  isDark
+                    ? "border-white/[0.07] bg-gradient-to-r from-violet-400/[0.06] to-transparent"
+                    : "border-slate-200 bg-gradient-to-r from-cyan-50 to-violet-50/60"
+                }`}>
                   <div>
                     <div className="flex items-center gap-2">
-                      <MapPin className="h-3.5 w-3.5 text-cyan-200" />
-                      <h2 className="text-xs font-semibold text-white">Fleet map</h2>
-                      <span className="rounded-full border border-cyan-300/15 bg-cyan-300/[0.08] px-2 py-0.5 text-[9px] text-cyan-100">
+                      <MapPin className={`h-3.5 w-3.5 ${isDark ? "text-cyan-200" : "text-cyan-600"}`} />
+                      <h2 className={`text-xs font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>Fleet map</h2>
+                      <span className={`rounded-full border px-2 py-0.5 text-[9px] ${
+                        isDark
+                          ? "border-cyan-300/15 bg-cyan-300/[0.08] text-cyan-100"
+                          : "border-cyan-200 bg-cyan-50 text-cyan-700"
+                      }`}>
                         {mappedVehicles.length} locations
                       </span>
                     </div>
-                    <p className="mt-1 pl-5 text-[10px] text-slate-500">
-                      {enableGeofenceOnMap
+                    <p className={`mt-1 pl-5 text-[10px] ${isDark ? "text-slate-500" : "text-slate-600"}`}>
+                      {enableGeofenceOnMap && mappedVehicles.length > 0
                         ? selectedGeofence?.name || "Geofence visibility enabled"
                         : "Lucknow & surrounding region"}
                     </p>
@@ -495,7 +520,11 @@ export default function DashboardPage() {
                   <button
                     type="button"
                     aria-label="Map settings"
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.035] text-slate-400 transition hover:border-violet-300/20 hover:bg-violet-300/[0.08] hover:text-violet-100"
+                    className={`flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+                      isDark
+                        ? "border-white/[0.08] bg-white/[0.035] text-slate-400 hover:border-violet-300/20 hover:bg-violet-300/[0.08] hover:text-violet-100"
+                        : "border-slate-200 bg-white text-slate-500 hover:border-cyan-200 hover:bg-cyan-50 hover:text-cyan-700"
+                    }`}
                   >
                     <Settings2 className="h-3.5 w-3.5" />
                   </button>
@@ -508,7 +537,8 @@ export default function DashboardPage() {
                     focusZoom={16}
                     showPopup={Boolean(selectedVehicle)}
                     lockFitOnSelect
-                    geofence={enableGeofenceOnMap ? selectedGeofence : null}
+                    isDark={isDark}
+                    geofence={enableGeofenceOnMap && mappedVehicles.length > 0 ? selectedGeofence : null}
                   />
                 </div>
               </section>

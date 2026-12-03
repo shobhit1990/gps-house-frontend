@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { ChevronDown, Eye, EyeOff, Info, Loader2, X } from "lucide-react";
@@ -9,6 +9,7 @@ import type { User } from "@/interfaces/User";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { digitsOnly, isValidPhone, PHONE_MAX_LENGTH, phoneErrorMessage } from "@/lib/formValidation";
 import { useCreateGroupMutation, useGetGroupsQuery } from "@/store/services/api/Group";
+import { masterOptionValue, resolveMasterSelect } from "@/lib/masterRef";
 import { useGetTimezonesQuery, useGetTransporterMasterQuery, useGetVehicleMasterQuery } from "@/store/services/api/Master";
 import {
 	useCreateUserMutation,
@@ -73,7 +74,7 @@ const valuesFromUser = (user: User): UserFormValues => ({
 	confirmPassword: "",
 	contactPerson: user.contactPersonName ?? "",
 	group: user.group ?? "",
-	timezone: user.timezone ?? "",
+	timezone: user.timezoneName || user.timezone || "",
 	company: user.companyName ?? "",
 	companyAddress: user.companyAddress ?? "",
 	phone: digitsOnly(String(user.phone ?? ""), PHONE_MAX_LENGTH),
@@ -98,12 +99,16 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 	const { data: timezoneMaster = [], isLoading: timezonesLoading } = useGetTimezonesQuery();
 	const { data: vehicles = [], isLoading: vehiclesLoading } = useGetVehicleMasterQuery();
 	const { data: transporters = [], isLoading: transportersLoading } = useGetTransporterMasterQuery();
-	const timezones = timezoneMaster
-		.map((timezone) => ({
-			value: String(timezone.id ?? timezone.externalId ?? ""),
-			label: timezone.timezone ?? "",
-		}))
-		.filter((timezone) => timezone.value && timezone.label);
+	const timezones = useMemo(
+		() =>
+			timezoneMaster
+				.map((timezone) => ({
+					value: masterOptionValue(timezone, timezone.timezone ?? ""),
+					label: timezone.timezone ?? "",
+				}))
+				.filter((timezone) => timezone.value && timezone.label),
+		[timezoneMaster],
+	);
 	const [loadUser, { isFetching: loadingUser }] = useLazyGetUserByIdQuery();
 	const [createGroup, { isLoading: creatingGroup }] = useCreateGroupMutation();
 	const [createUser, { isLoading: creatingUser }] = useCreateUserMutation();
@@ -137,6 +142,19 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 			cancelled = true;
 		};
 	}, [user, loadUser]);
+
+	useEffect(() => {
+		const resolved = resolveMasterSelect(
+			values.timezone,
+			timezoneMaster.map((timezone) => ({
+				id: timezone.id,
+				externalId: timezone.externalId,
+				label: timezone.timezone ?? "",
+			})),
+		);
+		if (!resolved || resolved === values.timezone) return;
+		setValues((current) => (current.timezone === values.timezone ? { ...current, timezone: resolved } : current));
+	}, [timezoneMaster, values.timezone]);
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {

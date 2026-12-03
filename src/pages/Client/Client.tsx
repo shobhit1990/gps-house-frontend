@@ -13,8 +13,9 @@ import { UserType } from "@/enums/UserType";
 import type { Client as ClientEntity } from "@/interfaces/Client";
 import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { indexMasterNames, masterLabel } from "@/lib/masterRef";
 import { useDeleteClientMutation, useGetClientsQuery, useUpdateClientMutation } from "@/store/services/api/Client";
-import { useGetOwnerMasterQuery } from "@/store/services/api/Master";
+import { useGetLanguagesQuery, useGetOwnerMasterQuery, useGetTimezonesQuery } from "@/store/services/api/Master";
 
 type ClientRecord = {
 	id: string;
@@ -72,8 +73,8 @@ const toRecord = (client: ClientEntity): ClientRecord => ({
 	inactiveDate: client.inactiveDate?.slice(0, 10) ?? "",
 	email: client.email ?? "",
 	company: client.companyName ?? "",
-	language: client.language ?? "",
-	timezone: client.timezone ?? "",
+	language: client.languageName || client.language || "",
+	timezone: client.timezoneName || client.timezone || "",
 	owner: client.owner_name ?? "",
 	password: client.password ?? "",
 	suspended: Boolean(client.suspended),
@@ -114,6 +115,8 @@ export default function Client() {
 	const [updateClient, { isLoading: isUpdatingStatus }] = useUpdateClientMutation();
 	const [deleteClient, { isLoading: isDeleting }] = useDeleteClientMutation();
 	const { data: ownerMaster = [] } = useGetOwnerMasterQuery();
+	const { data: languages = [] } = useGetLanguagesQuery();
+	const { data: timezones = [] } = useGetTimezonesQuery();
 	const ownerNameByRef = useMemo(() => {
 		const map = new Map<string, string>();
 		for (const owner of ownerMaster) {
@@ -127,6 +130,28 @@ export default function Client() {
 		}
 		return map;
 	}, [ownerMaster]);
+	const languageNames = useMemo(
+		() =>
+			indexMasterNames(
+				languages.map((language) => ({
+					id: language.id,
+					externalId: language.externalId,
+					label: language.language,
+				})),
+			),
+		[languages],
+	);
+	const timezoneNames = useMemo(
+		() =>
+			indexMasterNames(
+				timezones.map((timezone) => ({
+					id: timezone.id,
+					externalId: timezone.externalId,
+					label: timezone.timezone ?? "",
+				})),
+			),
+		[timezones],
+	);
 	const rows = useMemo(
 		() =>
 			clients.map((client) => {
@@ -135,9 +160,11 @@ export default function Client() {
 				return {
 					...record,
 					owner: ownerRef ? ownerNameByRef.get(ownerRef) ?? ownerRef : "",
+					language: masterLabel(client.language ?? "", client.languageName, languageNames),
+					timezone: masterLabel(client.timezone ?? "", client.timezoneName, timezoneNames),
 				};
 			}),
-		[clients, ownerNameByRef],
+		[clients, ownerNameByRef, languageNames, timezoneNames],
 	);
 	const [status, setStatus] = useState<StatusFilter>(StatusFilter.ALL);
 	const columnVisibilityRef = useRef<HTMLDetailsElement>(null);

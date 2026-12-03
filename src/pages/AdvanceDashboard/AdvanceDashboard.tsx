@@ -417,11 +417,12 @@ export default function AdvanceDashboard() {
   const [showFilterDialog, setShowFilterDialog] = useState(false);
   const [filterValues, setFilterValues] = useState<DashboardFilterValues | null>(null);
   const [enableGeofenceOnMap, setEnableGeofenceOnMap] = useState(false);
-  const selectedGeofenceId = enableGeofenceOnMap ? filterValues?.geofenceId || "" : "";
+  const vehicles = filteredApiVehicles ?? liveVehicles;
+  const selectedGeofenceId =
+    enableGeofenceOnMap && vehicles.length > 0 ? filterValues?.geofenceId || "" : "";
   const { data: selectedGeofence } = useGetGeofenceByIdQuery(selectedGeofenceId, {
     skip: !selectedGeofenceId,
   });
-  const vehicles = filteredApiVehicles ?? liveVehicles;
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -816,10 +817,10 @@ export default function AdvanceDashboard() {
                 focusZoom={16}
                 showPopup={Boolean(selectedVehicle)}
                 lockFitOnSelect
-                geofence={enableGeofenceOnMap ? selectedGeofence : null}
+                geofence={enableGeofenceOnMap && filteredVehicles.length > 0 ? selectedGeofence : null}
               />
 
-              {enableGeofenceOnMap && (
+              {enableGeofenceOnMap && filteredVehicles.length > 0 && (
                 <div
                   className={`absolute right-3 top-3 z-[1100] rounded-full border px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] ${
                     isDark

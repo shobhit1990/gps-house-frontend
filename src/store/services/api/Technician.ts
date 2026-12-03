@@ -1,13 +1,23 @@
 import { api } from "../api";
 import type { Technician, CreateTechnicianRequest, UpdateTechnicianRequest } from "@/interfaces/Technician";
+import { refId, timezoneLabel } from "@/lib/masterRef";
 import { unwrapList, unwrapResponse, type ApiEnvelope } from "../utils/unwrapResponse";
 
-type TechnicianApiRecord = Omit<Technician, "externalId"> & { externalId?: string };
+type TechnicianApiRecord = Omit<Technician, "externalId" | "timezone"> & {
+  externalId?: string;
+  timezone?: unknown;
+};
 
-const normalizeTechnician = (record: TechnicianApiRecord): Technician => ({
-  ...record,
-  externalId: String(record?.externalId ?? record?.id ?? ""),
-});
+const normalizeTechnician = (record: TechnicianApiRecord): Technician => {
+  const timezoneId = refId(record.timezone);
+  const label = timezoneLabel(record.timezone);
+  return {
+    ...record,
+    externalId: String(record?.externalId ?? record?.id ?? ""),
+    timezone: timezoneId || label,
+    timezoneName: label && label !== timezoneId ? label : undefined,
+  };
+};
 
 export const technicianApi = api.injectEndpoints({
   endpoints: (builder) => ({

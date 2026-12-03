@@ -116,8 +116,11 @@ export default function TechnicianList() {
 		}
 		const timezoneNames = new Map<string, string>();
 		for (const timezone of timezones) {
-			const key = timezone.externalId ?? String(timezone.id ?? "");
-			if (key) timezoneNames.set(key, timezone.timezone ?? "");
+			const label = timezone.timezone ?? "";
+			for (const id of [timezone.externalId, timezone.id]) {
+				if (id == null || id === "") continue;
+				timezoneNames.set(String(id), label);
+			}
 		}
 		return technicians.map((technician) => {
 			const active = technician.status !== Status.INACTIVE;
@@ -129,7 +132,10 @@ export default function TechnicianList() {
 				client: clientNames.get(referenceValue(technician.client)) ?? stringValue(technician.client),
 				email: stringValue(technician.email),
 				company: stringValue(technician.companyName),
-				timezone: timezoneNames.get(referenceValue(technician.timezone)) || stringValue(technician.timezone),
+				timezone:
+					technician.timezoneName ||
+					timezoneNames.get(referenceValue(technician.timezone)) ||
+					stringValue(technician.timezone),
 				password: stringValue(technician.password),
 				active,
 				reason: active ? "" : stringValue(technician.reason).trim(),

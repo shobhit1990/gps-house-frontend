@@ -295,6 +295,10 @@ export default function AddDeviceForm({ isDark, onClose, onSaved, deviceId }: Ad
 			setFormError("Imei is required.");
 			return;
 		}
+		if (device.imei.trim().length > 15) {
+			setFormError("Imei must contain max 15 digits.");
+			return;
+		}
 		if (!device.simNumber.trim()) {
 			setFormError("Sim Number is required.");
 			return;
@@ -313,10 +317,6 @@ export default function AddDeviceForm({ isDark, onClose, onSaved, deviceId }: Ad
 		}
 
 		const secondarySim = device.secondarySimNumber.trim();
-		if (secondarySim && secondarySim.length !== 24) {
-			setFormError("Secondary Sim Number must contain exactly 24 digits.");
-			return;
-		}
 
 		const body: CreateDeviceRequest = {
 			imei: device.imei.trim(),
@@ -460,25 +460,21 @@ export default function AddDeviceForm({ isDark, onClose, onSaved, deviceId }: Ad
 								placeholder="Imei"
 								inputMode="numeric"
 								value={device.imei}
-								maxLength={30}
+								maxLength={15}
 								onChange={(event) =>
-									updateDevice("imei", event.target.value.replace(/\D/g, "").slice(0, 30))
+									updateDevice("imei", event.target.value.replace(/\D/g, "").slice(0, 15))
 								}
 								required
 								disabled={isSaving}
 							/>
 						</Field>
 
-						<Field label="Sim Number" required hint="Only contains 24 digit" isDark={isDark}>
+						<Field label="Sim Number" required isDark={isDark}>
 							<input
 								className={inputClass}
 								placeholder="Sim Number"
-								inputMode="numeric"
-								maxLength={24}
 								value={device.simNumber}
-								onChange={(event) =>
-									updateDevice("simNumber", event.target.value.replace(/\D/g, "").slice(0, 24))
-								}
+								onChange={(event) => updateDevice("simNumber", event.target.value)}
 								required
 								disabled={isSaving}
 							/>
@@ -496,19 +492,12 @@ export default function AddDeviceForm({ isDark, onClose, onSaved, deviceId }: Ad
 							/>
 						</Field>
 
-						<Field label="Secondary Sim Number" hint="Only contains 24 digit" isDark={isDark}>
+						<Field label="Secondary Sim Number" isDark={isDark}>
 							<input
 								className={inputClass}
 								placeholder="Sim Number"
-								inputMode="numeric"
-								maxLength={24}
 								value={device.secondarySimNumber}
-								onChange={(event) =>
-									updateDevice(
-										"secondarySimNumber",
-										event.target.value.replace(/\D/g, "").slice(0, 24),
-									)
-								}
+								onChange={(event) => updateDevice("secondarySimNumber", event.target.value)}
 								disabled={isSaving}
 							/>
 						</Field>

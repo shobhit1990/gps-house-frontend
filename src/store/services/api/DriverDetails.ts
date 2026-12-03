@@ -1,6 +1,7 @@
 import { api } from "../api";
 import { Status } from "@/enums/Status";
 import type { DriverDetail, CreateDriverDetailRequest, UpdateDriverDetailRequest } from "@/interfaces/DriverDetail";
+import { licenseLabel, refId } from "@/lib/masterRef";
 import { normalizeReason, statusChangeBody } from "@/lib/statusPayload";
 import { unwrapList, unwrapResponse, type ApiEnvelope } from "../utils/unwrapResponse";
 
@@ -29,8 +30,10 @@ type DriverDetailApiRecord = Omit<
 	| "vehicleName"
 	| "status"
 	| "reason"
+	| "licenseToDrive"
 > & {
 	externalId?: string;
+	licenseToDrive?: unknown;
 	client?: NestedParty;
 	transporter?: NestedParty;
 	vehicle?: NestedParty;
@@ -71,20 +74,40 @@ const normalizeStatus = (status?: string, active?: boolean): Status => {
 	return Status.ACTIVE;
 };
 
-const normalizeDriverDetail = (record: DriverDetailApiRecord): DriverDetail => ({
+const normalizeLicenseList = (value: unknown): { ids: string[]; names: string[] } => {
+	const items = Array.isArray(value) ? value : value == null || value === "" ? [] : [value];
+	const ids: string[] = [];
+	const names: string[] = [];
+	for (const item of items) {
+		const id = refId(item);
+		const name = licenseLabel(item);
+		const text = typeof item === "string" || typeof item === "number" ? String(item).trim() : "";
+		if (id) ids.push(id);
+		else if (text) ids.push(text);
+		if (name && name !== id) names.push(name);
+		else if (text && text !== id) names.push(text);
+	}
+	return { ids, names };
+};
+
+const normalizeDriverDetail = (record: DriverDetailApiRecord): DriverDetail => {
+	const licenses = normalizeLicenseList(record.licenseToDrive);
+	return {
 	...record,
 	externalId: String(record?.externalId ?? record?.id ?? ""),
+	licenseToDrive: licenses.ids,
+	licenseToDriveNames: licenses.names.length ? licenses.names : undefined,
 	client: asId(record.client),
 	clientName: asPartyName(record.client),
 	transporter: asId(record.transporter),
 	transporterName: asPartyName(record.transporter),
 	vehicle: asId(record.vehicle) || "",
 	vehicleName: asVehicleName(record.vehicle),
-	licenseToDrive: Array.isArray(record.licenseToDrive) ? record.licenseToDrive : [],
 	geofences: Array.isArray(record.geofences) ? record.geofences : [],
 	status: normalizeStatus(record.status, record.active),
 	reason: normalizeReason(record.reason),
-});
+};
+};
 
 const normalizeDriverDetailResponse = (response: ApiEnvelope<DriverDetailApiRecord>): DriverDetail => {
 	const record = unwrapResponse(response);

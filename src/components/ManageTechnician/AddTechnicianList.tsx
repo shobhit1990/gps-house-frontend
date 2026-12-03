@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { masterOptionValue, resolveMasterSelect } from "@/lib/masterRef";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { ChevronDown, Eye, EyeOff, Loader2, X } from "lucide-react";
@@ -74,7 +75,7 @@ const valuesFromTechnician = (technician: Technician): TechnicianFormValues => (
 	password: "",
 	confirmPassword: "",
 	company: technician.companyName ?? "",
-	timezone: refId(technician.timezone),
+	timezone: technician.timezoneName || refId(technician.timezone),
 	client: refId(technician.client),
 	name: technician.name ?? "",
 	email: technician.email ?? "",
@@ -126,6 +127,19 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 			cancelled = true;
 		};
 	}, [technician, loadTechnician]);
+
+	useEffect(() => {
+		const resolved = resolveMasterSelect(
+			values.timezone,
+			timezones.map((timezone) => ({
+				id: timezone.id,
+				externalId: timezone.externalId,
+				label: timezone.timezone ?? "",
+			})),
+		);
+		if (!resolved || resolved === values.timezone) return;
+		setValues((current) => (current.timezone === values.timezone ? { ...current, timezone: resolved } : current));
+	}, [timezones, values.timezone]);
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
@@ -380,7 +394,8 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 								>
 									<option value="">{timezonesLoading ? "Loading timezones…" : "Select Timezone"}</option>
 									{timezones.map((timezone) => {
-										const id = timezone.externalId ?? String(timezone.id ?? "");
+										const id = masterOptionValue(timezone, timezone.timezone ?? "");
+										if (!id) return null;
 										return (
 											<option key={id} value={id}>
 												{timezone.timezone}
