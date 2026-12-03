@@ -9,19 +9,24 @@ import { AddVehicleDetailForm, type VehicleDetailFormValues } from "@/components
 import type { ServiceMaintenanceValues } from "@/components/VehicleForm/ServiceMaintenanceForm";
 import { ServiceMaintenanceDialog, type ServiceRecord } from "@/components/VehicleForm/ServiceMaintenanceDialog";
 import { useAuth } from "@/contexts/AuthContext";
+import { OwnedBy, ownedByLabels } from "@/enums/OwnedBy";
 import { Status, statusLabel } from "@/enums/Status";
 import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import type { ServiceMaintenance, ServiceMaintenanceVehicle } from "@/interfaces/ServiceMaintenance";
-import type { Vehicle } from "@/interfaces/Vehicle";
+import type { CreateVehicleDetailRequest, VehicleDetail } from "@/interfaces/VehicleDetail";
 import { useCreateServiceMaintenanceMutation, useLazyGetServiceMaintenancesByVehicleIdQuery } from "@/store/services/api/ServiceMaintenance";
-import { useGetVehiclesQuery, useUpdateVehicleStatusMutation } from "@/store/services/api/Vehicle";
+import { useUpdateVehicleStatusMutation } from "@/store/services/api/Vehicle";
+import { useCreateVehicleDetailMutation, useGetVehicleDetailsQuery } from "@/store/services/api/VehicleDetail";
 
 type VehicleDetailRecord = {
-	id: number;
+	id: string;
 	client: string;
+	clientId: string;
 	transporter: string;
+	transporterId: string;
 	vehicleNo: string;
+	vehicleId: string;
 	ownerName: string;
 	ownedBy: string;
 	vehicleBrand: string;
@@ -52,9 +57,9 @@ const columns: { key: ColumnKey; label: string }[] = [
 
 
 const toFormValues = (row: VehicleDetailRecord): VehicleDetailFormValues => ({
-	client: row.client,
-	transporter: row.transporter,
-	vehicleNo: row.vehicleNo,
+	client: row.clientId,
+	transporter: row.transporterId,
+	vehicleNo: row.vehicleId,
 	ownerName: row.ownerName,
 	ownedBy: row.ownedBy,
 	vehicleBrand: row.vehicleBrand,
@@ -150,29 +155,47 @@ const toServiceRecord = (service: ServiceMaintenance, fallbackVehicleNo: string)
 
 const dayValue = (value?: string) => (value ? value.slice(0, 10) : "");
 
-const toDetailRow = (vehicle: Vehicle, index: number): VehicleDetailRecord => ({
-	id: Number(vehicle.id) || index + 1,
-	client: String(vehicle.client ?? ""),
-	transporter: String(vehicle.transporter ?? ""),
-	vehicleNo: String(vehicle.vehicle ?? ""),
-	ownerName: vehicle.ownerName ?? "",
-	ownedBy: vehicle.ownedBy ?? "",
-	vehicleBrand: vehicle.vehicleBrand ?? "",
-	vehicleModel: vehicle.vehicleModel ?? "",
-	vehicleBody: vehicle.vehicleBody ?? "",
-	capacity: Number(vehicle.capacity ?? 0) || 0,
-	manufactureDate: dayValue(vehicle.manufactureDate),
-	purchaseDate: dayValue(vehicle.purchaseDate),
-	active: String(vehicle.status ?? "").toLowerCase() !== Status.INACTIVE,
-	reason: vehicle.reason ?? "",
-	vehicleExternalId: String(vehicle.externalId || vehicle.id || ""),
+const toDetailRow = (detail: VehicleDetail, index: number): VehicleDetailRecord => ({
+	id: detail.externalId || `row-${index}`,
+	client: detail.clientName || detail.client,
+	clientId: detail.client,
+	transporter: detail.transporterName || detail.transporter,
+	transporterId: detail.transporter,
+	vehicleNo: detail.vehicleNo || detail.vehicle,
+	vehicleId: detail.vehicle,
+	ownerName: detail.ownerName ?? "",
+	ownedBy: detail.ownedBy ?? "",
+	vehicleBrand: detail.vehicleBrand ?? "",
+	vehicleModel: detail.vehicleModel ?? "",
+	vehicleBody: detail.vehicleBody ?? "",
+	capacity: Number(detail.capacity ?? 0) || 0,
+	manufactureDate: dayValue(detail.manufactureDate),
+	purchaseDate: dayValue(detail.purchaseDate),
+	active: detail.status !== Status.INACTIVE,
+	reason: detail.reason ?? "",
+	vehicleExternalId: detail.vehicle,
 });
 
 const displayCell = (key: keyof VehicleDetailRecord, row: VehicleDetailRecord) => {
 	if (key === "manufactureDate" || key === "purchaseDate") return formatDate(row[key]);
 	if (key === "capacity") return String(row.capacity);
+	if (key === "ownedBy") {
+		const label = ownedByLabels[row.ownedBy as OwnedBy];
+		return label || row.ownedBy || "—";
+	}
 	const value = row[key];
 	return value === "" ? "—" : String(value);
+};
+
+const optionalText = (value: string) => {
+	const trimmed = value.trim();
+	return trimmed || undefined;
+};
+
+const toApiDate = (value: string) => {
+	const day = value.trim().slice(0, 10);
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
+	return `${day}T00:00:00.000Z`;
 };
 
 export default function VehicleDetail() {
@@ -195,27 +218,17 @@ export default function VehicleDetail() {
 	const [pendingStatusRow, setPendingStatusRow] = useState<VehicleDetailRecord | null>(null);
 	const [selectedStatus, setSelectedStatus] = useState<Status>(Status.ACTIVE);
 	const [statusReason, setStatusReason] = useState("");
-	const { data: vehicles = [] } = useGetVehiclesQuery();
+	const { data: vehicleDetails = [], isLoading, isFetching, isError, refetch } = useGetVehicleDetailsQuery();
+	const [createVehicleDetail] = useCreateVehicleDetailMutation();
 	const [createService] = useCreateServiceMaintenanceMutation();
 	const [fetchServicesByVehicle, { isFetching: isServiceLoading }] = useLazyGetServiceMaintenancesByVehicleIdQuery();
 	const [updateVehicleStatus, { isLoading: isUpdatingStatus }] = useUpdateVehicleStatusMutation();
 
-	const vehicleIdByNo = useMemo(() => {
-		const map = new Map<string, string>();
-		for (const vehicle of vehicles) {
-			const no = String(vehicle.vehicle ?? "").trim().toUpperCase();
-			const id = String(vehicle.externalId || vehicle.id || "").trim();
-			if (no && id) map.set(no, id);
-		}
-		return map;
-	}, [vehicles]);
-
 	useEffect(() => {
-		setRows(vehicles.map((vehicle, index) => toDetailRow(vehicle, index)));
-	}, [vehicles]);
+		setRows(vehicleDetails.map((detail, index) => toDetailRow(detail, index)));
+	}, [vehicleDetails]);
 
-	const resolveVehicleId = (row: VehicleDetailRecord) =>
-		row.vehicleExternalId || vehicleIdByNo.get(row.vehicleNo.trim().toUpperCase()) || "";
+	const resolveVehicleId = (row: VehicleDetailRecord) => row.vehicleExternalId || row.vehicleId || "";
 
 	const openServices = async (row: VehicleDetailRecord) => {
 		const externalId = resolveVehicleId(row);
@@ -297,10 +310,7 @@ export default function VehicleDetail() {
 			toast.error("Please enter a reason when setting Inactive.");
 			return;
 		}
-		const externalId =
-			pendingStatusRow.vehicleExternalId ||
-			vehicleIdByNo.get(pendingStatusRow.vehicleNo.trim().toUpperCase()) ||
-			"";
+		const externalId = pendingStatusRow.vehicleExternalId || pendingStatusRow.vehicleId || "";
 		try {
 			if (externalId) {
 				await updateVehicleStatus({
@@ -330,38 +340,52 @@ export default function VehicleDetail() {
 		}
 	};
 
-	const saveVehicle = (values: VehicleDetailFormValues) => {
+	const saveVehicle = async (values: VehicleDetailFormValues) => {
 		const capacity = Number(values.capacity);
-		const next: Omit<VehicleDetailRecord, "id"> = {
+		const safeCapacity = Number.isFinite(capacity) && capacity > 0 ? capacity : 0;
+		if (editingRow) {
+			setRows((current) =>
+				current.map((row) =>
+					row.id === editingRow.id
+						? {
+								...row,
+								clientId: values.client,
+								transporterId: values.transporter,
+								vehicleId: values.vehicleNo,
+								vehicleNo: values.vehicleNo === editingRow.vehicleId ? editingRow.vehicleNo : values.vehicleNo,
+								vehicleExternalId: values.vehicleNo,
+								ownerName: values.ownerName,
+								ownedBy: values.ownedBy,
+								vehicleBrand: values.vehicleBrand,
+								vehicleModel: values.vehicleModel,
+								vehicleBody: values.vehicleBody,
+								capacity: safeCapacity,
+								manufactureDate: values.manufactureDate,
+								purchaseDate: values.purchaseDate,
+							}
+						: row,
+				),
+			);
+			toast.success("Vehicle detail updated.");
+			return;
+		}
+
+		const body: CreateVehicleDetailRequest = {
 			client: values.client,
 			transporter: values.transporter,
-			vehicleNo: values.vehicleNo,
-			ownerName: values.ownerName,
-			ownedBy: values.ownedBy,
-			vehicleBrand: values.vehicleBrand,
-			vehicleModel: values.vehicleModel,
-			vehicleBody: values.vehicleBody,
-			capacity: Number.isFinite(capacity) && capacity > 0 ? capacity : 0,
-			manufactureDate: values.manufactureDate,
-			purchaseDate: values.purchaseDate,
-			active: editingRow?.active ?? true,
-			reason: editingRow?.reason ?? "",
-			vehicleExternalId: editingRow?.vehicleExternalId || vehicleIdByNo.get(values.vehicleNo.trim().toUpperCase()),
+			vehicle: values.vehicleNo,
+			ownerName: optionalText(values.ownerName),
+			ownedBy: optionalText(values.ownedBy)?.toLowerCase(),
+			vehicleBrand: optionalText(values.vehicleBrand),
+			vehicleModel: optionalText(values.vehicleModel),
+			vehicleBody: optionalText(values.vehicleBody),
+			capacity: safeCapacity,
+			manufactureDate: toApiDate(values.manufactureDate),
+			purchaseDate: toApiDate(values.purchaseDate),
+			status: Status.ACTIVE,
 		};
-		if (editingRow) {
-			setRows((current) => current.map((row) => (row.id === editingRow.id ? { ...row, ...next } : row)));
-			toast.success(`${values.vehicleNo} updated.`);
-		} else {
-			setRows((current) => [
-				...current,
-				{
-					id: current.reduce((max, row) => Math.max(max, row.id), 0) + 1,
-					...next,
-				},
-			]);
-			toast.success(`${values.vehicleNo} added.`);
-		}
-		// Keep dialog open so the next tab (Service And Maintenance) can be saved after details.
+		await createVehicleDetail(body).unwrap();
+		toast.success("Vehicle detail saved.");
 	};
 
 	const confirmDelete = () => {
@@ -424,8 +448,8 @@ export default function VehicleDetail() {
 							<span className={`rounded-full border px-2.5 py-1 text-[10px] ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300" : "border-slate-200 bg-slate-50 text-slate-600"}`}>{rows.length} records</span>
 						</div>
 					</div>
-					<button type="button" onClick={() => window.location.reload()} aria-label="Refresh vehicle details" title="Refresh vehicle details" className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${isDark ? "border-white/[0.09] bg-white/[0.035] text-slate-400 hover:border-cyan-200/20 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700"}`}>
-						<RefreshCw className="h-4 w-4" />
+					<button type="button" onClick={() => void refetch()} aria-label="Refresh vehicle details" title="Refresh vehicle details" className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${isDark ? "border-white/[0.09] bg-white/[0.035] text-slate-400 hover:border-cyan-200/20 hover:text-cyan-100" : "border-slate-200 bg-white text-slate-600 hover:border-cyan-200 hover:text-cyan-700"}`}>
+						<RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
 					</button>
 				</section>
 
@@ -572,9 +596,23 @@ export default function VehicleDetail() {
 										</td>
 									</tr>
 								))}
-								{pageRows.length === 0 && (
+								{isError && pageRows.length === 0 && (
 									<tr>
-										<td colSpan={visibleColumns.length + 2} className="px-6 py-16 text-center">
+										<td colSpan={visibleColumns.length + 3} role="alert" className="px-6 py-16 text-center text-sm text-rose-500">
+											Could not load vehicle details. Refresh to try again.
+										</td>
+									</tr>
+								)}
+								{isLoading && pageRows.length === 0 && !isError && (
+									<tr>
+										<td colSpan={visibleColumns.length + 3} role="status" className="px-6 py-16 text-center">
+											<Loader2 className="mx-auto h-5 w-5 animate-spin text-cyan-500" />
+										</td>
+									</tr>
+								)}
+								{!isLoading && !isError && pageRows.length === 0 && (
+									<tr>
+										<td colSpan={visibleColumns.length + 3} className="px-6 py-16 text-center">
 											<p className={`text-sm font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>No vehicles match these filters</p>
 											<p className="mt-1 text-xs text-slate-500">Try clearing a filter or changing your search.</p>
 										</td>

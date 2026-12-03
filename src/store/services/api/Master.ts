@@ -10,6 +10,7 @@ import type {
   ClientMaster,
   ExpenseTypeMaster,
   GeofTypeMaster,
+  GeofenceMaster,
   MasterOption,
   StateMaster,
   TechnicianMaster,
@@ -284,6 +285,17 @@ export const masterApi = api.injectEndpoints({
         ),
       providesTags: [{ type: "Master", id: "GEOF_TYPE" }, { type: "GeoTypes", id: "LIST" }],
     }),
+    getGeofenceMaster: builder.query<MasterOption[], void>({
+      query: () => "/master/geofence",
+      transformResponse: (response: MasterListResponse<GeofenceMaster>) =>
+        toMasterOptions(
+          response,
+          (item) => item.name ?? item.geofenceName ?? item.geofenceCode,
+          undefined,
+          { includeInactive: true },
+        ),
+      providesTags: [{ type: "Master", id: "GEOFENCE" }, { type: "Geofences", id: "LIST" }],
+    }),
   }),
   overrideExisting: false,
 });
@@ -348,3 +360,7 @@ export const useGetExpenseTypeMasterQuery = (
 export const useGetGeofTypeMasterQuery = (
   options?: Parameters<typeof masterApi.useGetGeofTypeMasterQuery>[1],
 ) => masterApi.useGetGeofTypeMasterQuery(undefined, options);
+
+export const useGetGeofenceMasterQuery = (
+  options?: Parameters<typeof masterApi.useGetGeofenceMasterQuery>[1],
+) => masterApi.useGetGeofenceMasterQuery(undefined, options);

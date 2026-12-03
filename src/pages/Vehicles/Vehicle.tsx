@@ -1205,6 +1205,8 @@ export default function Vehicle() {
                         borderRadius: 10,
                         color: isDark ? "#e2e8f0" : "#334155",
                       }}
+                      itemStyle={{ color: isDark ? "#f1f5f9" : "#0f172a" }}
+                      labelStyle={{ color: isDark ? "#f1f5f9" : "#0f172a" }}
                     />
                     <Legend
                       verticalAlign="bottom"

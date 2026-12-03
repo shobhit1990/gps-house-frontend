@@ -169,6 +169,7 @@ export const geofenceApi = api.injectEndpoints({
 
 export const {
   useGetGeofencesQuery,
+  useGetGeofenceByIdQuery,
   useLazyGetGeofenceByIdQuery,
   useCreateGeofenceMutation,
   useUpdateGeofenceMutation,

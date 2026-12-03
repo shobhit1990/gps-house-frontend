@@ -30,6 +30,39 @@ export const edgeLongitude = (lat: number, lng: number, radiusMeters: number) =>
 	return lng + radiusMeters / metersPerDegreeLng;
 };
 
+/**
+ * Builds a shape of the given kind around `center` sized by `radiusMeters`.
+ * circle -> circle, rectangle -> square (half side = radius), polygon -> regular hexagon (circumradius = radius).
+ */
+export const buildShapeFromRadius = (
+	kind: Shapes,
+	center: [number, number],
+	radiusMeters: number,
+): DrawnShape => {
+	const [lat, lng] = center;
+	if (kind === Shapes.CIRCLE) return { kind: "circle", center: [round6(lat), round6(lng)], radius: radiusMeters };
+
+	const dLat = radiusMeters / 111320;
+	const dLng = edgeLongitude(lat, lng, radiusMeters) - lng;
+
+	if (kind === Shapes.RECTANGLE) {
+		return {
+			kind: "rectangle",
+			bounds: [
+				[round6(lat - dLat), round6(lng - dLng)],
+				[round6(lat + dLat), round6(lng + dLng)],
+			],
+		};
+	}
+
+	const sides = 6;
+	const points = Array.from({ length: sides }, (_, index) => {
+		const angle = (2 * Math.PI * index) / sides - Math.PI / 2;
+		return [round6(lat + dLat * Math.sin(angle)), round6(lng + dLng * Math.cos(angle))] as [number, number];
+	});
+	return { kind: "polygon", points };
+};
+
 /** Haversine distance (m) between the first two lat/lng pairs. */
 export const radiusFromPoints = (latitudes: number[], longitudes: number[]) => {
 	if (latitudes.length < 2 || longitudes.length < 2) return 0;

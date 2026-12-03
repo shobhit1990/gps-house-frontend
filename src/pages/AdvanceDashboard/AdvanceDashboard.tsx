@@ -38,6 +38,7 @@ import {
 import { VehicleMap } from "@/pages/Dashboard/VehicleMap";
 import { VehicleGlyph } from "@/pages/Dashboard/VehicleGlyph";
 import { useGetVehicleLiveTrackingQuery } from "@/store/services/api/VehicleLiveTracking";
+import { useGetGeofenceByIdQuery } from "@/store/services/api/Geofence";
 
 type StatusFilter = "all" | VehicleStatus;
 type DetailTab = "overview" | "track" | "history" | "more";
@@ -416,6 +417,10 @@ export default function AdvanceDashboard() {
   const [showFilterDialog, setShowFilterDialog] = useState(false);
   const [filterValues, setFilterValues] = useState<DashboardFilterValues | null>(null);
   const [enableGeofenceOnMap, setEnableGeofenceOnMap] = useState(false);
+  const selectedGeofenceId = enableGeofenceOnMap ? filterValues?.geofenceId || "" : "";
+  const { data: selectedGeofence } = useGetGeofenceByIdQuery(selectedGeofenceId, {
+    skip: !selectedGeofenceId,
+  });
   const vehicles = filteredApiVehicles ?? liveVehicles;
 
   const [search, setSearch] = useState("");
@@ -811,6 +816,7 @@ export default function AdvanceDashboard() {
                 focusZoom={16}
                 showPopup={Boolean(selectedVehicle)}
                 lockFitOnSelect
+                geofence={enableGeofenceOnMap ? selectedGeofence : null}
               />
 
               {enableGeofenceOnMap && (
@@ -821,7 +827,7 @@ export default function AdvanceDashboard() {
                       : "border-cyan-200 bg-white/95 text-cyan-700"
                   }`}
                 >
-                  Geofence on map
+                  {selectedGeofence?.name || "Geofence on map"}
                 </div>
               )}
 

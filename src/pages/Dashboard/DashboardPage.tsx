@@ -27,6 +27,7 @@ import { VehicleHistoryPanel } from "@/components/Dashboard/VehicleHistoryPanel"
 import { VehicleMap } from "@/pages/Dashboard/VehicleMap";
 import { VehicleGlyph } from "@/pages/Dashboard/VehicleGlyph";
 import { useGetVehicleLiveTrackingQuery } from "@/store/services/api/VehicleLiveTracking";
+import { useGetGeofenceByIdQuery } from "@/store/services/api/Geofence";
 
 type VehicleFilter = "all" | VehicleKind;
 type TelemetryValue = string | number | boolean | undefined;
@@ -95,6 +96,10 @@ export default function DashboardPage() {
   const [showFilterDialog, setShowFilterDialog] = useState(false);
   const [filterValues, setFilterValues] = useState<DashboardFilterValues | null>(null);
   const [enableGeofenceOnMap, setEnableGeofenceOnMap] = useState(false);
+  const selectedGeofenceId = enableGeofenceOnMap ? filterValues?.geofenceId || "" : "";
+  const { data: selectedGeofence } = useGetGeofenceByIdQuery(selectedGeofenceId, {
+    skip: !selectedGeofenceId,
+  });
   const vehicles = filteredApiVehicles ?? liveVehicles;
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<VehicleFilter>("all");
@@ -482,7 +487,9 @@ export default function DashboardPage() {
                       </span>
                     </div>
                     <p className="mt-1 pl-5 text-[10px] text-slate-500">
-                      {enableGeofenceOnMap ? "Geofence visibility enabled" : "Lucknow & surrounding region"}
+                      {enableGeofenceOnMap
+                        ? selectedGeofence?.name || "Geofence visibility enabled"
+                        : "Lucknow & surrounding region"}
                     </p>
                   </div>
                   <button
@@ -501,6 +508,7 @@ export default function DashboardPage() {
                     focusZoom={16}
                     showPopup={Boolean(selectedVehicle)}
                     lockFitOnSelect
+                    geofence={enableGeofenceOnMap ? selectedGeofence : null}
                   />
                 </div>
               </section>
