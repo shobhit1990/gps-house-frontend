@@ -67,6 +67,11 @@ export interface GeofTypeMaster extends MasterRecordBase {
   geofenceTypeName?: string;
 }
 
+export interface GeofenceMaster extends MasterRecordBase {
+  geofenceName?: string;
+  geofenceCode?: string;
+}
+
 export interface MasterOption {
   id: string;
   externalId?: string;

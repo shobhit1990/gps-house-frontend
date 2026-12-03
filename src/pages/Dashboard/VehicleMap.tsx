@@ -1,9 +1,11 @@
-import { useEffect, useRef } from "react";
-import { MapContainer, Marker, Polyline, TileLayer, ZoomControl, useMap } from "react-leaflet";
+import { useEffect, useMemo, useRef } from "react";
+import { Circle, MapContainer, Marker, Polygon, Polyline, Rectangle, TileLayer, ZoomControl, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Layers3, LocateFixed } from "lucide-react";
 import type { VehicleRow } from "@/components/data/vehicles";
+import { shapeFromInitial, type DrawnShape } from "@/components/Geofence/geofenceGeometry";
+import type { Geofence } from "@/interfaces/Geofence";
 import { getVehicleStatusImage } from "@/lib/vehicleStatusImage";
 
 type RoutePoint = [number, number];
@@ -17,6 +19,21 @@ type VehicleMapProps = {
   lockFitOnSelect?: boolean;
   /** Historical path to draw on the map. */
   routePath?: RoutePoint[] | null;
+  /** Selected geofence drawn when map visibility is enabled. */
+  geofence?: Geofence | null;
+};
+
+const geofenceStyle = {
+  color: "#22d3ee",
+  weight: 2,
+  fillColor: "#22d3ee",
+  fillOpacity: 0.18,
+};
+
+const boundsFromShape = (shape: DrawnShape) => {
+  if (shape.kind === "circle") return L.latLng(shape.center).toBounds(shape.radius * 2);
+  if (shape.kind === "rectangle") return L.latLngBounds(shape.bounds);
+  return L.latLngBounds(shape.points);
 };
 
 const isValidLatLng = (lat: number, lng: number) =>
@@ -50,22 +67,28 @@ function FitVehicles({
   selectedVehicleSn,
   lockFitOnSelect,
   hasRoute,
+  geofenceShape,
 }: {
   vehicles: VehicleRow[];
   selectedVehicleSn?: number | null;
   lockFitOnSelect?: boolean;
   hasRoute?: boolean;
+  geofenceShape?: DrawnShape | null;
 }) {
   const map = useMap();
 
   useEffect(() => {
     if (hasRoute) return;
     const mappable = vehicles.filter(hasValidCoords);
-    if (mappable.length === 0) return;
     if (lockFitOnSelect && selectedVehicleSn != null) return;
-    const bounds = L.latLngBounds(mappable.map((vehicle) => [vehicle.lat, vehicle.lng] as RoutePoint));
+    if (mappable.length === 0 && !geofenceShape) return;
+
+    const bounds = mappable.length
+      ? L.latLngBounds(mappable.map((vehicle) => [vehicle.lat, vehicle.lng] as RoutePoint))
+      : boundsFromShape(geofenceShape as DrawnShape);
+    if (mappable.length > 0 && geofenceShape) bounds.extend(boundsFromShape(geofenceShape));
     map.fitBounds(bounds.pad(0.35));
-  }, [map, vehicles, selectedVehicleSn, lockFitOnSelect, hasRoute]);
+  }, [map, vehicles, selectedVehicleSn, lockFitOnSelect, hasRoute, geofenceShape]);
 
   return null;
 }
@@ -136,8 +159,10 @@ export function VehicleMap({
   showPopup = false,
   lockFitOnSelect = false,
   routePath = null,
+  geofence = null,
 }: VehicleMapProps) {
   const mappableVehicles = vehicles.filter(hasValidCoords);
+  const geofenceShape = useMemo(() => shapeFromInitial(geofence ?? undefined), [geofence]);
   const selected = vehicles.find((vehicle) => vehicle.sn === selectedVehicleSn) ?? null;
   const validRoutePath = (routePath ?? []).filter(isValidRoutePoint);
   const hasRoute = validRoutePath.length > 0;
@@ -163,7 +188,17 @@ export function VehicleMap({
           selectedVehicleSn={selectedVehicleSn}
           lockFitOnSelect={lockFitOnSelect}
           hasRoute={hasRoute}
+          geofenceShape={geofenceShape}
         />
+        {geofenceShape?.kind === "circle" && (
+          <Circle center={geofenceShape.center} radius={geofenceShape.radius} pathOptions={geofenceStyle} />
+        )}
+        {geofenceShape?.kind === "rectangle" && (
+          <Rectangle bounds={geofenceShape.bounds} pathOptions={geofenceStyle} />
+        )}
+        {geofenceShape?.kind === "polygon" && (
+          <Polygon positions={geofenceShape.points} pathOptions={geofenceStyle} />
+        )}
         {!hasRoute && (
           <FocusVehicle
             vehicles={mappableVehicles}

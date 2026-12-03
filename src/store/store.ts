@@ -22,6 +22,7 @@ import "./services/api/Technician";
 import "./services/api/Transporter";
 import "./services/api/User";
 import "./services/api/Vehicle";
+import "./services/api/VehicleDetail";
 import "./services/api/VehicleHistoryTracking";
 import "./services/api/VehicleLiveTracking";
 import "./services/api/TravelSummaryReport";

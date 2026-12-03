@@ -1,12 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
-import { X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { OwnedBy, ownedByLabels } from "@/enums/OwnedBy";
 import { VehicleBodyType } from "@/enums/VehicleBodyType";
 import type { MasterOption } from "@/interfaces/EntityMaster";
 import { useGetClientMasterQuery, useGetTransporterMasterQuery, useGetVehicleMasterQuery } from "@/store/services/api/Master";
 import { ServiceMaintenanceForm, type ServiceMaintenanceHandle, type ServiceMaintenanceValues } from "@/components/VehicleForm/ServiceMaintenanceForm";
+import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { digitsOnly } from "@/lib/formValidation";
 
 export type VehicleDetailFormValues = {
@@ -27,7 +28,7 @@ type AddVehicleDetailFormProps = {
 	/** When set, the form opens in edit mode with these values. */
 	initialValues?: Partial<VehicleDetailFormValues> | null;
 	onClose: () => void;
-	onSubmit: (values: VehicleDetailFormValues) => void;
+	onSubmit: (values: VehicleDetailFormValues) => void | Promise<void>;
 	onSaveService: (values: ServiceMaintenanceValues) => void;
 };
 
@@ -78,6 +79,7 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 		...initialValues,
 	}));
 	const [formError, setFormError] = useState("");
+	const [isSubmitting, setIsSubmitting] = useState(false);
 	const { data: transporters = [] } = useGetTransporterMasterQuery(
 		values.client ? { client: values.client } : undefined,
 		{ skip: !values.client },
@@ -148,8 +150,9 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 		setFormError("");
 	};
 
-	const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+	const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
+		if (isSubmitting) return;
 		if (!isEdit && activeTab === "Service And Maintenance") {
 			if (!detailSaved) {
 				toast.info("Save vehicle details before saving service maintenance.");
@@ -168,15 +171,24 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 			setFormError("Client, Transporter, and Vehicle are required.");
 			return;
 		}
-		onSubmit({ ...values, capacity: values.capacity.trim() || "0" });
-		setDetailSaved(true);
-		if (isEdit) {
-			onClose();
-			return;
+		setIsSubmitting(true);
+		try {
+			await onSubmit({ ...values, capacity: values.capacity.trim() || "0" });
+			setDetailSaved(true);
+			if (isEdit) {
+				onClose();
+				return;
+			}
+			setMaxUnlockedTabIndex((current) => Math.max(current, 1));
+			setActiveTab("Service And Maintenance");
+			setFormError("");
+		} catch (error) {
+			const message = apiErrorMessage(error, "Could not save vehicle details.");
+			setFormError(message);
+			toast.error(message);
+		} finally {
+			setIsSubmitting(false);
 		}
-		setMaxUnlockedTabIndex((current) => Math.max(current, 1));
-		setActiveTab("Service And Maintenance");
-		setFormError("");
 	};
 
 	const field = (label: string, control: ReactNode, required?: boolean) => (
@@ -316,10 +328,11 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 							Close
 						</button>
 					) : null}
-					<button type="button" onClick={resetTab} className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition ${isDark ? "border-white/[0.08] text-slate-300 hover:bg-white/[0.04]" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
+					<button type="button" onClick={resetTab} disabled={isSubmitting} className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition disabled:opacity-50 ${isDark ? "border-white/[0.08] text-slate-300 hover:bg-white/[0.04]" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
 						Reset
 					</button>
-					<button type="submit" className={`h-9 rounded-lg border px-4 text-[12px] font-semibold transition ${isDark ? "border-cyan-300/25 bg-cyan-300/[0.10] text-cyan-100 hover:bg-cyan-300/[0.16]" : "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100"}`}>
+					<button type="submit" disabled={isSubmitting} className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-4 text-[12px] font-semibold transition disabled:opacity-60 ${isDark ? "border-cyan-300/25 bg-cyan-300/[0.10] text-cyan-100 hover:bg-cyan-300/[0.16]" : "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100"}`}>
+						{isSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
 						{isEdit
 							? "Update"
 							: activeTab === "Add Vehicle Detail"

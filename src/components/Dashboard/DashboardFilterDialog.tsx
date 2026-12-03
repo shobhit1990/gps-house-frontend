@@ -7,6 +7,7 @@ import type { VehicleHistoryVehiclesParams } from "@/interfaces/VehicleHistoryTr
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import {
 	useGetClientMasterQuery,
+	useGetGeofenceMasterQuery,
 	useGetTransporterMasterQuery,
 } from "@/store/services/api/Master";
 import { useGetGroupsQuery } from "@/store/services/api/Group";
@@ -19,6 +20,7 @@ export type DashboardFilterValues = {
 	since: string;
 	lockStatus: string;
 	enableGeofenceOnMap: boolean;
+	geofenceId: string;
 };
 
 const emptyValues = (): DashboardFilterValues => ({
@@ -28,6 +30,7 @@ const emptyValues = (): DashboardFilterValues => ({
 	since: "",
 	lockStatus: "",
 	enableGeofenceOnMap: false,
+	geofenceId: "",
 });
 
 const SINCE_HOURS = ["1", "2", "4", "6", "12", "24", "48", "72"];
@@ -60,6 +63,9 @@ export function DashboardFilterDialog({
 		{ skip: !values.clientId },
 	);
 	const { data: groups = [], isLoading: groupsLoading } = useGetGroupsQuery();
+	const { data: geofences = [], isLoading: geofencesLoading, isError: geofencesError } = useGetGeofenceMasterQuery({
+		skip: !values.enableGeofenceOnMap,
+	});
 	const [fetchVehicles, { isFetching }] = useLazyGetVehicleHistoryVehiclesQuery();
 
 	const update = <K extends keyof DashboardFilterValues>(key: K, value: DashboardFilterValues[K]) => {
@@ -76,6 +82,13 @@ export function DashboardFilterDialog({
 					groupId: value as string,
 					clientId: value ? "" : current.clientId,
 					transporterId: value ? "" : current.transporterId,
+				};
+			}
+			if (key === "enableGeofenceOnMap") {
+				return {
+					...current,
+					enableGeofenceOnMap: value as boolean,
+					geofenceId: value ? current.geofenceId : "",
 				};
 			}
 			return { ...current, [key]: value };
@@ -95,6 +108,10 @@ export function DashboardFilterDialog({
 		}
 		if (!usingGroup && (!values.clientId || !values.transporterId)) {
 			toast.error("Select both client and transporter.");
+			return;
+		}
+		if (values.enableGeofenceOnMap && !values.geofenceId) {
+			toast.error("Select a geofence.");
 			return;
 		}
 
@@ -293,6 +310,33 @@ export function DashboardFilterDialog({
 						/>
 						<span>Enable geofence visibility on map.</span>
 					</label>
+
+					{values.enableGeofenceOnMap &&
+						selectField(
+							"Geofence",
+							<select
+								aria-label="Select geofence"
+								value={values.geofenceId}
+								onChange={(event) => update("geofenceId", event.target.value)}
+								disabled={isFetching || geofencesLoading}
+								className={selectClass}
+							>
+								<option value="">
+									{geofencesLoading
+										? "Loading geofences…"
+										: geofencesError
+											? "Could not load geofences"
+											: geofences.length === 0
+												? "No geofences found"
+												: "Select Geofence"}
+								</option>
+								{geofences.map((item) => (
+									<option key={item.id} value={item.id}>
+										{item.name}
+									</option>
+								))}
+							</select>,
+						)}
 				</div>
 
 				<footer

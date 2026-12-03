@@ -485,19 +485,20 @@ export default function Devices() {
 																{device.imei || "—"}
 															</button>
 														) : column.key === "sim" ? (
-															<span className={`font-medium ${isDark ? "text-cyan-200" : "text-cyan-700"}`}>{device.sim || "—"}</span>
+															device.sim || "—"
 														) : column.key === "status" ? (
 															<span
-																className={`rounded-md border px-2 py-1 text-[9px] font-semibold ${
+																className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
 																	device.status === "Active"
 																		? isDark
-																			? "border-emerald-300/20 bg-emerald-300/[0.10] text-emerald-200"
+																			? "border-emerald-300/25 bg-emerald-300/[0.10] text-emerald-200"
 																			: "border-emerald-200 bg-emerald-50 text-emerald-700"
 																		: isDark
-																			? "border-rose-300/25 bg-rose-500/20 text-rose-200"
-																			: "border-rose-200 bg-rose-100 text-rose-700"
+																			? "border-rose-300/25 bg-rose-300/[0.08] text-rose-200"
+																			: "border-rose-200 bg-rose-50 text-rose-700"
 																}`}
 															>
+																<span className={`h-1.5 w-1.5 rounded-full ${device.status === "Active" ? "bg-emerald-400" : "bg-rose-400"}`} />
 																{device.status}
 															</span>
 														) : column.key === "reason" ? (

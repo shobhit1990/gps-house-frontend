@@ -291,16 +291,17 @@ export default function Payment() {
 					disabled={isUpdatingStatus || !row.externalId}
 					aria-label="Change status"
 					title="Change status"
-					className={`inline-flex rounded-md px-2 py-1 text-[10px] font-semibold transition disabled:opacity-50 ${
+					className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition disabled:opacity-50 ${
 						active
 							? isDark
-								? "bg-emerald-400/15 text-emerald-300 hover:bg-emerald-400/25"
-								: "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
+								? "border-emerald-300/25 bg-emerald-300/[0.10] text-emerald-200 hover:bg-emerald-300/[0.16]"
+								: "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
 							: isDark
-								? "bg-rose-400/15 text-rose-200 hover:bg-rose-400/25"
-								: "bg-rose-50 text-rose-700 hover:bg-rose-100"
+								? "border-rose-300/25 bg-rose-300/[0.08] text-rose-200 hover:bg-rose-300/[0.14]"
+								: "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
 					}`}
 				>
+					<span className={`h-1.5 w-1.5 rounded-full ${active ? "bg-emerald-400" : "bg-rose-400"}`} />
 					{active ? "Active" : "Inactive"}
 				</button>
 			);

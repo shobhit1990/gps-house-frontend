@@ -13,6 +13,7 @@ import {
 	type DrawTool,
 } from "@/components/Geofence/GeofenceMapControls";
 import {
+	buildShapeFromRadius,
 	coordsFromShape,
 	DEFAULT_CENTER,
 	DEFAULT_RADIUS_M,
@@ -228,12 +229,14 @@ export function AddGeofence({
 		clearError();
 		const meters = Number(value);
 		if (!Number.isFinite(meters) || meters <= 0) return;
-		setShapeKind(Shapes.CIRCLE);
-		setDrawnShape({
-			kind: "circle",
-			center: [parseCoord(latitude, DEFAULT_CENTER.lat), parseCoord(longitude, DEFAULT_CENTER.lng)],
-			radius: meters,
-		});
+		// Keep the currently selected shape; only resize it with the radius.
+		setDrawnShape(
+			buildShapeFromRadius(
+				shapeKind,
+				[parseCoord(latitude, DEFAULT_CENTER.lat), parseCoord(longitude, DEFAULT_CENTER.lng)],
+				meters,
+			),
+		);
 		stopDrawing();
 	};
 
@@ -552,7 +555,7 @@ export function AddGeofence({
 							)}
 
 							{field(
-								optionalLabel("Radius (m)", "sets circle"),
+								optionalLabel("Radius (m)", "sizes selected shape"),
 								<input
 									type="number"
 									min={1}
