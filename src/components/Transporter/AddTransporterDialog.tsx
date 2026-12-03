@@ -12,6 +12,7 @@ import {
 } from "@/lib/formValidation";
 import type { MasterOption } from "@/interfaces/EntityMaster";
 import type { Transporter } from "@/interfaces/Transporter";
+import { masterOptionValue, resolveMasterSelect } from "@/lib/masterRef";
 import { useGetClientMasterQuery, useGetLanguagesQuery, useGetTimezonesQuery } from "@/store/services/api/Master";
 import {
     useCreateTransporterMutation,
@@ -274,7 +275,7 @@ export function AddTransporterDialog({
         () =>
             languages.length > 0
                 ? languages.map((item) => ({
-                    value: String(item.externalId ?? item.id ?? item.language),
+                    value: masterOptionValue(item, item.language),
                     label: item.language,
                 }))
                 : fallbackLanguages.map((language) => ({ value: language, label: language })),
@@ -286,16 +287,22 @@ export function AddTransporterDialog({
                 ? timezones
                     .filter((item) => item.timezone)
                     .map((item) => ({
-                        value: String(item.externalId ?? item.id ?? item.timezone),
+                        value: masterOptionValue(item, item.timezone ?? ""),
                         label: item.timezone ?? "",
                     }))
                 : fallbackTimezones.map((timezone) => ({ value: timezone, label: timezone })),
         [timezones],
     );
-    const resolveLanguageValue = (value?: string) =>
-        languageOptions.find((option) => option.value === value || option.label === value)?.value ?? "";
-    const resolveTimezoneValue = (value?: string) =>
-        timezoneOptions.find((option) => option.value === value || option.label === value)?.value ?? "";
+    const resolveLanguageValue = (value?: unknown) =>
+        resolveMasterSelect(
+            value,
+            languages.map((item) => ({ id: item.id, externalId: item.externalId, label: item.language })),
+        ) || (typeof value === "string" ? value : "");
+    const resolveTimezoneValue = (value?: unknown) =>
+        resolveMasterSelect(
+            value,
+            timezones.map((item) => ({ id: item.id, externalId: item.externalId, label: item.timezone ?? "" })),
+        ) || (typeof value === "string" ? value : "");
     const [activeTab, setActiveTab] = useState<TransporterTab>("Add Transporter");
     // Access Management stays unlocked so the tab is never disabled by step validation.
     const [maxUnlockedTabIndex, setMaxUnlockedTabIndex] = useState(isEditMode ? tabs.length - 1 : 1);
@@ -313,11 +320,11 @@ export function AddTransporterDialog({
     useEffect(() => {
         setValues((current) => ({
             ...current,
-            timezone: current.timezone ? resolveTimezoneValue(current.timezone) : "",
-            language: current.language ? resolveLanguageValue(current.language) : "",
+            timezone: resolveTimezoneValue(current.timezone) || current.timezone,
+            language: resolveLanguageValue(current.language) || current.language,
             client: current.client ? resolveClientMasterId(current.client, clients) : "",
         }));
-    }, [languageOptions, timezoneOptions, clients]);
+    }, [languages, timezones, clients]);
 
     useEffect(() => {
         if (!transporterId) return;

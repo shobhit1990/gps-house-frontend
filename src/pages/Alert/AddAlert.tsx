@@ -26,18 +26,23 @@ import { DeleteConfirmDialog } from "@/components/common/DeleteConfirmDialog";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { useAuth } from "@/contexts/AuthContext";
 import { addAlertTypeOptions } from "@/enums/AddAlertType";
+import { alertOperationOptions } from "@/enums/AlertOperation";
+import { GeofenceSelectType, geofenceSelectTypeOptions } from "@/enums/GeofenceSelectType";
 import { Status } from "@/enums/Status";
 import { TripRestrictionType, tripRestrictionTypeOptions } from "@/enums/TripRestrictions";
 import type { Alert, AlertAssignee } from "@/interfaces/Alert";
 import type { MasterOption } from "@/interfaces/EntityMaster";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { useCreateAlertMutation, useDeleteAlertMutation, useGetAlertsQuery } from "@/store/services/api/AddAlert";
+import { useCreateAlertTypeMutation, useGetAlertTypesQuery } from "@/store/services/api/AlertType";
+import { useCreateCustomAlertMutation, useDeleteCustomAlertMutation, useGetCustomAlertsQuery } from "@/store/services/api/CustomAlert";
 import { useGetGroupsQuery } from "@/store/services/api/Group";
 import { useGetAlertTypeMasterQuery, useGetTransporterMasterQuery, useGetVehicleMasterQuery } from "@/store/services/api/Master";
 import { useGetUsersQuery } from "@/store/services/api/User";
 
 type AlertDetail = {
   id: string;
+  source: "alert" | "custom";
   type: string;
   vehicle: string;
   mobile: string;
@@ -52,7 +57,7 @@ type AlertRow = {
   details: AlertDetail[];
 };
 
-type DraftType = { alertType: string; mobile: boolean };
+type DraftType = { id: string; label: string; mobile: boolean };
 
 const messageTokens = [
   "Vehicle Number",
@@ -82,13 +87,19 @@ export default function AddAlert() {
   const { theme } = useTheme();
   const isDark = theme !== "light";
   const { data: alerts = [] } = useGetAlertsQuery();
+  const { data: savedAlertTypes = [] } = useGetAlertTypesQuery();
+  const { data: customAlerts = [] } = useGetCustomAlertsQuery();
   const { data: alertTypes = [] } = useGetAlertTypeMasterQuery();
   const { data: allVehicles = [] } = useGetVehicleMasterQuery();
   const { data: transporters = [] } = useGetTransporterMasterQuery();
   const { data: users = [] } = useGetUsersQuery();
   const { data: groups = [] } = useGetGroupsQuery();
   const [createAlert, { isLoading: isSaving }] = useCreateAlertMutation();
-  const [deleteAlert, { isLoading: isDeleting }] = useDeleteAlertMutation();
+  const [deleteAlert, { isLoading: isDeletingAlert }] = useDeleteAlertMutation();
+  const [createAlertType, { isLoading: isAddingType }] = useCreateAlertTypeMutation();
+  const [createCustomAlert, { isLoading: isAddingCustom }] = useCreateCustomAlertMutation();
+  const [deleteCustomAlert, { isLoading: isDeletingCustom }] = useDeleteCustomAlertMutation();
+  const isDeleting = isDeletingAlert || isDeletingCustom;
 
   const [alertName, setAlertName] = useState("");
   const [assignedTo, setAssignedTo] = useState<AlertAssignee | "">("");
@@ -117,6 +128,7 @@ export default function AddAlert() {
   const [operation, setOperation] = useState("");
   const [conditionValue, setConditionValue] = useState("");
   const [geofenceRestriction, setGeofenceRestriction] = useState(false);
+  const [geofenceSelectType, setGeofenceSelectType] = useState<GeofenceSelectType | "">("");
   const [tripRestriction, setTripRestriction] = useState(false);
   const [tripRestrictionType, setTripRestrictionType] = useState<TripRestrictionType | "">("");
   const [subject, setSubject] = useState("");
@@ -143,7 +155,14 @@ export default function AddAlert() {
   useEffect(() => {
     setSelectedVehicles((current) => current.filter((id) => vehicles.some((vehicle) => vehicle.id === id)));
   }, [vehicles]);
-  const alertTypeNames = useMemo(() => new Map(alertTypes.map((type) => [type.id, type.name])), [alertTypes]);
+  const alertTypeNames = useMemo(() => {
+    const names = new Map(alertTypes.map((type) => [type.id, type.name]));
+    savedAlertTypes.forEach((type) => {
+      const label = type.alertTypes.join(", ");
+      if (type.externalId && label) names.set(type.externalId, label);
+    });
+    return names;
+  }, [alertTypes, savedAlertTypes]);
 
   const rows = useMemo<AlertRow[]>(() => {
     const groupsByKey = new Map<string, Alert[]>();
@@ -151,7 +170,7 @@ export default function AddAlert() {
       const key = `${alert.alertAssignedTo}|${assigneeId(alert)}|${alert.alertName}`;
       groupsByKey.set(key, [...(groupsByKey.get(key) ?? []), alert]);
     });
-    return [...groupsByKey.entries()].map(([key, records]) => {
+    const alertRows = [...groupsByKey.entries()].map(([key, records]) => {
       const first = records[0];
       const partyId = assigneeId(first);
       const vehicleList = [...new Set(records.map((record) => vehicleNames.get(record.vehicle) ?? record.vehicle))];
@@ -162,13 +181,30 @@ export default function AddAlert() {
         vehicle: vehicleList.join(", "),
         details: records.map((record) => ({
           id: record.externalId,
+          source: "alert" as const,
           type: alertTypeNames.get(record.alertType) ?? record.alertType,
           vehicle: vehicleNames.get(record.vehicle) ?? record.vehicle,
           mobile: record.mobile ? "Yes" : "No",
         })),
       };
     });
-  }, [alerts, partyOptions, vehicleNames, alertTypeNames]);
+    const customRows = customAlerts.map((item) => ({
+      id: `custom|${item.externalId}`,
+      party: "Custom",
+      name: item.alertName,
+      vehicle: [item.operation, item.value].filter(Boolean).join(" "),
+      details: [
+        {
+          id: item.externalId,
+          source: "custom" as const,
+          type: item.subject || item.alertName,
+          vehicle: item.messageBody,
+          mobile: item.mobile ? "Yes" : "No",
+        },
+      ],
+    }));
+    return [...alertRows, ...customRows];
+  }, [alerts, customAlerts, partyOptions, vehicleNames, alertTypeNames]);
 
   const filteredRows = useMemo(() => {
     const query = searchText.trim().toLowerCase();
@@ -198,6 +234,7 @@ export default function AddAlert() {
     setOperation("");
     setConditionValue("");
     setGeofenceRestriction(false);
+    setGeofenceSelectType("");
     setTripRestriction(false);
     setTripRestrictionType("");
     setSubject("");
@@ -216,23 +253,79 @@ export default function AddAlert() {
     setSelectedVehicles((current) => (current.includes(value) ? current : [...current, value]));
   };
 
-  const handleTypeAdd = () => {
+  const handleTypeAdd = async () => {
+    if (isAddingType) return;
     if (!alertType) {
       toast.error("Please select Alert Type.");
       return;
     }
-    if (draftTypes.some((entry) => entry.alertType === alertType)) {
+    if (draftTypes.some((entry) => entry.label === alertType)) {
       toast.error("This alert type is already added.");
       return;
     }
-    setDraftTypes((current) => [...current, { alertType, mobile: mobileEnabled }]);
-    setTypeModalOpen(false);
-    setAlertType("");
-    toast.success("Alert type added. Click Save to store the alert.");
+    try {
+      const created = await createAlertType({ alertTypes: [alertType], mobile: mobileEnabled }).unwrap();
+      setDraftTypes((current) => [
+        ...current,
+        { id: created.externalId || alertType, label: created.alertTypes[0] || alertType, mobile: mobileEnabled },
+      ]);
+      setTypeModalOpen(false);
+      setAlertType("");
+      toast.success("Alert type added. Click Save to store the alert.");
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Could not add the alert type."));
+    }
   };
 
-  const handleCustomAdd = () => {
-    toast.error("Custom alerts cannot be saved yet: the alert API has no custom alert fields.");
+  const handleCustomAdd = async () => {
+    if (isAddingCustom) return;
+    if (!customAlertName.trim()) {
+      toast.error("Please enter Alert Name.");
+      return;
+    }
+    if (!operation) {
+      toast.error("Please select Operation.");
+      return;
+    }
+    if (!conditionValue.trim()) {
+      toast.error("Please enter Value.");
+      return;
+    }
+    if (geofenceRestriction && !geofenceSelectType) {
+      toast.error("Please select Geofence Restriction Type.");
+      return;
+    }
+    if (tripRestriction && !tripRestrictionType) {
+      toast.error("Please select Trip Restriction Type.");
+      return;
+    }
+    if (!subject.trim()) {
+      toast.error("Please enter Subject / Title.");
+      return;
+    }
+    if (!messageBody.trim()) {
+      toast.error("Please enter Message / Mail Body.");
+      return;
+    }
+    try {
+      await createCustomAlert({
+        alertName: customAlertName.trim(),
+        operation,
+        value: conditionValue.trim(),
+        enableGeofenceRestrictions: geofenceRestriction,
+        ...(geofenceRestriction ? { geofenceSelectType } : {}),
+        enableTripRestrictions: tripRestriction,
+        ...(tripRestriction ? { tripSelectType: tripRestrictionType } : {}),
+        subject: subject.trim(),
+        messageBody: messageBody.trim(),
+        mobile: customMobile,
+      }).unwrap();
+      resetCustomForm();
+      setCustomModalOpen(false);
+      toast.success("Custom alert added.");
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Could not add the custom alert."));
+    }
   };
 
   const handleSave = async () => {
@@ -265,7 +358,7 @@ export default function AddAlert() {
           alertAssignedTo: assignedTo,
           [assignedTo]: selectedParty,
           vehicle,
-          alertType: entry.alertType,
+          alertType: entry.id,
           mobile: entry.mobile,
           status: Status.ACTIVE,
           reason: "New alert created",
@@ -299,7 +392,11 @@ export default function AddAlert() {
         setPendingDelete(null);
         return;
       }
-      const results = await Promise.allSettled(activeRow.details.map((detail) => deleteAlert(detail.id).unwrap()));
+      const results = await Promise.allSettled(
+        activeRow.details.map((detail) =>
+          (detail.source === "custom" ? deleteCustomAlert(detail.id) : deleteAlert(detail.id)).unwrap(),
+        ),
+      );
       const failed = results.filter((result): result is PromiseRejectedResult => result.status === "rejected");
       if (failed.length) {
         toast.error(apiErrorMessage(failed[0].reason, "Could not delete the alert."));
@@ -311,7 +408,8 @@ export default function AddAlert() {
       return;
     }
     try {
-      await deleteAlert(pendingDelete.detail.id).unwrap();
+      const remove = pendingDelete.detail.source === "custom" ? deleteCustomAlert : deleteAlert;
+      await remove(pendingDelete.detail.id).unwrap();
       setPendingDelete(null);
       toast.success("Alert type removed.");
     } catch (error) {
@@ -428,8 +526,8 @@ export default function AddAlert() {
               <div className="mt-4 flex flex-wrap gap-1.5" aria-label="Alert types to save">
                 {draftTypes.map((entry, index) => (
                   <span key={`type-${index}`} className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium ${isDark ? "border-violet-300/20 bg-violet-300/[0.08] text-violet-100" : "border-violet-200 bg-violet-50 text-violet-800"}`}>
-                    {alertTypeNames.get(entry.alertType) ?? entry.alertType} · Mobile {entry.mobile ? "Yes" : "No"}
-                    <button type="button" aria-label={`Remove ${alertTypeNames.get(entry.alertType) ?? entry.alertType}`} onClick={() => setDraftTypes((current) => current.filter((_item, itemIndex) => itemIndex !== index))} className="opacity-70 hover:opacity-100">
+                    {entry.label} · Mobile {entry.mobile ? "Yes" : "No"}
+                    <button type="button" aria-label={`Remove ${entry.label}`} onClick={() => setDraftTypes((current) => current.filter((_item, itemIndex) => itemIndex !== index))} className="opacity-70 hover:opacity-100">
                       <X className="h-3 w-3" />
                     </button>
                   </span>
@@ -592,7 +690,7 @@ export default function AddAlert() {
           footer={
             <>
               <button type="button" className={secondaryButtonClass(isDark)} onClick={() => setTypeModalOpen(false)}>Cancel</button>
-              <button type="submit" className={primaryButtonClass(isDark)}>Add</button>
+              <button type="submit" className={primaryButtonClass(isDark)} disabled={isAddingType}>{isAddingType ? "Adding..." : "Add"}</button>
             </>
           }
         >
@@ -620,7 +718,7 @@ export default function AddAlert() {
           footer={
             <>
               <button type="button" onClick={resetCustomForm} className={secondaryButtonClass(isDark)}>Reset</button>
-              <button type="submit" className={primaryButtonClass(isDark)}>Add</button>
+              <button type="submit" className={primaryButtonClass(isDark)} disabled={isAddingCustom}>{isAddingCustom ? "Adding..." : "Add"}</button>
             </>
           }
         >
@@ -634,7 +732,7 @@ export default function AddAlert() {
               <h3 className={`${panelHeaderClass} ${sectionTitleClass(isDark)}`}>Alert Conditions</h3>
               <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-3">
                 <div>
-                  <label className={labelClass(isDark)} htmlFor="custom-sensor">Sensor {required}</label>
+                  <label className={labelClass(isDark)} htmlFor="custom-sensor">Sensor </label>
                   <select id="custom-sensor" className={inputClass(isDark)} value={sensor} onChange={(event) => setSensor(event.target.value)}>
                     <option value="">Select</option>
                     {sensors.map((item) => (
@@ -646,12 +744,9 @@ export default function AddAlert() {
                   <label className={labelClass(isDark)} htmlFor="custom-operation">Operation {required}</label>
                   <select id="custom-operation" className={inputClass(isDark)} value={operation} onChange={(event) => setOperation(event.target.value)}>
                     <option value="">Select</option>
-                    <option value="=">Equal (=)</option>
-                    <option value="!=">Not Equal (!=)</option>
-                    <option value=">">Greater Than (&gt;)</option>
-                    <option value="<">Less Than (&lt;)</option>
-                    <option value=">=">Greater Than or Equal (&gt;=)</option>
-                    <option value="<=">Less Than or Equal (&lt;=)</option>
+                    {alertOperationOptions.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -659,9 +754,36 @@ export default function AddAlert() {
                   <input id="custom-value" className={inputClass(isDark)} placeholder="Enter Alert Value" value={conditionValue} onChange={(event) => setConditionValue(event.target.value)} />
                 </div>
                 <label className={checkboxLabelClass(isDark)}>
-                  <input type="checkbox" checked={geofenceRestriction} onChange={(event) => setGeofenceRestriction(event.target.checked)} className={checkboxClass} />
+                  <input
+                    type="checkbox"
+                    checked={geofenceRestriction}
+                    onChange={(event) => {
+                      const enabled = event.target.checked;
+                      setGeofenceRestriction(enabled);
+                      if (!enabled) setGeofenceSelectType("");
+                    }}
+                    className={checkboxClass}
+                  />
                   Enable Geofence Restrictions
                 </label>
+                {geofenceRestriction && (
+                  <div>
+                    <label className={labelClass(isDark)} htmlFor="custom-geofence-type">
+                      Geofence Restriction Type {required}
+                    </label>
+                    <select
+                      id="custom-geofence-type"
+                      className={inputClass(isDark)}
+                      value={geofenceSelectType}
+                      onChange={(event) => setGeofenceSelectType(event.target.value as GeofenceSelectType | "")}
+                    >
+                      <option value="">Select</option>
+                      {geofenceSelectTypeOptions.map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <label className={checkboxLabelClass(isDark)}>
                   <input
                     type="checkbox"

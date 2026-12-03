@@ -19,9 +19,11 @@ import { Status, statusLabel } from "@/enums/Status";
 import type { PaymentDetails } from "@/interfaces/PaymentDetails";
 import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { indexMasterNames, masterLabel } from "@/lib/masterRef";
 import {
 	useGetClientMasterQuery,
 	useGetLanguagesQuery,
+	useGetTimezonesQuery,
 	useGetTransporterMasterQuery,
 } from "@/store/services/api/Master";
 import {
@@ -164,6 +166,7 @@ export default function Transporter() {
 	const { data: transporterList = [], isFetching, refetch } = useGetTransportersQuery();
 	const { data: clientMaster = [] } = useGetClientMasterQuery();
 	const { data: languages = [] } = useGetLanguagesQuery();
+	const { data: timezones = [] } = useGetTimezonesQuery();
 	const { data: paymentList = [] } = useGetPaymentDetailsListQuery();
 	const [deleteTransporter, { isLoading: isDeleting }] = useDeleteTransporterMutation();
 	const [updateTransporterStatus, { isLoading: isUpdatingStatus }] =
@@ -196,11 +199,19 @@ export default function Transporter() {
 			);
 			return { id: match?.id ?? raw, label: match?.name ?? raw };
 		};
-		const languageNames = new Map<string, string>(
-			languages.map((language): [string, string] => [
-				String(language.externalId ?? language.id ?? language.language),
-				language.language,
-			]),
+		const languageNames = indexMasterNames(
+			languages.map((language) => ({
+				id: language.id,
+				externalId: language.externalId,
+				label: language.language,
+			})),
+		);
+		const timezoneNames = indexMasterNames(
+			timezones.map((timezone) => ({
+				id: timezone.id,
+				externalId: timezone.externalId,
+				label: timezone.timezone ?? "",
+			})),
 		);
 		const paymentByTransporter = new Map<string, PaymentDetails>();
 		for (const payment of paymentList) {
@@ -213,6 +224,7 @@ export default function Transporter() {
 		}
 		return transporterList.map((transporter, index) => {
 			const languageId = transporter.language != null ? String(transporter.language) : "";
+			const timezoneId = transporter.timezone != null ? String(transporter.timezone) : "";
 			const isActive =
 				transporter.active !== false &&
 				String(transporter.status ?? "").toLowerCase() !== Status.INACTIVE;
@@ -239,7 +251,7 @@ export default function Transporter() {
 				email: transporter.email ?? "",
 				company: transporter.companyName ?? "",
 				inactiveTime: transporter.inactiveTime == null ? "" : String(transporter.inactiveTime),
-				timezone: transporter.timezone ?? "",
+				timezone: masterLabel(timezoneId, transporter.timezoneName, timezoneNames),
 				status: isActive ? "Active" : "Inactive",
 				reason: isActive ? "" : transporter.reason?.trim() ?? "",
 				autoExp: yesNo(transporter.inactiveAfterExpiry),
@@ -247,13 +259,13 @@ export default function Transporter() {
 				subDue: formatDate(transporter.subscriptionDueDate),
 				subExtended: formatDate(transporter.subscriptionExtendDate),
 				inactiveDate: formatDate(transporter.inactiveDate),
-				language: languageNames.get(languageId) ?? languageId,
+				language: masterLabel(languageId, transporter.languageName, languageNames),
 				subOverride: yesNo(transporter.overwriteSubscription),
 				suspension: transporter.suspended ? "Suspended" : "Active",
 				address: transporter.address ?? "",
 			};
 		});
-	}, [transporterList, clientMaster, languages, paymentList]);
+	}, [transporterList, clientMaster, languages, timezones, paymentList]);
 	const [search, setSearch] = useState("");
 	const [pageSize, setPageSize] = useState(10);
 	const [page, setPage] = useState(0);

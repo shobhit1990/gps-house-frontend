@@ -1,15 +1,23 @@
 import { api } from "../api";
 import type { Transporter, CreateTransporterRequest, UpdateTransporterRequest } from "@/interfaces/Transporter";
 import { Status } from "@/enums/Status";
+import { languageLabel, refId, timezoneLabel } from "@/lib/masterRef";
 import { statusChangeBody } from "@/lib/statusPayload";
 import { unwrapList, unwrapResponse, type ApiEnvelope } from "../utils/unwrapResponse";
 
-type TransporterApiRecord = Omit<Transporter, "externalId" | "active" | "status" | "reason"> & {
+type TransporterApiRecord = Omit<Transporter, "externalId" | "active" | "status" | "reason" | "timezone" | "language"> & {
   externalId?: string;
   active?: boolean | string | number;
   status?: Status | string;
   reason?: string | null;
+  timezone?: unknown;
+  language?: unknown;
 };
+
+const namedRef = (id: string, label: string): { id: string; name?: string } => ({
+  id: id || label,
+  name: label && label !== id ? label : undefined,
+});
 
 const asOptionalText = (value: unknown): string | undefined => {
   if (value == null || value === "") return undefined;
@@ -32,10 +40,16 @@ const isTransporterActive = (record: { active?: unknown; status?: unknown }): bo
 const normalizeTransporter = (record?: TransporterApiRecord | null): Transporter => {
   const safeRecord = record && typeof record === "object" ? record : ({} as TransporterApiRecord);
   const active = isTransporterActive(safeRecord);
+  const timezone = namedRef(refId(safeRecord.timezone), timezoneLabel(safeRecord.timezone));
+  const language = namedRef(refId(safeRecord.language), languageLabel(safeRecord.language));
   return {
     ...safeRecord,
     id: safeRecord.id ?? "",
     externalId: String(safeRecord.externalId ?? safeRecord.id ?? ""),
+    timezone: timezone.id,
+    timezoneName: timezone.name,
+    language: language.id,
+    languageName: language.name,
     // API may return phone as a number — keep string so forms can safely .trim().
     phone: asOptionalText(safeRecord.phone),
     name: asOptionalText(safeRecord.name),

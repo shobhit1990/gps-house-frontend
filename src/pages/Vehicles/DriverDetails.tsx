@@ -14,6 +14,7 @@ import type { CreateDriverDetailRequest } from "@/interfaces/DriverDetail";
 import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { useGetTransporterMasterQuery } from "@/store/services/api/Master";
+import { useGetLicensesQuery } from "@/store/services/api/License";
 import {
 	useCreateDriverDetailMutation,
 	useDeleteDriverDetailMutation,
@@ -120,7 +121,10 @@ const toDriverRecord = (driver: DriverDetail, transporterName: string): DriverRe
 	insuranceExpiry: driver.lifeInsuranceExpiryDate ?? "",
 	licenseAvailable: driver.licenseAvailable ?? false,
 	licenseNumber: driver.licenseNumber ?? "",
-	licenseType: driver.licenseToDrive?.join(", ") ?? "",
+	licenseType:
+		driver.licenseToDriveNames?.filter(Boolean).join(", ") ||
+		driver.licenseToDrive?.join(", ") ||
+		"",
 	licenseIssue: driver.licenseIssueDate ?? "",
 	licenseExpiry: driver.licenseExpiryDate ?? "",
 	mediclaimNo: driver.mediclaimNumber ?? "",
@@ -141,6 +145,7 @@ export default function DriverDetails() {
 	const isDark = theme !== "light";
 	const { data: driverDetails = [], isLoading, isError, refetch } = useGetDriverDetailsQuery();
 	const { data: transporterOptions = [] } = useGetTransporterMasterQuery();
+	const { data: licenses = [] } = useGetLicensesQuery();
 	const [createDriverDetail] = useCreateDriverDetailMutation();
 	const [updateDriverDetail, { isLoading: isUpdatingDriver }] = useUpdateDriverDetailMutation();
 	const [updateDriverDetailStatus, { isLoading: isUpdatingDriverStatus }] =
@@ -166,14 +171,35 @@ export default function DriverDetails() {
 		() => new Map(transporterOptions.map((transporter) => [transporter.id, transporter.name])),
 		[transporterOptions],
 	);
+	const licenseNames = useMemo(() => {
+		const names = new Map<string, string>();
+		for (const license of licenses) {
+			const label = license.license?.trim();
+			if (!label) continue;
+			if (license.externalId) names.set(license.externalId, label);
+			if (license.id != null) names.set(String(license.id), label);
+		}
+		return names;
+	}, [licenses]);
 	const rows = useMemo(
 		() => [
-			...driverDetails.map((detail) =>
-				toDriverRecord(detail, transporterNames.get(detail.transporter) ?? detail.transporterName ?? ""),
-			),
+			...driverDetails.map((detail) => {
+				const record = toDriverRecord(
+					detail,
+					transporterNames.get(detail.transporter) ?? detail.transporterName ?? "",
+				);
+				const named = detail.licenseToDriveNames?.filter(Boolean) ?? [];
+				const fromIds = (detail.licenseToDrive ?? [])
+					.map((id) => licenseNames.get(id) || id)
+					.filter(Boolean);
+				return {
+					...record,
+					licenseType: named.length ? named.join(", ") : fromIds.join(", "),
+				};
+			}),
 			...uploadedRows,
 		],
-		[driverDetails, transporterNames, uploadedRows],
+		[driverDetails, transporterNames, uploadedRows, licenseNames],
 	);
 
 	const visibleColumns = columns.filter((column) => !hiddenColumns.includes(column.key));

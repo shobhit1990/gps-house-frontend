@@ -1,0 +1,76 @@
+Evening Updates - 21 Nov to 02 Dec 2026
+
+21/11/2026 - Evening:
+- Fixed bugs (Vehicle, Reports and Dashboard)
+- Advance Dashboard and Analytics Dashboard UI correction and API integration
+- Added History Tracking page with Route Map and playback feature
+- Added Dashboard Filter Dialog and vehicle marker images (bike/car)
+- Updated Distance, Driver Assignment, Expense, Stoppage, Travel and Vehicle Log reports (UI + API)
+- Improved Vehicle and Client forms with phone validation and Vehicle Status handling
+- Updated Vehicle Detail page
+
+25/11/2026 - Evening:
+- Completed Expense Report API integration with search filters and date filter fixes
+- Integrated POI, SIM Tracking and Mobile Report APIs
+- Updated Stoppage and Travel Summary filters to single-select
+- Fixed API object conversion and React rendering errors in Travel/Stoppage reports
+
+26/11/2026 - Evening:
+- Simplified Device Status handling (active by default) and added Groups Edit Mode
+- Added new ChangeStatusDialog component
+- Updated Enquiry page and Master pages (DeviceType, Roles, Owners)
+- Updated Transporter, Vehicle and Driver Details pages
+
+27/11/2026 - Evening: (GPS House)
+- Reports filters fix (Distance / Subscription Expired)
+- Master API / dropdown errors fix
+- Announcement + Active remove (forms)
+- TripRestrictions enum (Add Alert)
+- Playback history Tracking update
+- Add Device / Transporter prefill + logout bug fix
+- GPS House logo (Login + Sidebar)
+- vehiclePayloads error fix
+- Updated Announcement page (full UI) and improved Ride/Stoppage playback
+- Improved Transporter client filtering
+
+28/11/2026 - Evening: Fixed Bugs
+- Improved client, transporter, vehicle selection in Payment, Expense, Vehicle, and Dashboard filters
+- Vehicle list now filters by selected client and transporter
+- Enhanced reports - Expense, Geofence, POI, Stoppage, Travel, Ride, Distance, Idle, and related reports
+- Cleaned up list pages - Vehicle, Client, Transporter, Devices, Groups, Master modules
+- Added VehicleMultiSelect and DeleteConfirmDialog components
+- Updated Alert pages (AddAlert, Announcement, ParkScheduler, ServiceAndMaintenance)
+- Added Geofence Report API
+
+30/11/2026 - Evening: (GPS Fixed Bugs)
+- Reports: Idle Summary, Status, Expense, Ride, Distance & Stoppage reports - filters, dropdowns, API integration and UI fixes
+- Driver & Vehicle: Vehicle dropdown integration, validation, edit-form data binding and enum updates
+- Device Inventory: Add form updates, device status payload correction and API fixes
+- Transporter: Edit form, client selection, billing details API and status update fixes
+- Dashboard & UI: Analytics theme alignment, table layouts, labels and topbar z-index fixes
+- Contact Us & Other Fixes: Contact Us tab, add form and API integration
+- Applied VehicleBodyType enum in Vehicle forms and removed Password field from Inventory
+- Updated Expense Report with new report types
+- Improved select/disable logic across Report pages
+
+01/12/2026 - Evening: GPS House
+- Vehicle & Device - Updated edit functionality, removed unnecessary action icons, fixed VehicleDetail crashes, and improved related edit forms with Close buttons
+- User & Role Management - User/Role Permission APIs, fixed UI alignment and spacing, resolved TypeScript issues, and updated permission navigation
+- Form Validation & Transporter Management - Implemented tab-wise validation to allow navigation only after saving, and removed unnecessary Access Management validation from Add Transporter
+- Reports - Fixed table refresh after adding records, resolved daily schedule date errors, updated Distance Report sorting, and made Ride Report duration dropdown dynamic
+- UI & Responsive Improvements
+- UI consistency update across 100+ files (dialog styling, table overflow, footer layout)
+- Added ChangeClientOwnerDialog and ChangeTransporterClientDialog
+- Updated Sidebar and routes for Permissions structure
+
+02/12/2026 - Evening: (GPS Fixed Bugs)
+- Fixed JobSheet validation, Assign Type dropdown and UserPermissions render issues
+- Added Show/Hide Password and fixed Payment Details edit/reset functionality
+- Fixed column-wise refresh and added Reset buttons across multiple modules
+- Redesigned Raise Ticket and Answer Ticket UI; added Announcement Title validation
+- Standardized Active/Inactive badges and fixed Devices SIM column styling
+- Made Login Page responsive, removed Demo Login
+- Added Notification filtering in NotificationList
+- Added History Playback panel styling
+- Updated Ticket List page
+- Updated Payment Details API

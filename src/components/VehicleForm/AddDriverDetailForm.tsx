@@ -3,6 +3,7 @@ import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { LoaderCircle, Plus, Trash2, X } from "lucide-react";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { licenseLabel, refIds } from "@/lib/masterRef";
 import { digitsOnly, isValidPhone, PHONE_MAX_LENGTH, phoneErrorMessage } from "@/lib/formValidation";
 import type { DriverDetail } from "@/interfaces/DriverDetail";
 import type { MasterOption } from "@/interfaces/EntityMaster";
@@ -156,14 +157,21 @@ const resolveMasterId = (value: string, options: MasterOption[], nameHint?: stri
 	return raw;
 };
 
-const resolveLicenseId = (values: string[], options: MasterOption[]) => {
-	for (const raw of values.map((value) => String(value ?? "").trim()).filter(Boolean)) {
-		const byId = options.find((option) => option.id === raw || String(option.externalId ?? "") === raw);
+const resolveLicenseId = (values: unknown[], options: MasterOption[]) => {
+	for (const value of values) {
+		const ids = refIds(value);
+		const name = licenseLabel(value).trim().toLowerCase();
+		const byId = options.find((option) => {
+			const keys = [option.id, option.externalId]
+				.map((id) => (id == null ? "" : String(id).trim()))
+				.filter(Boolean);
+			return ids.some((id) => keys.includes(id));
+		});
 		if (byId) return byId.id;
-		const byName = options.find((option) => option.name?.trim().toLowerCase() === raw.toLowerCase());
+		const byName = options.find((option) => name && option.name?.trim().toLowerCase() === name);
 		if (byName) return byName.id;
 	}
-	return values[0] ? String(values[0]) : "";
+	return "";
 };
 
 const optionMatchesId = (options: MasterOption[], value: string) => {
@@ -220,7 +228,12 @@ const toFormValues = (
 	licenseAvailable: driver.licenseAvailable ?? false,
 	licenseVerified: driver.licenseVerified ?? false,
 	geoAttendance: driver.enableGeoVerifiedAttendance ?? false,
-	licenseToDrive: resolveLicenseId(driver.licenseToDrive ?? [], licenses),
+	licenseToDrive: resolveLicenseId(
+		driver.licenseToDriveNames?.length
+			? [...(driver.licenseToDrive ?? []), ...driver.licenseToDriveNames]
+			: (driver.licenseToDrive ?? []),
+		licenses,
+	),
 	geofences: (driver.geofences ?? []).filter(Boolean).join(", "),
 	reason: driver.reason ?? "",
 });
@@ -253,11 +266,15 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 	const { data: licenses = [], isLoading: licensesLoading } = useGetLicensesQuery();
 	const licenseOptions: MasterOption[] = useMemo(
 		() =>
-			licenses.map((item) => ({
-				id: item.externalId,
-				externalId: item.externalId,
-				name: item.license,
-			})),
+			licenses.map((item) => {
+				const id = String(item.externalId || item.id || "");
+				const alternateId = item.id != null ? String(item.id) : "";
+				return {
+					id,
+					externalId: alternateId && alternateId !== id ? alternateId : item.externalId,
+					name: item.license,
+				};
+			}),
 		[licenses],
 	);
 	const { theme } = useTheme();
@@ -267,6 +284,15 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 	const [activeTab, setActiveTab] = useState<DriverTab>(tabs[0]);
 	const [values, setValues] = useState(() =>
 		driver ? toFormValues(driver, clients, [], licenseOptions, []) : detailDefaults(),
+	);
+	const licenseSelectOptions = useMemo(
+		() =>
+			withOrphanOption(
+				licenseOptions,
+				values.licenseToDrive,
+				driver?.licenseToDriveNames?.[0] || values.licenseToDrive,
+			),
+		[licenseOptions, values.licenseToDrive, driver?.licenseToDriveNames],
 	);
 	const clientId = String(values.client ?? "").trim();
 	const transporterId = String(values.transporter ?? "").trim();
@@ -741,7 +767,7 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 									className={inputClass}
 								>
 									<option value="">{licensesLoading ? "Loading licenses…" : "Select License"}</option>
-									{licenseOptions.map((option) => (
+									{licenseSelectOptions.map((option) => (
 										<option key={option.id} value={option.id}>{option.name}</option>
 									))}
 								</select>,

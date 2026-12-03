@@ -1,8 +1,9 @@
 import { api } from "../api";
 import type { Client, CreateClientRequest, UpdateClientRequest } from "@/interfaces/Client";
+import { languageLabel, refId, timezoneLabel } from "@/lib/masterRef";
 import { unwrapList, unwrapResponse, type ApiEnvelope } from "../utils/unwrapResponse";
 
-type ClientApiRecord = Omit<Client, "externalId" | "companyName" | "userName" | "owner_name"> & {
+type ClientApiRecord = Omit<Client, "externalId" | "companyName" | "userName" | "owner_name" | "timezone" | "language"> & {
   externalId?: string;
   companyName?: string;
   company?: string;
@@ -10,18 +11,32 @@ type ClientApiRecord = Omit<Client, "externalId" | "companyName" | "userName" | 
   username?: string;
   owner_name?: string;
   ownerName?: string;
+  timezone?: unknown;
+  language?: unknown;
 };
+
+const namedRef = (id: string, label: string): { id: string; name?: string } => ({
+  id: id || label,
+  name: label && label !== id ? label : undefined,
+});
 
 const asOptionalText = (value: unknown): string | undefined => {
   if (value == null || value === "") return undefined;
   return String(value).trim() || undefined;
 };
 
-const normalizeClient = (record: ClientApiRecord): Client => ({
+const normalizeClient = (record: ClientApiRecord): Client => {
+  const timezone = namedRef(refId(record.timezone), timezoneLabel(record.timezone));
+  const language = namedRef(refId(record.language), languageLabel(record.language));
+  return {
   ...record,
   companyName: record.companyName ?? record.company ?? "",
   userName: record.userName ?? record.username ?? "",
   owner_name: record.owner_name ?? record.ownerName ?? "",
+  timezone: timezone.id,
+  timezoneName: timezone.name,
+  language: language.id,
+  languageName: language.name,
   // API sometimes returns phone as a number — keep it string for forms / .trim().
   phone: asOptionalText(record.phone),
   name: asOptionalText(record.name),
@@ -29,7 +44,8 @@ const normalizeClient = (record: ClientApiRecord): Client => ({
   address: asOptionalText(record.address),
   domain: asOptionalText(record.domain),
   externalId: String(record?.externalId ?? record?.id ?? ""),
-});
+};
+};
 
 export const clientApi = api.injectEndpoints({
   endpoints: (builder) => ({

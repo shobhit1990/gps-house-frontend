@@ -38,6 +38,8 @@ export type UpdateDriverDetailRequest = Partial<CreateDriverDetailRequest>;
 export interface DriverDetail extends CreateDriverDetailRequest {
 	id: string | number;
 	externalId: string;
+	/** Display names when the API nests license objects. */
+	licenseToDriveNames?: string[];
 	clientName?: string;
 	transporterName?: string;
 	vehicleName?: string;

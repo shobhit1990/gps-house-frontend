@@ -11,6 +11,7 @@ import {
 	useGetOwnerMasterQuery,
 	useGetTimezonesQuery,
 } from "@/store/services/api/Master";
+import { masterOptionValue, resolveMasterSelect } from "@/lib/masterRef";
 import {
 	digitsOnly,
 	emailErrorMessage,
@@ -75,10 +76,10 @@ const valuesFromClient = (client: Client): ClientFormValues => ({
 	email: client.email ?? "",
 	phone: digitsOnly(String(client.phone ?? ""), PHONE_MAX_LENGTH),
 	address: client.address ?? "",
-	language: client.language ?? "",
+	language: client.languageName || client.language || "",
 	domain: client.domain ?? "",
 	maxVehicleCount: client.maxVehicleCount != null ? String(client.maxVehicleCount) : "",
-	timezone: client.timezone ?? "",
+	timezone: client.timezoneName || client.timezone || "",
 	active: client.active ?? true,
 });
 
@@ -139,7 +140,7 @@ export function AddClientForm({ client, onClose }: AddClientFormProps) {
 	const languageOptions = useMemo(
 		() => languages.length > 0
 			? languages.map((item) => ({
-				value: String(item.externalId ?? item.id ?? item.language),
+				value: masterOptionValue(item, item.language),
 				label: item.language,
 			}))
 			: fallbackLanguages.map((language) => ({ value: language, label: language })),
@@ -150,7 +151,7 @@ export function AddClientForm({ client, onClose }: AddClientFormProps) {
 			? timezones
 				.filter((item) => item.timezone)
 				.map((item) => ({
-					value: String(item.externalId ?? item.id ?? item.timezone),
+					value: masterOptionValue(item, item.timezone ?? ""),
 					label: item.timezone ?? "",
 				}))
 			: fallbackTimezones.map((timezone) => ({ value: timezone, label: timezone })),
@@ -180,18 +181,30 @@ export function AddClientForm({ client, onClose }: AddClientFormProps) {
 	}, [cropOpen, onClose]);
 
 	useEffect(() => {
+		const languageRecords = languages.map((item) => ({
+			id: item.id,
+			externalId: item.externalId,
+			label: item.language,
+		}));
+		const timezoneRecords = timezones.map((item) => ({
+			id: item.id,
+			externalId: item.externalId,
+			label: item.timezone ?? "",
+		}));
 		setValues((current) => ({
 			...current,
 			language:
-				languageOptions.find((option) => option.value === current.language || option.label === current.language)?.value ??
-				languageOptions[0]?.value ??
+				resolveMasterSelect(current.language, languageRecords) ||
+				current.language ||
+				languageOptions[0]?.value ||
 				"",
 			timezone:
-				timezoneOptions.find((option) => option.value === current.timezone || option.label === current.timezone)?.value ??
-				timezoneOptions[0]?.value ??
+				resolveMasterSelect(current.timezone, timezoneRecords) ||
+				current.timezone ||
+				timezoneOptions[0]?.value ||
 				"",
 		}));
-	}, [languageOptions, timezoneOptions]);
+	}, [languages, timezones, languageOptions, timezoneOptions]);
 
 	useEffect(() => {
 		if (!client || ownersLoading) return;

@@ -22,6 +22,7 @@ export type UpdateTechnicianRequest = Partial<CreateTechnicianRequest>;
 export interface Technician extends Omit<CreateTechnicianRequest, "password" | "confirmPassword"> {
   id: string | number;
   externalId: string;
+  timezoneName?: string;
   password?: string;
   createdAt?: string;
   updatedAt?: string;

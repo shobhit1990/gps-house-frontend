@@ -10,11 +10,16 @@ import {
 } from "@/components/Permissions/PermissionMatrix";
 import { useAuth } from "@/contexts/AuthContext";
 import { UserType, userTypeLabel } from "@/enums/UserType";
+import type { MasterOption } from "@/interfaces/EntityMaster";
 import type { MenuItem } from "@/interfaces/Menu";
 import type { UserPermissionFlags } from "@/interfaces/Permission";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { flattenPermissionMenus } from "@/lib/permissionMenus";
-import { useGetClientsQuery } from "@/store/services/api/Client";
+import {
+	useGetClientMasterQuery,
+	useGetTechnicianMasterQuery,
+	useGetTransporterMasterQuery,
+} from "@/store/services/api/Master";
 import { useGetSidebarMenusQuery } from "@/store/services/api/Menu";
 import {
 	useCreateUserPermissionMutation,
@@ -22,8 +27,6 @@ import {
 	useGetUserPermissionsQuery,
 	useUpdateUserPermissionMutation,
 } from "@/store/services/api/Permission";
-import { useGetTechniciansQuery } from "@/store/services/api/Technician";
-import { useGetTransportersQuery } from "@/store/services/api/Transporter";
 import { useGetUsersQuery } from "@/store/services/api/User";
 import { useSelector } from "@/store/hooks";
 import { selectMenus } from "@/store/slices/authSlice";
@@ -64,6 +67,7 @@ type SubjectOption = { id: string; label: string };
 // Stable empty references so `= []` defaults don't create a new array every render
 // (which would retrigger effects/memos and cause an infinite update loop).
 const EMPTY_MENUS: MenuItem[] = [];
+const EMPTY_OPTIONS: MasterOption[] = [];
 
 export default function UserPermissions() {
 	const { logout } = useAuth();
@@ -84,11 +88,15 @@ export default function UserPermissions() {
 	const loadTechnicians = subjectType === UserType.TECHNICIAN;
 	const loadUsers = subjectType === UserType.USER;
 
-	const { data: clients = [], isFetching: isClientsFetching } = useGetClientsQuery(undefined, { skip: !loadClients });
-	const { data: transporters = [], isFetching: isTransportersFetching } = useGetTransportersQuery(undefined, {
-		skip: !loadTransporters,
+	// Master endpoints return `{ id, name }` options and work for every role.
+	const { data: clients = EMPTY_OPTIONS, isFetching: isClientsFetching } = useGetClientMasterQuery({
+		skip: !loadClients,
 	});
-	const { data: technicians = [], isFetching: isTechniciansFetching } = useGetTechniciansQuery(undefined, {
+	const { data: transporters = EMPTY_OPTIONS, isFetching: isTransportersFetching } = useGetTransporterMasterQuery(
+		undefined,
+		{ skip: !loadTransporters },
+	);
+	const { data: technicians = EMPTY_OPTIONS, isFetching: isTechniciansFetching } = useGetTechnicianMasterQuery({
 		skip: !loadTechnicians,
 	});
 	const { data: users = [], isFetching: isUsersFetching } = useGetUsersQuery(undefined, { skip: !loadUsers });
@@ -114,22 +122,13 @@ export default function UserPermissions() {
 
 	const subjectOptionsList: SubjectOption[] = useMemo(() => {
 		if (subjectType === UserType.CLIENT) {
-			return clients.map((item) => ({
-				id: item.externalId,
-				label: item.companyName || item.userName || item.name || item.externalId,
-			}));
+			return clients.map((item) => ({ id: item.externalId ?? item.id, label: item.name }));
 		}
 		if (subjectType === UserType.TRANSPORTER) {
-			return transporters.map((item) => ({
-				id: item.externalId,
-				label: item.companyName || item.userName || item.name || item.externalId,
-			}));
+			return transporters.map((item) => ({ id: item.externalId ?? item.id, label: item.name }));
 		}
 		if (subjectType === UserType.TECHNICIAN) {
-			return technicians.map((item) => ({
-				id: item.externalId,
-				label: item.companyName || item.userName || item.name || item.externalId,
-			}));
+			return technicians.map((item) => ({ id: item.externalId ?? item.id, label: item.name }));
 		}
 		if (subjectType === UserType.USER) {
 			return users.map((item) => ({
@@ -140,6 +139,7 @@ export default function UserPermissions() {
 		return [];
 	}, [subjectType, clients, transporters, technicians, users]);
 
+	const subjectLabel = subjectType ? userTypeLabel(subjectType) : "User";
 	const selectedSubjectLabel = subjectOptionsList.find((item) => item.id === subjectId)?.label ?? "";
 	const subjectsLoading =
 		(loadClients && isClientsFetching) ||
@@ -360,7 +360,9 @@ export default function UserPermissions() {
 					isLoading={Boolean(subjectId) && (isPermissionsFetching || isMenusFetching) && draftRows.length === 0}
 					emptyLabel={
 						!subjectId
-							? "Select a user type and user to manage permissions."
+							? subjectType
+								? `Select a ${subjectLabel.toLowerCase()} to manage permissions.`
+								: "Select a user type first to manage permissions."
 							: menuRows.length === 0
 								? "No menus available to assign permissions."
 								: "No permission rows found."
@@ -398,16 +400,22 @@ export default function UserPermissions() {
 							</label>
 
 							<label className="relative block w-full sm:w-[260px]">
-								<span className="sr-only">User</span>
+								<span className="sr-only">{subjectLabel}</span>
 								<select
 									value={subjectId}
 									onChange={(event) => setSubjectId(event.target.value)}
 									disabled={!subjectType || subjectsLoading}
-									aria-label="Select user"
+									aria-label={`Select ${subjectLabel.toLowerCase()}`}
 									className={`${selectClass(isDark)} disabled:opacity-60`}
 								>
 									<option value="">
-										{subjectsLoading ? "Loading..." : subjectType ? "Select user" : "Select type first"}
+										{subjectsLoading
+											? "Loading..."
+											: subjectType
+												? subjectOptionsList.length === 0
+													? `No ${subjectLabel.toLowerCase()} found`
+													: `Select ${subjectLabel.toLowerCase()}`
+												: "Select type first"}
 									</option>
 									{subjectOptionsList.map((option) => (
 										<option key={option.id} value={option.id}>

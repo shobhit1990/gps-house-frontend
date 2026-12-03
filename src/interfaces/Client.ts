@@ -31,6 +31,8 @@ export type UpdateClientRequest = Partial<CreateClientRequest> & {
 export interface Client extends Omit<CreateClientRequest, "password" | "confirmPassword" | "status"> {
   id: string | number;
   externalId: string;
+  languageName?: string;
+  timezoneName?: string;
   password?: string;
   status?: Status;
   reason?: string;

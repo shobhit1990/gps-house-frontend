@@ -44,7 +44,7 @@ const tabs: Tab[] = [
   },
   {
     id: "vehicles",
-    label: "Vehicles",
+    label: "Vehicle Config",
     icon: Car,
     sections: [{ id: "distance", label: "Distance and lock", hint: "Transporter variation", icon: Gauge }],
   },
