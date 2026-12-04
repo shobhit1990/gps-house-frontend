@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { Loader2, X } from "lucide-react";
 import type { Owner } from "@/interfaces/Owner";
 import { useCreateOwnerMutation, useUpdateOwnerMutation } from "@/store/services/api/Owner";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 
 type AddOwnerDialogProps = {
 	isDark: boolean;
@@ -10,15 +12,13 @@ type AddOwnerDialogProps = {
 	onClose: () => void;
 };
 
-const apiErrorMessage = (error: unknown, fallback: string) => {
-	const data = (error as { data?: { message?: string } })?.data;
-	return data?.message || fallback;
-};
-
 export function AddOwnerDialog({ isDark, owner, onClose }: AddOwnerDialogProps) {
 	const isEdit = Boolean(owner);
 	const [ownerName, setOwnerName] = useState(owner?.ownerName ?? "");
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors({
+		ownerName: ["owner_name", "name"],
+	});
 	const [createOwner, { isLoading: isCreating }] = useCreateOwnerMutation();
 	const [updateOwner, { isLoading: isUpdating }] = useUpdateOwnerMutation();
 	const isSaving = isCreating || isUpdating;
@@ -26,7 +26,8 @@ export function AddOwnerDialog({ isDark, owner, onClose }: AddOwnerDialogProps) 
 	useEffect(() => {
 		setOwnerName(owner?.ownerName ?? "");
 		setFormError("");
-	}, [owner]);
+		clearFieldErrors();
+	}, [owner, clearFieldErrors]);
 
 	const inputClass = `h-[37px] w-full rounded-lg border px-3 text-[12px] outline-none transition focus:ring-2 ${
 		isDark
@@ -38,10 +39,12 @@ export function AddOwnerDialog({ isDark, owner, onClose }: AddOwnerDialogProps) 
 		event.preventDefault();
 		const name = ownerName.trim();
 		if (!name) {
-			setFormError("Owner name is required.");
+			setFieldError("ownerName", "Owner name is required.");
 			return;
 		}
 
+		setFormError("");
+		clearFieldErrors();
 		try {
 			if (owner) {
 				await updateOwner({ externalId: owner.externalId, ownerName: name }).unwrap();
@@ -53,7 +56,7 @@ export function AddOwnerDialog({ isDark, owner, onClose }: AddOwnerDialogProps) 
 			onClose();
 		} catch (error) {
 			console.error("Failed to save owner.", error);
-			setFormError(apiErrorMessage(error, "Could not save the owner. Please try again."));
+			setFormError(applyApiError(error, "Could not save the owner. Please try again."));
 		}
 	};
 
@@ -93,11 +96,14 @@ export function AddOwnerDialog({ isDark, owner, onClose }: AddOwnerDialogProps) 
 							onChange={(event) => {
 								setOwnerName(event.target.value);
 								setFormError("");
+								clearFieldError("ownerName");
 							}}
 							placeholder="Enter owner name"
-							aria-invalid={Boolean(formError)}
+							aria-invalid={Boolean(fieldErrors.ownerName)}
+							aria-describedby={fieldErrors.ownerName ? "owner-name-error" : undefined}
 							className={inputClass}
 						/>
+						<FieldError id="owner-name-error" message={fieldErrors.ownerName} isDark={isDark} />
 					</label>
 					{formError ? (
 						<p role="alert" className={`mt-2 text-[11px] ${isDark ? "text-rose-300" : "text-rose-600"}`}>{formError}</p>

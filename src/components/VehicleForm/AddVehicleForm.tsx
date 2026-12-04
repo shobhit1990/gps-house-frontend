@@ -12,6 +12,7 @@ import { addVehicleFields, type VehicleFieldConfig } from "@/interfaces/AddVehic
 import { addDeviceFields } from "@/interfaces/AddDeviceFields";
 import type { Device } from "@/interfaces/AddDevice";
 import type { Transporter } from "@/interfaces/Transporter";
+import type { MasterOption } from "@/interfaces/EntityMaster";
 import { masterOptionValue, resolveMasterSelect } from "@/lib/masterRef";
 import { useGetClientMasterQuery, useGetLanguagesQuery, useGetTimezonesQuery, useGetTransporterMasterQuery } from "@/store/services/api/Master";
 import { useLazyGetTransporterByIdQuery, useUpdateTransporterMutation } from "@/store/services/api/Transporter";
@@ -27,6 +28,9 @@ import { useLazyGetDeviceByIdQuery } from "@/store/services/api/AddDevice";
 import { VehicleStatus } from "@/enums/VehicleStatus";
 import { DEVICE_TYPE_ID } from "@/interfaces/AddDeviceFields";
 import { digitsOnly, PHONE_MAX_LENGTH } from "@/lib/formValidation";
+import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 
 const fallbackTimezones = ["(GMT+5:30) Asia/Calcutta", "(GMT+0:00) UTC", "(GMT-5:00) America/New_York"];
 const fallbackLanguages = ["English", "Hindi"];
@@ -132,37 +136,102 @@ const saveTargetByTab: Partial<Record<string, SaveTarget>> = {
 
 const usernamePattern = /^[A-Za-z0-9_\-*@]+$/;
 
-const apiErrorMessage = (error: unknown, fallback: string) => {
-    if (!error || typeof error !== "object" || !("data" in error)) {
-        return error instanceof Error ? error.message : fallback;
-    }
+/** Form field key -> backend field name(s) for the Add Vehicle tab, so API errors land under the right input. */
+const vehicleFieldAliases = {
+    vehicleNo: ["vehicle"],
+    mileage: [],
+    vehicleType: [],
+    overspeed: [],
+    idleTimeHour: ["hours"],
+    idleTimeMinute: ["minutes"],
+    vehicleClient: ["client"],
+    vehicleDevice: ["device"],
+    vehicleTransporter: ["transporter"],
+    subscriptionStart: ["subscriptionStartDate"],
+    subscriptionDue: ["subscriptionDueDate"],
+    fuelType: [],
+    currentOdometer: ["currentOdometerReading"],
+    nickname: ["vehicleNickname"],
+    remark: [],
+    durationOdometer: [],
+    remark2: [],
+    ownerName: [],
+    ownedBy: [],
+    vehicleBrand: [],
+    vehicleModel: [],
+    vehicleBody: [],
+    capacity: [],
+    manufactureDate: [],
+    purchaseDate: [],
+} as const;
+type VehicleFieldKey = keyof typeof vehicleFieldAliases;
 
-    const data = error.data;
-    if (!data || typeof data !== "object") return fallback;
+/** Payment Details tab (separate map: its transporter also comes back as `transporter`). */
+const paymentFieldAliases = {
+    paymentTransporter: ["transporter"],
+    sellingPrice: [],
+    paymentTerm: [],
+    installationDate: [],
+    rentalDueDate: [],
+    technicianName: [],
+    rental: [],
+    paymentRemark: ["remark"],
+} as const;
+type PaymentFieldKey = keyof typeof paymentFieldAliases;
 
-    const payload = data as {
-        message?: unknown;
-        errors?: Array<{ field?: string; message?: string }>;
-    };
-    if (typeof payload.message === "string" && payload.message.trim()) return payload.message;
-    if (Array.isArray(payload.message)) return payload.message.filter((message): message is string => typeof message === "string").join(" ");
-    if (Array.isArray(payload.errors)) {
-        const details = payload.errors
-            .map(({ field, message }) => (message ? `${field ? `${field}: ` : ""}${message}` : ""))
-            .filter(Boolean);
-        if (details.length > 0) return details.join(" ");
-    }
-    return fallback;
+/** Transporter tab: the transporter dropdown that links an existing transporter to the vehicle. */
+const transporterLinkAliases = { transporterLink: ["transporter"] } as const;
+type TransporterLinkKey = keyof typeof transporterLinkAliases;
+
+/** A validation problem found before saving; `scope`/`errors` place it under the inputs it belongs to. */
+type ValidationIssue = {
+    tab: string;
+    message: string;
+    scope?: "vehicle" | "payment" | "transporter";
+    errors?: Record<string, string>;
 };
 
 const toDateInputValue = (value?: string) => value?.slice(0, 10) ?? "";
 
-const transporterToFormValues = (transporter: Transporter): VehicleFormValues => ({
+/** Raw client ref from the API (string, or nested object with id/externalId/userName/name). */
+const clientRefRaw = (client: unknown): string => {
+    if (typeof client === "string" || typeof client === "number") return String(client).trim();
+    if (client && typeof client === "object") {
+        const record = client as Record<string, unknown>;
+        for (const key of ["externalId", "id", "userName", "username", "name"] as const) {
+            const value = record[key];
+            if (typeof value === "string" || typeof value === "number") {
+                const text = String(value).trim();
+                if (text) return text;
+            }
+        }
+    }
+    return "";
+};
+
+/** Map transporter.client (UUID, name or nested object) onto the client dropdown option id. */
+const resolveClientMasterId = (client: unknown, clients: MasterOption[]): string => {
+    const raw = clientRefRaw(client);
+    if (!raw) return "";
+    if (!clients.length) return raw;
+    const key = raw.toLowerCase();
+    const match = clients.find(
+        (option) =>
+            option.id === raw ||
+            String(option.externalId ?? "") === raw ||
+            option.name === raw ||
+            option.name?.toLowerCase() === key ||
+            (option.aliases ?? []).includes(key),
+    );
+    return match?.id ?? raw;
+};
+
+const transporterToFormValues = (transporter: Transporter, clients: MasterOption[] = []): VehicleFormValues => ({
     username: transporter.userName ?? "",
     password: "",
     confirmPassword: "",
     company: transporter.companyName ?? "",
-    client: String(transporter.client ?? ""),
+    client: resolveClientMasterId(transporter.client, clients),
     timezone: transporter.timezone ?? "",
     inactiveTime: String(transporter.inactiveTime ?? ""),
     language: transporter.language ?? "",
@@ -437,6 +506,26 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
     const [activeTab, setActiveTab] = useState(tabs[0]);
     const [maxUnlockedTabIndex, setMaxUnlockedTabIndex] = useState(0);
     const [formError, setFormError] = useState("");
+    const {
+        fieldErrors: vehicleErrors,
+        setFieldErrors: setVehicleErrors,
+        clearFieldError: clearVehicleError,
+        clearFieldErrors: clearVehicleErrors,
+        applyApiError: applyVehicleApiError,
+    } = useFieldErrors<VehicleFieldKey>(vehicleFieldAliases);
+    const {
+        fieldErrors: paymentErrors,
+        setFieldErrors: setPaymentErrors,
+        clearFieldError: clearPaymentError,
+        clearFieldErrors: clearPaymentErrors,
+        applyApiError: applyPaymentApiError,
+    } = useFieldErrors<PaymentFieldKey>(paymentFieldAliases);
+    const {
+        fieldErrors: transporterLinkErrors,
+        setFieldErrors: setTransporterLinkErrors,
+        clearFieldErrors: clearTransporterLinkErrors,
+        applyApiError: applyTransporterLinkApiError,
+    } = useFieldErrors<TransporterLinkKey>(transporterLinkAliases);
     const [showTransporterForm, setShowTransporterForm] = useState(false);
     const [selectedTransporterId, setSelectedTransporterId] = useState("");
     const [showTransporterModal, setShowTransporterModal] = useState(false);
@@ -574,6 +663,15 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
         };
     }, [vehicleId, loadVehicle, relationSeed]);
 
+    // Clients may finish loading after the transporter details; re-map client onto the dropdown ids.
+    useEffect(() => {
+        if (!selectedTransporterId || clients.length === 0) return;
+        setValues((current) => {
+            const resolved = resolveClientMasterId(current.client, clients);
+            return resolved && resolved !== current.client ? { ...current, client: resolved } : current;
+        });
+    }, [clients, selectedTransporterId]);
+
     const transporterFields = fieldsByTabWithMaster.Transporter.map((field) => {
         // Selected transporters are view-only; never require password/fields for HTML validation.
         if (selectedTransporterId) {
@@ -639,7 +737,10 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
     })();
 
     const resetCurrentTab = () => {
+        if (activeTab === "Add Vehicle") clearVehicleErrors();
+        if (activeTab === "Payment Details (Optional)") clearPaymentErrors();
         if (activeTab === "Transporter") {
+            clearTransporterLinkErrors();
             setSelectedTransporterId("");
             setSavedIds((current) => ({ ...current, transporter: undefined }));
             setShowTransporterForm(true);
@@ -745,6 +846,7 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
     const handleTransporterSelection = async (externalId: string) => {
         setSelectedTransporterId(externalId);
         setFormError("");
+        clearTransporterLinkErrors();
         if (!externalId) {
             setSavedIds((current) => ({ ...current, transporter: undefined }));
             setShowTransporterForm(false);
@@ -755,7 +857,7 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
         setShowTransporterForm(true);
         try {
             const transporter = await loadTransporter(externalId).unwrap();
-            const nextValues = transporterToFormValues(transporter);
+            const nextValues = transporterToFormValues(transporter, clients);
             setValues((current) => ({
                 ...current,
                 ...nextValues,
@@ -788,10 +890,10 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
     };
 
     const missingRequired = (fields: FieldConfig[]) =>
-        fields.find((field) => field.required && !values[field.name]?.trim());
+        fields.filter((field) => field.required && !values[field.name]?.trim());
 
     /** Returns an error message for the tab's data, or null when it can be saved. */
-    const validate = (target: SaveTarget): { tab: string; message: string } | null => {
+    const validate = (target: SaveTarget): ValidationIssue | null => {
         if (target === "transporter") {
             if (activeTab === "Transporter Access Manage") {
                 if (!savedIds.transporter && !selectedTransporterId) {
@@ -803,13 +905,21 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
                 return { tab: "Add Vehicle", message: "Save the vehicle first, then link a transporter." };
             }
             if (!selectedTransporterId) {
-                return { tab: "Transporter", message: "Select a transporter before saving." };
+                const message = "Select a transporter before saving.";
+                return { tab: "Transporter", message, scope: "transporter", errors: { transporterLink: message } };
             }
             return null;
         }
         if (target === "vehicle") {
             const missing = missingRequired(addVehicleFields);
-            if (missing) return { tab: "Add Vehicle", message: `${missing.label} is required.` };
+            if (missing.length > 0) {
+                return {
+                    tab: "Add Vehicle",
+                    message: `${missing[0].label} is required.`,
+                    scope: "vehicle",
+                    errors: Object.fromEntries(missing.map((field) => [field.name, `${field.label} is required.`])),
+                };
+            }
         }
         if (target === "device") {
             if (!vehicleExternalId) {
@@ -825,7 +935,14 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
                 return { tab: "Add Vehicle", message: "Save the vehicle first, then add payment details." };
             }
             const missing = missingRequired(fieldsByTab["Payment Details (Optional)"]);
-            if (missing) return { tab: "Payment Details (Optional)", message: `${missing.label} is required.` };
+            if (missing.length > 0) {
+                return {
+                    tab: "Payment Details (Optional)",
+                    message: `${missing[0].label} is required.`,
+                    scope: "payment",
+                    errors: Object.fromEntries(missing.map((field) => [field.name, `${field.label} is required.`])),
+                };
+            }
         }
         return null;
     };
@@ -895,9 +1012,21 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
         const error = validate(target);
         if (error) {
             setActiveTab(error.tab);
-            setFormError(error.message);
+            if (error.scope && error.errors) {
+                // Field-specific problems appear under their inputs instead of the top banner.
+                setFormError("");
+                if (error.scope === "vehicle") setVehicleErrors(error.errors as Partial<Record<VehicleFieldKey, string>>);
+                else if (error.scope === "payment") setPaymentErrors(error.errors as Partial<Record<PaymentFieldKey, string>>);
+                else setTransporterLinkErrors(error.errors as Partial<Record<TransporterLinkKey, string>>);
+            } else {
+                setFormError(error.message);
+            }
             return;
         }
+        if (target === "vehicle") clearVehicleErrors();
+        if (target === "paymentDetails") clearPaymentErrors();
+        if (target === "transporter" && activeTab === "Transporter") clearTransporterLinkErrors();
+        setFormError("");
 
         const linkingTab = target === "transporter" || target === "device" || target === "paymentDetails";
         const isUpdate = linkingTab || Boolean(savedIds[target] || (target === "vehicle" && vehicleExternalId));
@@ -924,11 +1053,13 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
             }
             setFormError("");
             toast.success(
-                linkingTab
-                    ? target === "paymentDetails"
-                        ? "Payment details saved to vehicle."
-                        : `${saveLabels[target]} linked to vehicle.`
-                    : `${saveLabels[target]} ${isUpdate ? "updated" : "saved"}.`,
+                activeTab === "Transporter Access Manage"
+                    ? "Transporter access roles updated."
+                    : linkingTab
+                        ? target === "paymentDetails"
+                            ? "Payment details saved to vehicle."
+                            : `${saveLabels[target]} linked to vehicle.`
+                        : `${saveLabels[target]} ${isUpdate ? "updated" : "saved"}.`,
             );
             // Close after payment details save (last step), or after vehicle update in edit mode.
             if (target === "paymentDetails" || (isEditMode && target === "vehicle")) {
@@ -942,7 +1073,20 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
             }
         } catch (saveError) {
             console.error(`Failed to save ${target}.`, saveError);
-            setFormError(apiErrorMessage(saveError, `Could not save ${saveLabels[target].toLowerCase()}. Please try again.`));
+            const fallback =
+                activeTab === "Transporter Access Manage"
+                    ? "Could not save transporter access roles. Please try again."
+                    : `Could not save ${saveLabels[target].toLowerCase()}. Please try again.`;
+            // Backend field errors go under the matching input of the tab that was saved; the rest stays a banner.
+            const general =
+                target === "vehicle"
+                    ? applyVehicleApiError(saveError, fallback)
+                    : target === "paymentDetails"
+                        ? applyPaymentApiError(saveError, fallback)
+                        : target === "transporter" && activeTab === "Transporter"
+                            ? applyTransporterLinkApiError(saveError, fallback)
+                            : apiErrorMessage(saveError, fallback);
+            if (general) setFormError(general);
         }
     };
 
@@ -1041,6 +1185,7 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
                                 id="transporter-master-select"
                                 value={selectedTransporterId}
                                 disabled={transporterOptionsLoading || loadingTransporter}
+                                aria-invalid={Boolean(transporterLinkErrors.transporterLink)}
                                 onChange={(event) => void handleTransporterSelection(event.target.value)}
                                 className={`h-[37px] w-full rounded-lg border px-3 text-[12px] outline-none transition disabled:opacity-60 ${
                                     isDark
@@ -1057,6 +1202,7 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
                                     </option>
                                 ))}
                             </select>
+                            <FieldError message={transporterLinkErrors.transporterLink} isDark={isDark} />
                             {transporterOptionsError && (
                                 <span role="alert" className="mt-1 block text-[11px] text-rose-500">
                                     Could not load transporter options.
@@ -1170,7 +1316,9 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
                         <AddVehicle
                             isDark={isDark}
                             values={values}
+                            fieldErrors={vehicleErrors}
                             onChange={(name, value) => {
+                                clearVehicleError(name as VehicleFieldKey);
                                 setValues((current) => {
                                     const next = { ...current, [name]: value };
                                     if (name === "vehicleClient") {
@@ -1187,7 +1335,9 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
                         <Payment
                             isDark={isDark}
                             values={values}
+                            fieldErrors={paymentErrors}
                             onChange={(name, value) => {
+                                clearPaymentError(name as PaymentFieldKey);
                                 setValues((current) => ({ ...current, [name]: value }));
                                 setFormError("");
                             }}

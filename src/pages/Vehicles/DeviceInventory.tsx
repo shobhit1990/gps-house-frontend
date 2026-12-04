@@ -327,7 +327,8 @@ export default function DeviceInventory() {
 		} catch (error) {
 			const message = apiErrorMessage(error, "Could not upload inventory. Please try again.");
 			setUploadError(message);
-			throw error instanceof Error ? error : new Error(message);
+			// Re-throw the original error so the dialog can place backend field errors under their inputs.
+			throw error;
 		}
 	};
 

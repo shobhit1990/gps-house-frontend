@@ -2,7 +2,9 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type React
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { LoaderCircle, Plus, Trash2, X } from "lucide-react";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { splitApiFieldErrors } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import { licenseLabel, refIds } from "@/lib/masterRef";
 import { digitsOnly, isValidPhone, PHONE_MAX_LENGTH, phoneErrorMessage } from "@/lib/formValidation";
 import type { DriverDetail } from "@/interfaces/DriverDetail";
@@ -61,6 +63,39 @@ type AddDriverDetailFormProps = {
 	onSubmit: (values: DriverDetailFormValues, externalId?: string) => Promise<string>;
 	driver?: DriverDetail;
 };
+
+/** Form field key -> backend field name(s), so API errors land under the right input. */
+const driverFieldAliases = {
+	client: [],
+	transporter: [],
+	vehicle: [],
+	firstName: [],
+	lastName: [],
+	deviceId: [],
+	joiningDate: ["dateOfJoining"],
+	leavingDate: ["dateOfLeaving"],
+	dateOfBirth: [],
+	experience: [],
+	salary: [],
+	phone: ["phoneNumber"],
+	licenseNumber: [],
+	licenseIssue: ["licenseIssueDate"],
+	licenseExpiry: ["licenseExpiryDate"],
+	insuranceNo: ["lifeInsuranceNumber"],
+	insuranceExpiry: ["lifeInsuranceExpiryDate"],
+	mediclaimNo: ["mediclaimNumber"],
+	mediclaimExpiry: ["mediclaimExpiryDate"],
+	bloodGroup: [],
+	supervisorName: [],
+	supervisorPhone: ["supervisorPhoneNumber"],
+	address: [],
+	licenseToDrive: [],
+	geofences: [],
+	reason: [],
+} as const;
+type DriverFieldKey = keyof typeof driverFieldAliases;
+
+type DocumentErrors = Record<number, { name?: string; file?: string }>;
 
 const tabs = ["Add Driver Detail", "Upload Documents"] as const;
 type DriverTab = (typeof tabs)[number];
@@ -332,6 +367,9 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 	}, [vehicles, allVehicles, values.vehicle, driver?.vehicleName]);
 	const [documents, setDocuments] = useState<DriverDocumentValues[]>([]);
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } =
+		useFieldErrors<DriverFieldKey>(driverFieldAliases);
+	const [documentErrors, setDocumentErrors] = useState<DocumentErrors>({});
 	const [detailsSaved, setDetailsSaved] = useState(Boolean(driver?.externalId));
 	const [savedDriverId, setSavedDriverId] = useState(driver?.externalId ?? "");
 	const [isSavingDetails, setIsSavingDetails] = useState(false);
@@ -346,6 +384,8 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 			setActiveTab(tabs[0]);
 			setDocuments([]);
 			setFormError("");
+			clearFieldErrors();
+			setDocumentErrors({});
 			return;
 		}
 		setValues(toFormValues(driver, clients, transporters, licenseOptions, allVehicles));
@@ -354,6 +394,8 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 		setActiveTab(tabs[0]);
 		setDocuments([]);
 		setFormError("");
+		clearFieldErrors();
+		setDocumentErrors({});
 		// Only re-seed when switching driver records.
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- masters rematch in the next effect
 	}, [driverKey]);
@@ -409,6 +451,7 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 			return next;
 		});
 		setFormError("");
+		clearFieldError(name as DriverFieldKey);
 	};
 
 	useEffect(() => {
@@ -457,30 +500,34 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 	const patchDocument = (id: number, patch: Partial<DriverDocumentValues>) => {
 		setDocuments((current) => current.map((document) => (document.id === id ? { ...document, ...patch } : document)));
 		setFormError("");
+		setDocumentErrors((current) => {
+			const row = current[id];
+			if (!row) return current;
+			const next = { ...row };
+			if (patch.name !== undefined) delete next.name;
+			if (patch.file !== undefined || patch.fileName !== undefined) delete next.file;
+			const { [id]: _removed, ...others } = current;
+			return next.name || next.file ? { ...others, [id]: next } : others;
+		});
 	};
 
 	const validateDetails = () => {
-		if (
-			!values.client ||
-			!values.transporter ||
-			!values.vehicle ||
-			!values.firstName.trim() ||
-			!values.lastName.trim()
-		) {
+		const errors: Partial<Record<DriverFieldKey, string>> = {};
+		if (!values.client) errors.client = "Client is required.";
+		if (!values.transporter) errors.transporter = "Transporter is required.";
+		if (!values.vehicle) errors.vehicle = "Vehicle is required.";
+		if (!values.firstName.trim()) errors.firstName = "First Name is required.";
+		if (!values.lastName.trim()) errors.lastName = "Last Name is required.";
+		if (!isAtLeastEighteen(values.dateOfBirth)) errors.dateOfBirth = "Driver must be above 18 years";
+		if (!isValidPhone(values.phone)) errors.phone = phoneErrorMessage;
+		if (!isValidPhone(values.supervisorPhone)) errors.supervisorPhone = phoneErrorMessage;
+		if (Object.keys(errors).length > 0) {
 			setActiveTab("Add Driver Detail");
-			setFormError("Client, Transporter, Vehicle, First Name, and Last Name are required.");
+			setFormError("");
+			setFieldErrors(errors);
 			return false;
 		}
-		if (!isAtLeastEighteen(values.dateOfBirth)) {
-			setActiveTab("Add Driver Detail");
-			setFormError("Driver must be above 18 years");
-			return false;
-		}
-		if (!isValidPhone(values.phone) || !isValidPhone(values.supervisorPhone)) {
-			setActiveTab("Add Driver Detail");
-			setFormError(phoneErrorMessage);
-			return false;
-		}
+		clearFieldErrors();
 		return true;
 	};
 
@@ -506,7 +553,8 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 			setDetailsSaved(true);
 			return driverId;
 		} catch (error) {
-			setFormError(apiErrorMessage(error, `Unable to ${isEditMode ? "update" : "save"} driver details.`));
+			const general = applyApiError(error, `Unable to ${isEditMode ? "update" : "save"} driver details.`);
+			if (general) setFormError(general);
 			return null;
 		} finally {
 			setIsSavingDetails(false);
@@ -547,15 +595,19 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 		}
 
 		if (documents.length > 0) {
-			if (documents.some((document) => !document.name.trim() || !document.fileName)) {
-				setFormError("Each document needs a name and a file.");
-				return;
-			}
-			if (documents.some((document) => !document.file)) {
-				setFormError("Please select a file for each document.");
+			const errors: DocumentErrors = {};
+			documents.forEach((document) => {
+				const row: { name?: string; file?: string } = {};
+				if (!document.name.trim()) row.name = "Document Name is required.";
+				if (!document.fileName || !document.file) row.file = "Please select a file.";
+				if (row.name || row.file) errors[document.id] = row;
+			});
+			if (Object.keys(errors).length > 0) {
+				setDocumentErrors(errors);
 				return;
 			}
 		}
+		setDocumentErrors({});
 
 		const driverId = savedDriverId || driver?.externalId || "";
 		if (!driverId) {
@@ -578,22 +630,27 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 			onClose();
 		} catch (error) {
 			setIsSavingDetails(false);
-			setFormError(apiErrorMessage(error, "Unable to update driver details."));
+			// Field errors live on the details tab, so bring the user back to them.
+			const { fields, general } = splitApiFieldErrors(error, driverFieldAliases, "Unable to update driver details.");
+			setFieldErrors(fields);
+			if (Object.keys(fields).length > 0) setActiveTab("Add Driver Detail");
+			if (general) setFormError(general);
 		}
 	};
 
-	const field = (label: string, control: ReactNode, required?: boolean, className?: string) => (
+	const field = (label: string, control: ReactNode, required?: boolean, className?: string, errorKey?: DriverFieldKey) => (
 		<label className={`${labelClass} ${className ?? ""}`}>
 			<span className="mb-1.5 flex items-center gap-1">
 				{label}
 				{required ? <span className="text-rose-400">*</span> : null}
 			</span>
 			{control}
+			{errorKey && <FieldError message={fieldErrors[errorKey]} isDark={isDark} />}
 		</label>
 	);
 
 	const text = (name: keyof ReturnType<typeof detailDefaults>, placeholder: string, required?: boolean) => (
-		<input required={required} value={String(values[name])} placeholder={placeholder} onChange={(event) => update(name, event.target.value)} className={inputClass} />
+		<input required={required} value={String(values[name])} placeholder={placeholder} onChange={(event) => update(name, event.target.value)} aria-invalid={Boolean(fieldErrors[name as DriverFieldKey])} className={inputClass} />
 	);
 
 	const phone = (name: "phone" | "supervisorPhone", placeholder: string) => (
@@ -604,12 +661,13 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 			value={String(values[name])}
 			placeholder={placeholder}
 			onChange={(event) => update(name, digitsOnly(event.target.value, PHONE_MAX_LENGTH))}
+			aria-invalid={Boolean(fieldErrors[name])}
 			className={inputClass}
 		/>
 	);
 
 	const select = (name: keyof ReturnType<typeof detailDefaults>, placeholder: string, options: MasterOption[], required?: boolean) => (
-		<select required={required} value={String(values[name])} onChange={(event) => update(name, event.target.value)} className={inputClass}>
+		<select required={required} value={String(values[name])} onChange={(event) => update(name, event.target.value)} aria-invalid={Boolean(fieldErrors[name as DriverFieldKey])} className={inputClass}>
 			<option value="">{placeholder}</option>
 			{options.map((option) => (
 				<option key={option.id} value={option.id}>{option.name}</option>
@@ -623,6 +681,7 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 			value={String(values[name])}
 			max={name === "dateOfBirth" ? yearsAgo(18) : undefined}
 			onChange={(event) => update(name, event.target.value)}
+			aria-invalid={Boolean(fieldErrors[name as DriverFieldKey])}
 			className={inputClass}
 		/>
 	);
@@ -714,13 +773,14 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 					)}
 					{activeTab === "Add Driver Detail" ? (
 						<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
-							{field("Client", select("client", "Select Client", clients, true), true)}
+							{field("Client", select("client", "Select Client", clients, true), true, undefined, "client")}
 							{field(
 								"Transporter",
 								<select
 									value={String(values.transporter)}
 									disabled={false}
 									onChange={(event) => update("transporter", event.target.value)}
+									aria-invalid={Boolean(fieldErrors.transporter)}
 									className={inputClass}
 								>
 									<option value="">Select Transporter</option>
@@ -729,6 +789,8 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 									))}
 								</select>,
 								true,
+								undefined,
+								"transporter",
 							)}
 							{field(
 								"Vehicle",
@@ -737,6 +799,7 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 									value={String(values.vehicle)}
 									disabled={!transporterId}
 									onChange={(event) => update("vehicle", event.target.value)}
+									aria-invalid={Boolean(fieldErrors.vehicle)}
 									className={inputClass}
 								>
 									<option value="">
@@ -747,23 +810,26 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 									))}
 								</select>,
 								true,
+								undefined,
+								"vehicle",
 							)}
-							{field("First Name", text("firstName", "First Name", true), true)}
-							{field("Last Name", text("lastName", "Last Name", true), true)}
-							{field("Device Id", text("deviceId", "Device Id"))}
-							{field("Date of joining", date("joiningDate"))}
-							{field("Date of leaving", date("leavingDate"))}
-							{field("D.O.B", date("dateOfBirth"))}
-							{field("Experience", <input type="text" inputMode="numeric" value={values.experience} onChange={(event) => update("experience", digitsOnly(event.target.value))} className={inputClass} />)}
-							{field("Salary", <input type="text" inputMode="numeric" value={values.salary} onChange={(event) => update("salary", digitsOnly(event.target.value))} className={inputClass} />)}
-							{field("Phone No.", phone("phone", "10 digit phone"))}
-							{field("License Number", text("licenseNumber", "License Number"))}
+							{field("First Name", text("firstName", "First Name", true), true, undefined, "firstName")}
+							{field("Last Name", text("lastName", "Last Name", true), true, undefined, "lastName")}
+							{field("Device Id", text("deviceId", "Device Id"), undefined, undefined, "deviceId")}
+							{field("Date of joining", date("joiningDate"), undefined, undefined, "joiningDate")}
+							{field("Date of leaving", date("leavingDate"), undefined, undefined, "leavingDate")}
+							{field("D.O.B", date("dateOfBirth"), undefined, undefined, "dateOfBirth")}
+							{field("Experience", <input type="text" inputMode="numeric" value={values.experience} onChange={(event) => update("experience", digitsOnly(event.target.value))} aria-invalid={Boolean(fieldErrors.experience)} className={inputClass} />, undefined, undefined, "experience")}
+							{field("Salary", <input type="text" inputMode="numeric" value={values.salary} onChange={(event) => update("salary", digitsOnly(event.target.value))} aria-invalid={Boolean(fieldErrors.salary)} className={inputClass} />, undefined, undefined, "salary")}
+							{field("Phone No.", phone("phone", "10 digit phone"), undefined, undefined, "phone")}
+							{field("License Number", text("licenseNumber", "License Number"), undefined, undefined, "licenseNumber")}
 							{field(
 								"License to Drive",
 								<select
 									value={values.licenseToDrive}
 									disabled={licensesLoading}
 									onChange={(event) => update("licenseToDrive", event.target.value)}
+									aria-invalid={Boolean(fieldErrors.licenseToDrive)}
 									className={inputClass}
 								>
 									<option value="">{licensesLoading ? "Loading licenses…" : "Select License"}</option>
@@ -771,19 +837,22 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 										<option key={option.id} value={option.id}>{option.name}</option>
 									))}
 								</select>,
+								undefined,
+								undefined,
+								"licenseToDrive",
 							)}
-							{field("License issue date", date("licenseIssue"))}
-							{field("License expiry date", date("licenseExpiry"))}
-							{field("Life insurance No.", text("insuranceNo", "Life insurance No."))}
-							{field("Life insurance expiry date", date("insuranceExpiry"))}
-							{field("Mediclaim No.", text("mediclaimNo", "Mediclaim No."))}
-							{field("Mediclaim expiry date", date("mediclaimExpiry"))}
-							{field("Blood Group", text("bloodGroup", "Blood Group"))}
-							{field("Supervisor Name", text("supervisorName", "Supervisor Name"))}
-							{field("Supervisor Phone No.", phone("supervisorPhone", "10 digit phone"))}
-							{field("Address", text("address", "Address"), false, "xl:col-span-2")}
-							{field("Geofence IDs (comma-separated)", text("geofences", "Geofence IDs"), false, "xl:col-span-2")}
-							{field("Reason", text("reason", "Reason"), false, "xl:col-span-2")}
+							{field("License issue date", date("licenseIssue"), undefined, undefined, "licenseIssue")}
+							{field("License expiry date", date("licenseExpiry"), undefined, undefined, "licenseExpiry")}
+							{field("Life insurance No.", text("insuranceNo", "Life insurance No."), undefined, undefined, "insuranceNo")}
+							{field("Life insurance expiry date", date("insuranceExpiry"), undefined, undefined, "insuranceExpiry")}
+							{field("Mediclaim No.", text("mediclaimNo", "Mediclaim No."), undefined, undefined, "mediclaimNo")}
+							{field("Mediclaim expiry date", date("mediclaimExpiry"), undefined, undefined, "mediclaimExpiry")}
+							{field("Blood Group", text("bloodGroup", "Blood Group"), undefined, undefined, "bloodGroup")}
+							{field("Supervisor Name", text("supervisorName", "Supervisor Name"), undefined, undefined, "supervisorName")}
+							{field("Supervisor Phone No.", phone("supervisorPhone", "10 digit phone"), undefined, undefined, "supervisorPhone")}
+							{field("Address", text("address", "Address"), false, "xl:col-span-2", "address")}
+							{field("Geofence IDs (comma-separated)", text("geofences", "Geofence IDs"), false, "xl:col-span-2", "geofences")}
+							{field("Reason", text("reason", "Reason"), false, "xl:col-span-2", "reason")}
 							<div className="flex flex-col gap-3 sm:col-span-2 xl:col-span-4">
 								{check("licenseAvailable", "License available")}
 								{check("licenseVerified", "License verified")}
@@ -804,8 +873,10 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 													value={document.name}
 													placeholder="Document Name"
 													onChange={(event) => patchDocument(document.id, { name: event.target.value })}
+													aria-invalid={Boolean(documentErrors[document.id]?.name)}
 													className={inputClass}
 												/>
+												<FieldError message={documentErrors[document.id]?.name} isDark={isDark} />
 											</label>
 											<div>
 												<span className={`mb-1.5 flex items-center gap-1 ${labelClass}`}>
@@ -819,6 +890,7 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 															const file = event.target.files?.[0];
 															patchDocument(document.id, { file, fileName: file?.name ?? "" });
 														}}
+														aria-invalid={Boolean(documentErrors[document.id]?.file)}
 														className={fileClass}
 													/>
 													<button
@@ -826,6 +898,10 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 														aria-label={`Remove document ${document.name || document.id}`}
 														onClick={() => {
 															setDocuments((current) => current.filter((item) => item.id !== document.id));
+															setDocumentErrors((current) => {
+																const { [document.id]: _removed, ...others } = current;
+																return others;
+															});
 															setFormError("");
 														}}
 														className={`flex h-[37px] w-[37px] shrink-0 items-center justify-center rounded-lg border transition ${
@@ -837,6 +913,7 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 														<Trash2 className="h-3.5 w-3.5" />
 													</button>
 												</div>
+												<FieldError message={documentErrors[document.id]?.file} isDark={isDark} />
 											</div>
 										</div>
 									))}
@@ -868,6 +945,7 @@ export function AddDriverDetailForm({ onClose, onSubmit, driver }: AddDriverDeta
 										: detailDefaults(),
 								);
 								setFormError("");
+								clearFieldErrors();
 							}}
 							disabled={isSavingDetails}
 							className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition disabled:opacity-60 ${isDark ? "border-white/[0.08] text-slate-300 hover:bg-white/[0.04]" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}

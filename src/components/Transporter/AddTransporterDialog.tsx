@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "re
 import { toast } from "sonner";
 import { buildTransporterPayload } from "@/components/VehicleForm/vehiclePayloads";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import {
     digitsOnly,
     emailErrorMessage,
@@ -93,6 +95,16 @@ type FormState = {
     billingAddress: string;
     paymentMode: string;
 };
+
+type BillingFieldKey =
+    | "billingCompanyName"
+    | "gstNumber"
+    | "billingEmail"
+    | "billingPhone"
+    | "website"
+    | "billingAddress"
+    | "paymentMode";
+type TransporterFieldKey = Exclude<keyof FormState, BillingFieldKey>;
 
 function localDate(yearsAhead = 0) {
     const date = new Date();
@@ -308,6 +320,47 @@ export function AddTransporterDialog({
     const [maxUnlockedTabIndex, setMaxUnlockedTabIndex] = useState(isEditMode ? tabs.length - 1 : 1);
     const [savedTransporterId, setSavedTransporterId] = useState(transporterId ?? "");
     const [formError, setFormError] = useState("");
+    const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors<TransporterFieldKey>({
+        userName: ["userName", "username"],
+        password: "password",
+        confirmPassword: "confirmPassword",
+        companyName: "companyName",
+        client: "client",
+        timezone: "timezone",
+        inactiveTime: "inactiveTime",
+        language: "language",
+        name: "name",
+        email: "email",
+        phone: "phone",
+        address: "address",
+        subscriptionStartDate: "subscriptionStartDate",
+        subscriptionDueDate: "subscriptionDueDate",
+        subscriptionExtendDate: "subscriptionExtendDate",
+        subscriptionExpiryCount: "subscriptionExpiryCount",
+        maxPoiRadius: ["maximumRadiusForNearestPOI", "maxPoiRadius"],
+        minAddressDistance: ["minimumDistanceForAddress", "minAddressDistance"],
+        dataRestriction: "dataRestriction",
+        active: "active",
+        reason: "reason",
+        overwriteSubscription: "overwriteSubscription",
+        inactiveAfterExpiry: "inactiveAfterExpiry",
+    });
+    // Billing tab saves email / phone / address through the same endpoint, so it keeps its own error set.
+    const {
+        fieldErrors: billingErrors,
+        setFieldErrors: setBillingErrors,
+        clearFieldError: clearBillingError,
+        clearFieldErrors: clearBillingErrors,
+        applyApiError: applyBillingApiError,
+    } = useFieldErrors<BillingFieldKey>({
+        billingCompanyName: "billingCompanyName",
+        gstNumber: "gstNumber",
+        billingEmail: ["billingEmail", "email"],
+        billingPhone: ["billingPhone", "phone"],
+        website: "website",
+        billingAddress: ["billingAddress", "address"],
+        paymentMode: "paymentMode",
+    });
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [pendingSetting, setPendingSetting] = useState<"overwriteSubscription" | "inactiveAfterExpiry" | null>(null);
@@ -373,6 +426,8 @@ export function AddTransporterDialog({
     const update = (name: keyof FormState, value: string) => {
         setValues((current) => ({ ...current, [name]: value }));
         setFormError("");
+        clearFieldError(name as TransporterFieldKey);
+        clearBillingError(name as BillingFieldKey);
     };
 
     const unlockAndGoToTab = (tab: TransporterTab) => {
@@ -381,6 +436,8 @@ export function AddTransporterDialog({
         setMaxUnlockedTabIndex((current) => Math.max(current, nextIndex));
         setActiveTab(tab);
         setFormError("");
+        clearFieldErrors();
+        clearBillingErrors();
     };
 
     const selectTab = (tab: TransporterTab) => {
@@ -391,6 +448,8 @@ export function AddTransporterDialog({
         }
         setActiveTab(tab);
         setFormError("");
+        clearFieldErrors();
+        clearBillingErrors();
     };
 
     const resetForm = () => {
@@ -411,12 +470,14 @@ export function AddTransporterDialog({
                 paymentMode: "",
             }));
             setFormError("");
+            clearBillingErrors();
             return;
         }
         setValues(createEmptyForm());
         setShowPassword(false);
         setShowConfirmPassword(false);
         setFormError("");
+        clearFieldErrors();
     };
 
     const save = async (event: FormEvent<HTMLFormElement>) => {
@@ -425,38 +486,34 @@ export function AddTransporterDialog({
 
         if (activeTab === "Add Transporter") {
             const passwordRequired = !isEditMode;
+            const errors: Partial<Record<TransporterFieldKey, string>> = {};
+            if (!values.userName.trim()) errors.userName = "Username is required.";
+            else if (!usernamePattern.test(values.userName.trim())) {
+                errors.userName = "Username can only contain A-z, 0-9, _, -, *, @.";
+            }
+            if (passwordRequired && !values.password) errors.password = "Password is required.";
+            if (passwordRequired && !values.confirmPassword) errors.confirmPassword = "Confirm Password is required.";
             if (
-                !values.userName.trim() ||
-                (passwordRequired && (!values.password || !values.confirmPassword)) ||
-                !values.companyName.trim() ||
-                !values.client ||
-                !values.timezone ||
-                !values.inactiveTime ||
-                !values.language ||
-                !values.subscriptionStartDate ||
-                !values.subscriptionDueDate
+                (values.password || values.confirmPassword) &&
+                values.password !== values.confirmPassword &&
+                !errors.confirmPassword
             ) {
-                setFormError("Fill the required transporter fields before saving.");
+                errors.confirmPassword = "Password and Confirm Password must match.";
+            }
+            if (!values.companyName.trim()) errors.companyName = "Company Name is required.";
+            if (!values.client) errors.client = "Client is required.";
+            if (!values.timezone) errors.timezone = "Timezone is required.";
+            if (!values.inactiveTime) errors.inactiveTime = "Inactive Time is required.";
+            if (!values.language) errors.language = "Language is required.";
+            if (!values.subscriptionStartDate) errors.subscriptionStartDate = "Subscription Start Date is required.";
+            if (!values.subscriptionDueDate) errors.subscriptionDueDate = "Subscription Due Date is required.";
+            if (!isValidEmail(values.email)) errors.email = emailErrorMessage;
+            if (!isValidPhone(values.phone)) errors.phone = phoneErrorMessage;
+            if (Object.keys(errors).length > 0) {
+                setFieldErrors(errors);
                 return;
             }
-            if (!usernamePattern.test(values.userName.trim())) {
-                setFormError("Username can only contain A-z, 0-9, _, -, *, @.");
-                return;
-            }
-            if (values.password || values.confirmPassword) {
-                if (values.password !== values.confirmPassword) {
-                    setFormError("Password and Confirm Password must match.");
-                    return;
-                }
-            }
-            if (!isValidEmail(values.email)) {
-                setFormError(emailErrorMessage);
-                return;
-            }
-            if (!isValidPhone(values.phone)) {
-                setFormError(phoneErrorMessage);
-                return;
-            }
+            clearFieldErrors();
             try {
                 const payload = buildTransporterPayload(values, [], false);
                 if (isEditMode && savedTransporterId) {
@@ -478,7 +535,8 @@ export function AddTransporterDialog({
                 }
             } catch (error) {
                 console.error(`Failed to ${isEditMode ? "update" : "create"} transporter.`, error);
-                setFormError(apiErrorMessage(error, `Could not ${isEditMode ? "update" : "save"} the transporter. Please try again.`));
+                const general = applyApiError(error, `Could not ${isEditMode ? "update" : "save"} the transporter. Please try again.`);
+                if (general) setFormError(general);
             }
             return;
         }
@@ -504,18 +562,16 @@ export function AddTransporterDialog({
         }
 
         if (activeTab === "Billing Detail") {
-            if (!values.billingCompanyName.trim() || !values.billingAddress.trim()) {
-                setFormError("Company Name and Address are required to save billing details.");
+            const errors: Partial<Record<BillingFieldKey, string>> = {};
+            if (!values.billingCompanyName.trim()) errors.billingCompanyName = "Company Name is required.";
+            if (!values.billingAddress.trim()) errors.billingAddress = "Address is required.";
+            if (!isValidEmail(values.billingEmail)) errors.billingEmail = emailErrorMessage;
+            if (!isValidPhone(values.billingPhone)) errors.billingPhone = phoneErrorMessage;
+            if (Object.keys(errors).length > 0) {
+                setBillingErrors(errors);
                 return;
             }
-            if (!isValidEmail(values.billingEmail)) {
-                setFormError(emailErrorMessage);
-                return;
-            }
-            if (!isValidPhone(values.billingPhone)) {
-                setFormError(phoneErrorMessage);
-                return;
-            }
+            clearBillingErrors();
             try {
                 const billingEmail = values.billingEmail.trim();
                 const billingPhone = values.billingPhone.trim();
@@ -534,15 +590,17 @@ export function AddTransporterDialog({
                 onClose();
             } catch (error) {
                 console.error("Failed to update transporter billing details.", error);
-                setFormError(apiErrorMessage(error, "Could not save billing details. Please try again."));
+                const general = applyBillingApiError(error, "Could not save billing details. Please try again.");
+                if (general) setFormError(general);
             }
             return;
         }
     };
 
-    const control = (node: ReactNode, hint?: string) => (
+    const control = (node: ReactNode, hint?: string, error?: string) => (
         <label className="block min-w-0">
             {node}
+            <FieldError message={error} isDark={isDark} />
             {hint ? <span className={`mt-1 block text-[11px] font-normal ${isDark ? "text-slate-500" : "text-slate-500"}`}>{hint}</span> : null}
         </label>
     );
@@ -617,55 +675,64 @@ export function AddTransporterDialog({
                                 {control(
                                     <>
                                         <FieldLabel label="Username" required isDark={isDark} />
-                                        <input value={values.userName} onChange={(event) => update("userName", event.target.value)} placeholder="" className={inputClass} />
+                                        <input value={values.userName} onChange={(event) => update("userName", event.target.value)} placeholder="" aria-invalid={Boolean(fieldErrors.userName)} className={inputClass} />
                                     </>,
                                     "Only contains [ A-z, 0-9, _, -, *, @ ]",
+                                    fieldErrors.userName,
                                 )}
                                 {control(
                                     <>
                                         <FieldLabel label="Password" required={!isEditMode} optional={isEditMode} isDark={isDark} />
                                         <span className="relative block">
-                                            <input type={showPassword ? "text" : "password"} value={values.password} onChange={(event) => update("password", event.target.value)} placeholder={isEditMode ? "Leave blank to keep current" : ""} className={`${inputClass} pr-11`} />
+                                            <input type={showPassword ? "text" : "password"} value={values.password} onChange={(event) => update("password", event.target.value)} placeholder={isEditMode ? "Leave blank to keep current" : ""} aria-invalid={Boolean(fieldErrors.password)} className={`${inputClass} pr-11`} />
                                             <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} className={`absolute inset-y-0 right-0 flex w-10 items-center justify-center ${isDark ? "text-slate-400 hover:text-cyan-100" : "text-slate-500 hover:text-cyan-700"}`}>
                                                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                                             </button>
                                         </span>
                                     </>,
+                                    undefined,
+                                    fieldErrors.password,
                                 )}
                                 {control(
                                     <>
                                         <FieldLabel label="Confirm Password" required={!isEditMode} optional={isEditMode} isDark={isDark} />
                                         <span className="relative block">
-                                            <input type={showConfirmPassword ? "text" : "password"} value={values.confirmPassword} onChange={(event) => update("confirmPassword", event.target.value)} placeholder={isEditMode ? "Leave blank to keep current" : ""} className={`${inputClass} pr-11`} />
+                                            <input type={showConfirmPassword ? "text" : "password"} value={values.confirmPassword} onChange={(event) => update("confirmPassword", event.target.value)} placeholder={isEditMode ? "Leave blank to keep current" : ""} aria-invalid={Boolean(fieldErrors.confirmPassword)} className={`${inputClass} pr-11`} />
                                             <button type="button" onClick={() => setShowConfirmPassword((visible) => !visible)} aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"} className={`absolute inset-y-0 right-0 flex w-10 items-center justify-center ${isDark ? "text-slate-400 hover:text-cyan-100" : "text-slate-500 hover:text-cyan-700"}`}>
                                                 {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                                             </button>
                                         </span>
                                     </>,
+                                    undefined,
+                                    fieldErrors.confirmPassword,
                                 )}
                                 {control(
                                     <>
                                         <FieldLabel label="Company Name" required isDark={isDark} />
-                                        <input value={values.companyName} onChange={(event) => update("companyName", event.target.value)} placeholder="" className={inputClass} />
+                                        <input value={values.companyName} onChange={(event) => update("companyName", event.target.value)} placeholder="" aria-invalid={Boolean(fieldErrors.companyName)} className={inputClass} />
                                     </>,
+                                    undefined,
+                                    fieldErrors.companyName,
                                 )}
                                 {control(
                                     <>
                                         <FieldLabel label="Client" required isDark={isDark} />
                                         <span className="relative block">
-                                            <select value={values.client} disabled={clientsLoading} onChange={(event) => update("client", event.target.value)} className={`${inputClass} appearance-none pr-9`}>
+                                            <select value={values.client} disabled={clientsLoading} onChange={(event) => update("client", event.target.value)} aria-invalid={Boolean(fieldErrors.client)} className={`${inputClass} appearance-none pr-9`}>
                                                 <option value="">{clientsLoading ? "Loading clients…" : "Select Client"}</option>
                                                 {clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
                                             </select>
                                             <span className={`pointer-events-none absolute inset-y-0 right-3 flex items-center ${isDark ? "text-slate-500" : "text-slate-400"}`}>⌄</span>
                                         </span>
                                     </>,
+                                    undefined,
+                                    fieldErrors.client,
                                 )}
                                 {control(
                                     <>
                                         <FieldLabel label="Timezone" required isDark={isDark} />
                                         <span className="relative block">
-                                            <select value={values.timezone} disabled={timezonesLoading} onChange={(event) => update("timezone", event.target.value)} className={`${inputClass} appearance-none pr-9`}>
+                                            <select value={values.timezone} disabled={timezonesLoading} onChange={(event) => update("timezone", event.target.value)} aria-invalid={Boolean(fieldErrors.timezone)} className={`${inputClass} appearance-none pr-9`}>
                                                 <option value="">{timezonesLoading ? "Loading timezones…" : "Select Timezone"}</option>
                                                 {timezoneOptions.map((timezone) => (
                                                     <option key={timezone.value} value={timezone.value}>
@@ -676,24 +743,28 @@ export function AddTransporterDialog({
                                             <span className={`pointer-events-none absolute inset-y-0 right-3 flex items-center ${isDark ? "text-slate-500" : "text-slate-400"}`}>⌄</span>
                                         </span>
                                     </>,
+                                    undefined,
+                                    fieldErrors.timezone,
                                 )}
                                 {control(
                                     <>
                                         <FieldLabel label="Inactive Time" required isDark={isDark} />
                                         <span className="relative block">
-                                            <select value={values.inactiveTime} onChange={(event) => update("inactiveTime", event.target.value)} className={`${inputClass} appearance-none pr-9`}>
+                                            <select value={values.inactiveTime} onChange={(event) => update("inactiveTime", event.target.value)} aria-invalid={Boolean(fieldErrors.inactiveTime)} className={`${inputClass} appearance-none pr-9`}>
                                                 <option value="">Select Inactive Time</option>
                                                 {inactiveTimes.map((hours) => <option key={hours} value={hours}>{hours}</option>)}
                                             </select>
                                             <span className={`pointer-events-none absolute inset-y-0 right-3 flex items-center ${isDark ? "text-slate-500" : "text-slate-400"}`}>⌄</span>
                                         </span>
                                     </>,
+                                    undefined,
+                                    fieldErrors.inactiveTime,
                                 )}
                                 {control(
                                     <>
                                         <FieldLabel label="Language" required isDark={isDark} />
                                         <span className="relative block">
-                                            <select value={values.language} disabled={languagesLoading} onChange={(event) => update("language", event.target.value)} className={`${inputClass} appearance-none pr-9`}>
+                                            <select value={values.language} disabled={languagesLoading} onChange={(event) => update("language", event.target.value)} aria-invalid={Boolean(fieldErrors.language)} className={`${inputClass} appearance-none pr-9`}>
                                                 <option value="">{languagesLoading ? "Loading languages…" : "Select Language"}</option>
                                                 {languageOptions.map((language) => (
                                                     <option key={language.value} value={language.value}>
@@ -704,42 +775,50 @@ export function AddTransporterDialog({
                                             <span className={`pointer-events-none absolute inset-y-0 right-3 flex items-center ${isDark ? "text-slate-500" : "text-slate-400"}`}>⌄</span>
                                         </span>
                                     </>,
+                                    undefined,
+                                    fieldErrors.language,
                                 )}
-                                {control(<><FieldLabel label="Name" optional isDark={isDark} /><input value={values.name} onChange={(event) => update("name", event.target.value)} placeholder="" className={inputClass} /></>)}
-                                {control(<><FieldLabel label="Email" optional isDark={isDark} /><input type="email" value={values.email} onChange={(event) => update("email", event.target.value.trim())} placeholder="Email" className={inputClass} /></>)}
-                                {control(<><FieldLabel label="Phone" optional isDark={isDark} /><input type="tel" inputMode="numeric" maxLength={PHONE_MAX_LENGTH} value={values.phone} onChange={(event) => update("phone", digitsOnly(event.target.value, PHONE_MAX_LENGTH))} placeholder="10 digit phone" className={inputClass} /></>, "Must be exactly 10 digits")}
-                                {control(<><FieldLabel label="Address" optional isDark={isDark} /><input value={values.address} onChange={(event) => update("address", event.target.value)} placeholder="" className={inputClass} /></>)}
+                                {control(<><FieldLabel label="Name" optional isDark={isDark} /><input value={values.name} onChange={(event) => update("name", event.target.value)} placeholder="" aria-invalid={Boolean(fieldErrors.name)} className={inputClass} /></>, undefined, fieldErrors.name)}
+                                {control(<><FieldLabel label="Email" optional isDark={isDark} /><input type="email" value={values.email} onChange={(event) => update("email", event.target.value.trim())} placeholder="Email" aria-invalid={Boolean(fieldErrors.email)} className={inputClass} /></>, undefined, fieldErrors.email)}
+                                {control(<><FieldLabel label="Phone" optional isDark={isDark} /><input type="tel" inputMode="numeric" maxLength={PHONE_MAX_LENGTH} value={values.phone} onChange={(event) => update("phone", digitsOnly(event.target.value, PHONE_MAX_LENGTH))} placeholder="10 digit phone" aria-invalid={Boolean(fieldErrors.phone)} className={inputClass} /></>, "Must be exactly 10 digits", fieldErrors.phone)}
+                                {control(<><FieldLabel label="Address" optional isDark={isDark} /><input value={values.address} onChange={(event) => update("address", event.target.value)} placeholder="" aria-invalid={Boolean(fieldErrors.address)} className={inputClass} /></>, undefined, fieldErrors.address)}
                                 {control(
                                     <>
                                         <FieldLabel label="Subscription Start Date" required isDark={isDark} />
                                         <span className="relative block">
-                                            <input type="date" value={values.subscriptionStartDate} onChange={(event) => update("subscriptionStartDate", event.target.value)} className={`${inputClass} pr-9 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-2 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0`} />
+                                            <input type="date" value={values.subscriptionStartDate} onChange={(event) => update("subscriptionStartDate", event.target.value)} aria-invalid={Boolean(fieldErrors.subscriptionStartDate)} className={`${inputClass} pr-9 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-2 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0`} />
                                             <CalendarDays className={`pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 ${isDark ? "text-slate-500" : "text-slate-400"}`} />
                                         </span>
                                     </>,
+                                    undefined,
+                                    fieldErrors.subscriptionStartDate,
                                 )}
                                 {control(
                                     <>
                                         <FieldLabel label="Subscription Due Date" required isDark={isDark} />
                                         <span className="relative block">
-                                            <input type="date" value={values.subscriptionDueDate} onChange={(event) => update("subscriptionDueDate", event.target.value)} className={`${inputClass} pr-9 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-2 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0`} />
+                                            <input type="date" value={values.subscriptionDueDate} onChange={(event) => update("subscriptionDueDate", event.target.value)} aria-invalid={Boolean(fieldErrors.subscriptionDueDate)} className={`${inputClass} pr-9 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-2 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0`} />
                                             <CalendarDays className={`pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 ${isDark ? "text-slate-500" : "text-slate-400"}`} />
                                         </span>
                                     </>,
+                                    undefined,
+                                    fieldErrors.subscriptionDueDate,
                                 )}
                                 {control(
                                     <>
                                         <FieldLabel label="Subscription Extend Date" optional isDark={isDark} />
                                         <span className="relative block">
-                                            <input type="date" value={values.subscriptionExtendDate} onChange={(event) => update("subscriptionExtendDate", event.target.value)} className={`${inputClass} pr-9 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-2 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0`} />
+                                            <input type="date" value={values.subscriptionExtendDate} onChange={(event) => update("subscriptionExtendDate", event.target.value)} aria-invalid={Boolean(fieldErrors.subscriptionExtendDate)} className={`${inputClass} pr-9 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-2 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0`} />
                                             <CalendarDays className={`pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 ${isDark ? "text-slate-500" : "text-slate-400"}`} />
                                         </span>
                                     </>,
+                                    undefined,
+                                    fieldErrors.subscriptionExtendDate,
                                 )}
-                                {control(<><FieldLabel label="Subscription Expiry Count" optional isDark={isDark} /><input type="text" inputMode="numeric" value={values.subscriptionExpiryCount} onChange={(event) => update("subscriptionExpiryCount", digitsOnly(event.target.value))} placeholder="" className={inputClass} /></>)}
-                                {control(<><FieldLabel label="Maximum Radius For Nearest POI (in Km)" info="Radius used to match the nearest point of interest." isDark={isDark} /><input type="text" inputMode="decimal" value={values.maxPoiRadius} onChange={(event) => update("maxPoiRadius", digitsOnly(event.target.value))} className={inputClass} /></>)}
-                                {control(<><FieldLabel label="Minimum Distance For Address (in Km)" info="Minimum distance before an address is resolved." isDark={isDark} /><input type="text" inputMode="decimal" value={values.minAddressDistance} onChange={(event) => update("minAddressDistance", digitsOnly(event.target.value))} className={inputClass} /></>)}
-                                {control(<><FieldLabel label="Data Restriction (in Days)" optional info="How many days of history this transporter can view." isDark={isDark} /><input type="text" inputMode="numeric" value={values.dataRestriction} onChange={(event) => update("dataRestriction", digitsOnly(event.target.value))} className={inputClass} /></>)}
+                                {control(<><FieldLabel label="Subscription Expiry Count" optional isDark={isDark} /><input type="text" inputMode="numeric" value={values.subscriptionExpiryCount} onChange={(event) => update("subscriptionExpiryCount", digitsOnly(event.target.value))} placeholder="" aria-invalid={Boolean(fieldErrors.subscriptionExpiryCount)} className={inputClass} /></>, undefined, fieldErrors.subscriptionExpiryCount)}
+                                {control(<><FieldLabel label="Maximum Radius For Nearest POI (in Km)" info="Radius used to match the nearest point of interest." isDark={isDark} /><input type="text" inputMode="decimal" value={values.maxPoiRadius} onChange={(event) => update("maxPoiRadius", digitsOnly(event.target.value))} aria-invalid={Boolean(fieldErrors.maxPoiRadius)} className={inputClass} /></>, undefined, fieldErrors.maxPoiRadius)}
+                                {control(<><FieldLabel label="Minimum Distance For Address (in Km)" info="Minimum distance before an address is resolved." isDark={isDark} /><input type="text" inputMode="decimal" value={values.minAddressDistance} onChange={(event) => update("minAddressDistance", digitsOnly(event.target.value))} aria-invalid={Boolean(fieldErrors.minAddressDistance)} className={inputClass} /></>, undefined, fieldErrors.minAddressDistance)}
+                                {control(<><FieldLabel label="Data Restriction (in Days)" optional info="How many days of history this transporter can view." isDark={isDark} /><input type="text" inputMode="numeric" value={values.dataRestriction} onChange={(event) => update("dataRestriction", digitsOnly(event.target.value))} aria-invalid={Boolean(fieldErrors.dataRestriction)} className={inputClass} /></>, undefined, fieldErrors.dataRestriction)}
                             </div>
                             <div className="mt-5 flex flex-col items-start gap-3">
                                 <label className={`flex cursor-pointer items-center gap-2.5 text-[12px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>
@@ -757,6 +836,7 @@ export function AddTransporterDialog({
                                     />
                                     Overwrite Subscription for all vehicles
                                 </label>
+                                <FieldError message={fieldErrors.overwriteSubscription} isDark={isDark} className="-mt-2" />
                                 <label className={`flex cursor-pointer items-center gap-2.5 text-[12px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>
                                     <input
                                         type="checkbox"
@@ -772,6 +852,7 @@ export function AddTransporterDialog({
                                     />
                                     Should vehicle inactive after subscription expire
                                 </label>
+                                <FieldError message={fieldErrors.inactiveAfterExpiry} isDark={isDark} className="-mt-2" />
                             </div>
                         </>
                     ) : null}
@@ -815,16 +896,18 @@ export function AddTransporterDialog({
                             {control(
                                 <>
                                     <FieldLabel label="Company Name" required isDark={isDark} />
-                                    <input value={values.billingCompanyName} onChange={(event) => update("billingCompanyName", event.target.value)} placeholder="" className={`${inputClass} h-14 px-5`} />
+                                    <input value={values.billingCompanyName} onChange={(event) => update("billingCompanyName", event.target.value)} placeholder="" aria-invalid={Boolean(billingErrors.billingCompanyName)} className={`${inputClass} h-14 px-5`} />
                                 </>,
                                 // "Only contains [ A-z, 0-9, ., _, -, *, @ ]",
+                                undefined,
+                                billingErrors.billingCompanyName,
                             )}
-                            {control(<><FieldLabel label="Contact" optional isDark={isDark} /><input type="tel" inputMode="numeric" maxLength={PHONE_MAX_LENGTH} value={values.billingPhone} onChange={(event) => update("billingPhone", digitsOnly(event.target.value, PHONE_MAX_LENGTH))} placeholder="10 digit phone" className={`${inputClass} h-14 px-5`} /></>, "Must be exactly 10 digits")}
-                            {control(<><FieldLabel label="Email" optional isDark={isDark} /><input type="email" value={values.billingEmail} onChange={(event) => update("billingEmail", event.target.value.trim())} placeholder="Email" className={`${inputClass} h-14 px-5`} /></>)}
-                            {control(<><FieldLabel label="Website" optional isDark={isDark} /><input type="url" value={values.website} onChange={(event) => update("website", event.target.value)} placeholder="" className={`${inputClass} h-14 px-5`} /></>)}
-                            {control(<><FieldLabel label="GSTIN" optional isDark={isDark} /><input value={values.gstNumber} onChange={(event) => update("gstNumber", event.target.value)} placeholder="" className={`${inputClass} h-14 px-5`} /></>)}
+                            {control(<><FieldLabel label="Contact" optional isDark={isDark} /><input type="tel" inputMode="numeric" maxLength={PHONE_MAX_LENGTH} value={values.billingPhone} onChange={(event) => update("billingPhone", digitsOnly(event.target.value, PHONE_MAX_LENGTH))} placeholder="10 digit phone" aria-invalid={Boolean(billingErrors.billingPhone)} className={`${inputClass} h-14 px-5`} /></>, "Must be exactly 10 digits", billingErrors.billingPhone)}
+                            {control(<><FieldLabel label="Email" optional isDark={isDark} /><input type="email" value={values.billingEmail} onChange={(event) => update("billingEmail", event.target.value.trim())} placeholder="Email" aria-invalid={Boolean(billingErrors.billingEmail)} className={`${inputClass} h-14 px-5`} /></>, undefined, billingErrors.billingEmail)}
+                            {control(<><FieldLabel label="Website" optional isDark={isDark} /><input type="url" value={values.website} onChange={(event) => update("website", event.target.value)} placeholder="" aria-invalid={Boolean(billingErrors.website)} className={`${inputClass} h-14 px-5`} /></>, undefined, billingErrors.website)}
+                            {control(<><FieldLabel label="GSTIN" optional isDark={isDark} /><input value={values.gstNumber} onChange={(event) => update("gstNumber", event.target.value)} placeholder="" aria-invalid={Boolean(billingErrors.gstNumber)} className={`${inputClass} h-14 px-5`} /></>, undefined, billingErrors.gstNumber)}
                             <div className="sm:col-span-2">
-                                {control(<><FieldLabel label="Address" required isDark={isDark} /><input value={values.billingAddress} onChange={(event) => update("billingAddress", event.target.value)} placeholder="" className={`${inputClass} h-14 px-5`} /></>)}
+                                {control(<><FieldLabel label="Address" required isDark={isDark} /><input value={values.billingAddress} onChange={(event) => update("billingAddress", event.target.value)} placeholder="" aria-invalid={Boolean(billingErrors.billingAddress)} className={`${inputClass} h-14 px-5`} /></>, undefined, billingErrors.billingAddress)}
                             </div>
                         </div>
                     ) : null}

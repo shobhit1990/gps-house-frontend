@@ -11,6 +11,8 @@ import { Status, statusLabel } from "@/enums/Status";
 import type { Geofence as GeofenceRecord } from "@/interfaces/Geofence";
 import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors, type ApplyApiError } from "@/hooks/useFieldErrors";
 import {
 	useCreateGeofenceMutation,
 	useDeleteGeofenceMutation,
@@ -62,6 +64,10 @@ export default function Geofence() {
 	const [pendingStatusGeofence, setPendingStatusGeofence] = useState<GeofenceRecord | null>(null);
 	const [selectedStatus, setSelectedStatus] = useState<Status>(Status.ACTIVE);
 	const [statusReason, setStatusReason] = useState("");
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors<"status" | "reason">([
+		"status",
+		"reason",
+	]);
 	const isSaving = isCreating || isUpdating;
 	const isUpdatingStatus = isUpdating && Boolean(pendingStatusGeofence);
 
@@ -92,7 +98,7 @@ export default function Geofence() {
 		setEditingGeofence(null);
 	};
 
-	const saveGeofence = async (values: GeofenceFormValues) => {
+	const saveGeofence = async (values: GeofenceFormValues, applyApiError?: ApplyApiError) => {
 		try {
 			if (editingGeofence) {
 				await updateGeofence({
@@ -109,7 +115,11 @@ export default function Geofence() {
 			closeDialog();
 		} catch (error) {
 			console.error("Failed to save geofence.", error);
-			toast.error(apiErrorMessage(error, "Could not save the geofence."));
+			// Field-related backend errors render under their inputs in the form; only the rest is toasted.
+			const message = applyApiError
+				? applyApiError(error, "Could not save the geofence.")
+				: apiErrorMessage(error, "Could not save the geofence.");
+			if (message) toast.error(message);
 		}
 	};
 
@@ -144,12 +154,14 @@ export default function Geofence() {
 		setPendingStatusGeofence(row);
 		setSelectedStatus(status === Status.ACTIVE ? Status.INACTIVE : Status.ACTIVE);
 		setStatusReason("");
+		clearFieldErrors();
 	};
 
 	const closeStatusDialog = () => {
 		if (isUpdatingStatus) return;
 		setPendingStatusGeofence(null);
 		setStatusReason("");
+		clearFieldErrors();
 	};
 
 	const confirmStatusChange = async () => {
@@ -159,13 +171,14 @@ export default function Geofence() {
 		}
 		const existing = currentStatus(pendingStatusGeofence.status);
 		if (selectedStatus === existing) {
-			toast.error("Select a different status to change.");
+			setFieldError("status", "Select a different status to change.");
 			return;
 		}
 		if (selectedStatus === Status.INACTIVE && !statusReason.trim()) {
-			toast.error("Please enter a reason when setting Inactive.");
+			setFieldError("reason", "Please enter a reason when setting Inactive.");
 			return;
 		}
+		clearFieldErrors();
 		try {
 			await updateGeofence({
 				externalId: pendingStatusGeofence.externalId,
@@ -181,7 +194,8 @@ export default function Geofence() {
 			void refetch();
 		} catch (error) {
 			console.error("Failed to update geofence status.", error);
-			toast.error(apiErrorMessage(error, "Could not update the geofence status."));
+			const general = applyApiError(error, "Could not update the geofence status.");
+			if (general) toast.error(general);
 		}
 	};
 
@@ -418,7 +432,11 @@ export default function Geofence() {
 							</span>
 							<select
 								value={selectedStatus}
-								onChange={(event) => setSelectedStatus(event.target.value as Status)}
+								onChange={(event) => {
+									setSelectedStatus(event.target.value as Status);
+									clearFieldError("status");
+								}}
+								aria-invalid={Boolean(fieldErrors.status)}
 								className={`h-[37px] w-full rounded-lg border px-3 text-[12px] outline-none ${
 									isDark
 										? "border-white/[0.09] bg-[#03091c]/70 text-white"
@@ -428,6 +446,7 @@ export default function Geofence() {
 								<option value={Status.ACTIVE}>Active</option>
 								<option value={Status.INACTIVE}>Inactive</option>
 							</select>
+							<FieldError message={fieldErrors.status} isDark={isDark} />
 						</label>
 						{selectedStatus === Status.INACTIVE ? (
 							<label className="mt-4 block">
@@ -436,15 +455,20 @@ export default function Geofence() {
 								</span>
 								<textarea
 									value={statusReason}
-									onChange={(event) => setStatusReason(event.target.value)}
+									onChange={(event) => {
+										setStatusReason(event.target.value);
+										clearFieldError("reason");
+									}}
 									rows={3}
 									placeholder={`Why is this geofence being set ${statusLabel(selectedStatus).toLowerCase()}?`}
+									aria-invalid={Boolean(fieldErrors.reason)}
 									className={`h-auto w-full resize-none rounded-lg border px-3 py-2 text-[12px] outline-none ${
 										isDark
 											? "border-white/[0.09] bg-[#03091c]/70 text-white placeholder:text-slate-500"
 											: "border-slate-200 bg-white text-slate-900 placeholder:text-slate-400"
 									}`}
 								/>
+								<FieldError message={fieldErrors.reason} isDark={isDark} />
 							</label>
 						) : null}
 						<div className="mt-5 flex justify-end gap-2">

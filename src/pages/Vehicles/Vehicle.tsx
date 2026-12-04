@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { ChangeStatusDialog } from "@/components/common/ChangeStatusDialog";
 import { DeleteConfirmDialog } from "@/components/common/DeleteConfirmDialog";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { AddClientForm } from "@/components/Client/AddClientForm";
 import { AddVehicleForm } from "@/components/VehicleForm/AddVehicleForm";
@@ -431,12 +432,14 @@ export default function Vehicle() {
   const [assignVehicleId, setAssignVehicleId] = useState("");
   const [loadClient] = useLazyGetClientByIdQuery();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] =
-    useState<VehicleState | "All">("All");
-  const [clientFilter, setClientFilter] = useState("All clients");
-  const [vehicleTypeFilter, setVehicleTypeFilter] = useState("All types");
-  const [transporterFilter, setTransporterFilter] =
-    useState("All transporters");
+  /** "" = All. Otherwise the vehicle's lifecycle status (Active / Inactive). */
+  const [statusFilter, setStatusFilter] = useState<"" | Status>("");
+  /** "" = all clients. */
+  const [clientFilter, setClientFilter] = useState("");
+  /** Which column the next dropdown filters on (chosen after the client). */
+  const [filterBy, setFilterBy] = useState<"" | "transporter" | "company">("");
+  /** "" = all values of the selected `filterBy` column. */
+  const [filterValue, setFilterValue] = useState("");
   const [monthFilter, setMonthFilter] = useState("");
 
   const [pageSize, setPageSize] = useState(10);
@@ -602,6 +605,26 @@ export default function Vehicle() {
     }
   };
 
+  // Client -> (Transporter | Company) -> value dropdown. Value options are
+  // built only from the selected client's vehicles, so every option returns data.
+  const clientOptions = useMemo(
+    () =>
+      [...new Set(rows.map((row) => row.client))]
+        .filter((client) => client && client !== "—")
+        .sort((left, right) => left.localeCompare(right)),
+    [rows],
+  );
+
+  const filterValueOptions = useMemo(() => {
+    if (!filterBy) return [];
+    const scopedRows = clientFilter
+      ? rows.filter((row) => row.client === clientFilter)
+      : rows;
+    return [...new Set(scopedRows.map((row) => row[filterBy]))]
+      .filter((value) => value && value !== "—")
+      .sort((left, right) => left.localeCompare(right));
+  }, [rows, clientFilter, filterBy]);
+
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();
 
@@ -623,18 +646,13 @@ export default function Vehicle() {
           .includes(query);
 
       const matchesStatus =
-        statusFilter === "All" || row.filterStatus === statusFilter;
+        !statusFilter ||
+        normalizeLifecycleStatus(row.lifecycleStatus) === statusFilter;
 
-      const matchesClient =
-        clientFilter === "All clients" || row.client === clientFilter;
+      const matchesClient = !clientFilter || row.client === clientFilter;
 
-      const matchesVehicleType =
-        vehicleTypeFilter === "All types" ||
-        row.vehicleType === vehicleTypeFilter;
-
-      const matchesTransporter =
-        transporterFilter === "All transporters" ||
-        row.transporter === transporterFilter;
+      const matchesFilterValue =
+        !filterBy || !filterValue || row[filterBy] === filterValue;
 
       const matchesMonth = !monthFilter || row.month === monthFilter;
 
@@ -642,8 +660,7 @@ export default function Vehicle() {
         matchesSearch &&
         matchesStatus &&
         matchesClient &&
-        matchesVehicleType &&
-        matchesTransporter &&
+        matchesFilterValue &&
         matchesMonth
       );
     });
@@ -652,8 +669,8 @@ export default function Vehicle() {
     search,
     statusFilter,
     clientFilter,
-    vehicleTypeFilter,
-    transporterFilter,
+    filterBy,
+    filterValue,
     monthFilter,
   ]);
 
@@ -764,17 +781,17 @@ export default function Vehicle() {
 
   const resetFilters = () => {
     setSearch("");
-    setStatusFilter("All");
-    setClientFilter("All clients");
-    setVehicleTypeFilter("All types");
-    setTransporterFilter("All transporters");
+    setStatusFilter("");
+    setClientFilter("");
+    setFilterBy("");
+    setFilterValue("");
     setMonthFilter("");
     setPage(0);
   };
 
   const handleAddVehicle = () => {
     // Vehicle was created inside the wizard — keep the form open for transporter/device tabs.
-    setStatusFilter("All");
+    setStatusFilter("");
     setPage(0);
     void refetchVehicles();
   };
@@ -846,101 +863,97 @@ export default function Vehicle() {
               : "border-slate-200 bg-white/90 shadow-sm"
           }`}
         >
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-[1.1fr_1fr_1.1fr_1fr_1fr_auto]">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-[1.2fr_1fr_1.3fr_0.9fr_1fr_auto]">
             <label className="sr-only" htmlFor="client-filter">
               Client
             </label>
 
-            <select
+            <SearchableSelect
               id="client-filter"
+              isDark={isDark}
               value={clientFilter}
-              onChange={(event) => {
-                setClientFilter(event.target.value);
+              options={clientOptions}
+              placeholder="Select Client"
+              clearLabel="All clients"
+              onChange={(next) => {
+                setClientFilter(next);
+                // Naye client ke liye purani Transporter/Company value valid nahi hoti.
+                setFilterValue("");
                 setPage(0);
               }}
-              className={`h-10 min-w-0 rounded-lg border px-3 text-xs outline-none transition ${
-                isDark
-                  ? "border-white/[0.08] bg-[#03091c]/70 text-slate-300 focus:border-cyan-300/35"
-                  : "border-slate-200 bg-white text-slate-700 focus:border-cyan-400"
-              }`}
-            >
-              <option>All clients</option>
-              {[...new Set(rows.map((row) => row.client))].map((client) => (
-                <option key={client}>{client}</option>
-              ))}
-            </select>
+            />
 
-            <label className="sr-only" htmlFor="vehicle-type-filter">
-              Vehicle type
+            <label className="sr-only" htmlFor="filter-by">
+              Filter by
             </label>
 
-            <select
-              id="vehicle-type-filter"
-              value={vehicleTypeFilter}
-              onChange={(event) => {
-                setVehicleTypeFilter(event.target.value);
+            <SearchableSelect
+              id="filter-by"
+              isDark={isDark}
+              value={filterBy}
+              options={[
+                { value: "transporter", label: "Transporter" },
+                { value: "company", label: "Company" },
+              ]}
+              placeholder="Select"
+              searchable={false}
+              onChange={(next) => {
+                setFilterBy(next as "" | "transporter" | "company");
+                setFilterValue("");
                 setPage(0);
               }}
-              className={`h-10 min-w-0 rounded-lg border px-3 text-xs outline-none transition ${
-                isDark
-                  ? "border-white/[0.08] bg-[#03091c]/70 text-slate-300 focus:border-cyan-300/35"
-                  : "border-slate-200 bg-white text-slate-700 focus:border-cyan-400"
-              }`}
-            >
-              <option>All types</option>
-              {[...new Set(rows.map((row) => row.vehicleType))].map((type) => (
-                <option key={type}>{type}</option>
-              ))}
-            </select>
+            />
 
-            <label className="sr-only" htmlFor="transporter-filter">
-              Transporter
+            <label className="sr-only" htmlFor="filter-value">
+              {filterBy === "company" ? "Company" : "Transporter"}
             </label>
 
-            <select
-              id="transporter-filter"
-              value={transporterFilter}
-              onChange={(event) => {
-                setTransporterFilter(event.target.value);
+            <SearchableSelect
+              id="filter-value"
+              isDark={isDark}
+              value={filterValue}
+              options={filterValueOptions}
+              placeholder={
+                filterBy === "company"
+                  ? "Select Company"
+                  : filterBy === "transporter"
+                    ? "Select Transporter"
+                    : "Select Transporter / Company"
+              }
+              clearLabel={
+                filterBy === "company"
+                  ? "All companies"
+                  : filterBy === "transporter"
+                    ? "All transporters"
+                    : undefined
+              }
+              disabled={!filterBy}
+              onChange={(next) => {
+                setFilterValue(next);
                 setPage(0);
               }}
-              className={`h-10 min-w-0 rounded-lg border px-3 text-xs outline-none transition ${
-                isDark
-                  ? "border-white/[0.08] bg-[#03091c]/70 text-slate-300 focus:border-cyan-300/35"
-                  : "border-slate-200 bg-white text-slate-700 focus:border-cyan-400"
-              }`}
-            >
-              <option>All transporters</option>
-              {[...new Set(rows.map((row) => row.transporter))].map(
-                (transporter) => (
-                  <option key={transporter}>{transporter}</option>
-                ),
-              )}
-            </select>
+            />
 
-            <label className="sr-only" htmlFor="state-filter">
-              Vehicle state
+            <label className="sr-only" htmlFor="status-filter">
+              Status
             </label>
 
-            <select
-              id="state-filter"
+            <SearchableSelect
+              id="status-filter"
+              isDark={isDark}
               value={statusFilter}
-              onChange={(event) => {
-                setStatusFilter(
-                  event.target.value as VehicleState | "All",
-                );
+              options={[
+                { value: Status.ACTIVE, label: "Active" },
+                { value: Status.INACTIVE, label: "Inactive" },
+              ]}
+              placeholder="All"
+              clearLabel="All"
+              searchable={false}
+              onChange={(next) => {
+                setStatusFilter(next as "" | Status);
                 setPage(0);
               }}
-              className={`h-10 min-w-0 rounded-lg border px-3 text-xs outline-none transition ${
-                isDark
-                  ? "border-white/[0.08] bg-[#03091c]/70 text-slate-300 focus:border-cyan-300/35"
-                  : "border-slate-200 bg-white text-slate-700 focus:border-cyan-400"
-              }`}
-            >
-              {statusOptions.map((status) => (
-                <option key={status}>{status}</option>
-              ))}
-            </select>
+            />
 
             <label className="sr-only" htmlFor="month-filter">
               Month

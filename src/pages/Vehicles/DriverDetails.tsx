@@ -13,6 +13,8 @@ import type { DriverDetail } from "@/interfaces/DriverDetail";
 import type { CreateDriverDetailRequest } from "@/interfaces/DriverDetail";
 import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import { useGetTransporterMasterQuery } from "@/store/services/api/Master";
 import { useGetLicensesQuery } from "@/store/services/api/License";
 import {
@@ -90,6 +92,13 @@ const formatDate = (value: string) => {
 
 const textValue = (value: string | number | boolean) => (value === "" || value === null ? "—" : String(value));
 
+/** Table shows only transporter username — strip a trailing ` (company)` suffix
+ *  in case the API/master returns the old `username (company)` formatted label. */
+const bareTransporterName = (value: string) => {
+	const bare = value.replace(/\s*\([^)]*\)\s*$/, "").trim();
+	return bare || value;
+};
+
 const inputClass = (isDark: boolean) =>
 	`h-10 w-full rounded-lg border px-3 text-xs outline-none transition ${
 		isDark
@@ -111,7 +120,7 @@ const ageFromDob = (value: string) => {
 const toDriverRecord = (driver: DriverDetail, transporterName: string): DriverRecord => ({
 	id: driver.externalId,
 	name: `${driver.firstName} ${driver.lastName}`.trim(),
-	transporter: transporterName || driver.transporterName || driver.transporter,
+	transporter: bareTransporterName(transporterName || driver.transporterName || driver.transporter || ""),
 	vehicle: driver.vehicleName || driver.vehicle || driver.deviceId || "",
 	active: String(driver.status ?? "").trim().toLowerCase() === Status.ACTIVE,
 	assigned: false,
@@ -167,8 +176,12 @@ export default function DriverDetails() {
 	const [pendingDelete, setPendingDelete] = useState<DriverRecord | null>(null);
 	const [selectedStatus, setSelectedStatus] = useState<Status>(Status.ACTIVE);
 	const [statusReason, setStatusReason] = useState("");
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors<"status" | "reason">([
+		"status",
+		"reason",
+	]);
 	const transporterNames = useMemo(
-		() => new Map(transporterOptions.map((transporter) => [transporter.id, transporter.name])),
+		() => new Map(transporterOptions.map((transporter) => [transporter.id, bareTransporterName(transporter.name)])),
 		[transporterOptions],
 	);
 	const licenseNames = useMemo(() => {
@@ -316,25 +329,28 @@ export default function DriverDetails() {
 		setPendingStatusDriver(row);
 		setSelectedStatus(row.active ? Status.INACTIVE : Status.ACTIVE);
 		setStatusReason("");
+		clearFieldErrors();
 	};
 
 	const closeStatusDialog = () => {
 		if (isUpdatingStatus) return;
 		setPendingStatusDriver(null);
 		setStatusReason("");
+		clearFieldErrors();
 	};
 
 	const confirmStatusChange = async () => {
 		if (!pendingStatusDriver) return;
 		const currentStatus = pendingStatusDriver.active ? Status.ACTIVE : Status.INACTIVE;
 		if (selectedStatus === currentStatus) {
-			toast.error("Select a different status to change.");
+			setFieldError("status", "Select a different status to change.");
 			return;
 		}
 		if (selectedStatus === Status.INACTIVE && !statusReason.trim()) {
-			toast.error("Please enter a reason when setting Inactive.");
+			setFieldError("reason", "Please enter a reason when setting Inactive.");
 			return;
 		}
+		clearFieldErrors();
 		const reason = selectedStatus === Status.INACTIVE ? statusReason.trim() : "";
 		const source = driverDetails.find((item) => item.externalId === pendingStatusDriver.id);
 		try {
@@ -384,7 +400,8 @@ export default function DriverDetails() {
 			void refetch();
 		} catch (error) {
 			console.error("Failed to update driver status.", error);
-			toast.error(apiErrorMessage(error, "Could not update the driver status."));
+			const general = applyApiError(error, "Could not update the driver status.");
+			if (general) toast.error(general);
 		}
 	};
 
@@ -690,12 +707,17 @@ export default function DriverDetails() {
 							</span>
 							<select
 								value={selectedStatus}
-								onChange={(event) => setSelectedStatus(event.target.value as Status)}
+								onChange={(event) => {
+									setSelectedStatus(event.target.value as Status);
+									clearFieldError("status");
+								}}
+								aria-invalid={Boolean(fieldErrors.status)}
 								className={inputClass(isDark)}
 							>
 								<option value={Status.ACTIVE}>Active</option>
 								<option value={Status.INACTIVE}>Inactive</option>
 							</select>
+							<FieldError message={fieldErrors.status} isDark={isDark} />
 						</label>
 						{selectedStatus === Status.INACTIVE ? (
 							<label className="mt-4 block">
@@ -704,11 +726,16 @@ export default function DriverDetails() {
 								</span>
 								<textarea
 									value={statusReason}
-									onChange={(event) => setStatusReason(event.target.value)}
+									onChange={(event) => {
+										setStatusReason(event.target.value);
+										clearFieldError("reason");
+									}}
 									rows={3}
 									placeholder={`Why is this driver being set ${statusLabel(selectedStatus).toLowerCase()}?`}
+									aria-invalid={Boolean(fieldErrors.reason)}
 									className={`${inputClass(isDark)} h-auto resize-none py-2`}
 								/>
+								<FieldError message={fieldErrors.reason} isDark={isDark} />
 							</label>
 						) : null}
 						<div className="mt-5 flex justify-end gap-2">

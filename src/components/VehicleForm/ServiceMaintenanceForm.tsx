@@ -3,6 +3,23 @@ import { useTheme } from "next-themes";
 import { Plus, Search } from "lucide-react";
 import { useGetVehicleMasterQuery } from "@/store/services/api/Master";
 import { digitsOnly } from "@/lib/formValidation";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors, type ApplyApiError } from "@/hooks/useFieldErrors";
+import { splitApiFieldErrors } from "@/lib/apiErrorMessage";
+
+/** Inputs that can show an inline validation error (`mode` is the "Select Type" dropdown). */
+const serviceFieldKeys = ["mode", "serviceName", "vehicleNo", "templateName", "purchaseDate", "thresholdKm", "thresholdDays"] as const;
+type ServiceFieldKey = (typeof serviceFieldKeys)[number];
+
+/** Backend field names of the create-service request, per input, for each mode. */
+const serviceCustomAliases = { serviceName: ["serviceName"], vehicleNo: ["vehicle"] } as const;
+const serviceTemplateAliases = {
+	templateName: ["serviceName"],
+	vehicleNo: ["vehicle"],
+	purchaseDate: ["lastServiceDate"],
+	thresholdKm: ["odometerInterval"],
+	thresholdDays: ["daysInterval"],
+} as const;
 
 export type ServiceMaintenanceMode = "custom" | "template";
 
@@ -39,7 +56,10 @@ export type ServiceMaintenanceValues = {
 
 export type ServiceMaintenanceHandle = {
 	reset: () => void;
+	/** Validation problems are shown under their inputs; those cases return an empty `error`. */
 	submit: () => { error: string } | { values: ServiceMaintenanceValues };
+	/** Puts backend field errors from saving the service under their inputs; returns what is left to toast. */
+	applyApiError: ApplyApiError;
 };
 
 const templates = ["General Service", "Engine Oil", "Tyre Check"];
@@ -91,6 +111,8 @@ export const ServiceMaintenanceForm = forwardRef<ServiceMaintenanceHandle>(funct
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const [values, setValues] = useState<ServiceMaintenanceValues>(emptyValues);
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors } =
+		useFieldErrors<ServiceFieldKey>(serviceFieldKeys);
 
 	useEffect(() => {
 		if (!menuOpen) return;
@@ -114,7 +136,10 @@ export const ServiceMaintenanceForm = forwardRef<ServiceMaintenanceHandle>(funct
 	const labelClass = `text-[12px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`;
 	const sectionClass = `mt-6 border-t pt-5 text-[13px] font-semibold ${isDark ? "border-white/[0.08] text-white" : "border-slate-200 text-slate-900"}`;
 
-	const patch = (next: Partial<ServiceMaintenanceValues>) => setValues((current) => ({ ...current, ...next }));
+	const patch = (next: Partial<ServiceMaintenanceValues>) => {
+		setValues((current) => ({ ...current, ...next }));
+		(Object.keys(next) as ServiceFieldKey[]).forEach((key) => clearFieldError(key));
+	};
 
 	const chooseMode = (nextMode: ServiceMaintenanceMode) => {
 		setMode(nextMode);
@@ -133,19 +158,42 @@ export const ServiceMaintenanceForm = forwardRef<ServiceMaintenanceHandle>(funct
 		setMenuOpen(false);
 		setQuery("");
 		setValues(emptyValues());
+		clearFieldErrors();
 		if (fileRef.current) fileRef.current.value = "";
 	};
 
 	useImperativeHandle(ref, () => ({
 		reset,
 		submit: () => {
-			if (!mode) return { error: "Select a type." };
-			if (mode === "custom") {
-				if (!values.serviceName.trim() || !values.vehicleNo) return { error: "Service Name and Vehicle are required." };
-			} else if (!values.vehicleNo || !values.templateName || !values.purchaseDate || !values.thresholdKm.trim() || !values.thresholdDays.trim()) {
-				return { error: "Vehicle, Maintenance Template, Purchase Date, Threshold Km, and Threshold Days are required." };
+			const errors: Partial<Record<ServiceFieldKey, string>> = {};
+			if (!mode) {
+				errors.mode = "Select a type.";
+			} else if (mode === "custom") {
+				if (!values.serviceName.trim()) errors.serviceName = "Service Name is required.";
+				if (!values.vehicleNo) errors.vehicleNo = "Vehicle is required.";
+			} else {
+				if (!values.vehicleNo) errors.vehicleNo = "Vehicle is required.";
+				if (!values.templateName) errors.templateName = "Maintenance Template is required.";
+				if (!values.purchaseDate) errors.purchaseDate = "Purchase Date is required.";
+				if (!values.thresholdKm.trim()) errors.thresholdKm = "Threshold Km is required.";
+				if (!values.thresholdDays.trim()) errors.thresholdDays = "Threshold Days is required.";
 			}
-			return { values: { ...values, mode, serviceName: values.serviceName.trim() } };
+			if (Object.keys(errors).length > 0) {
+				setFieldErrors(errors);
+				return { error: "" };
+			}
+			clearFieldErrors();
+			return { values: { ...values, mode: mode as ServiceMaintenanceMode, serviceName: values.serviceName.trim() } };
+		},
+		applyApiError: (error, fallback) => {
+			// The backend names the service request fields differently from the visible inputs, per mode.
+			const { fields, general } = splitApiFieldErrors(
+				error,
+				mode === "template" ? serviceTemplateAliases : serviceCustomAliases,
+				fallback,
+			);
+			setFieldErrors(fields);
+			return general;
 		},
 	}));
 
@@ -175,12 +223,14 @@ export const ServiceMaintenanceForm = forwardRef<ServiceMaintenanceHandle>(funct
 						type="button"
 						aria-haspopup="listbox"
 						aria-expanded={menuOpen}
+						aria-invalid={Boolean(fieldErrors.mode)}
 						onClick={() => setMenuOpen((open) => !open)}
 						className={`${inputClass()} flex items-center justify-between text-left`}
 					>
 						<span className={mode ? "" : isDark ? "text-slate-500" : "text-slate-400"}>{selectedLabel}</span>
 						<span className="text-slate-500">⌄</span>
 					</button>
+					<FieldError message={fieldErrors.mode} isDark={isDark} />
 					{menuOpen && (
 						<div className={`mt-2 rounded-xl border p-2 shadow-[0_18px_40px_rgba(0,0,0,0.4)] ${isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"}`}>
 							<label className="relative mb-2 block">
@@ -205,25 +255,28 @@ export const ServiceMaintenanceForm = forwardRef<ServiceMaintenanceHandle>(funct
 				{mode === "custom" && (
 					<label className={labelClass}>
 						<span className="mb-1.5 flex items-center gap-1">Service Name <span className="text-rose-400">*</span></span>
-						<input required value={values.serviceName} placeholder="Service Name" onChange={(event) => patch({ serviceName: event.target.value })} className={inputClass()} />
+						<input required value={values.serviceName} placeholder="Service Name" onChange={(event) => patch({ serviceName: event.target.value })} aria-invalid={Boolean(fieldErrors.serviceName)} className={inputClass()} />
+						<FieldError message={fieldErrors.serviceName} isDark={isDark} />
 					</label>
 				)}
 				{mode === "template" && (
 					<label className={labelClass}>
 						<span className="mb-1.5 flex items-center gap-1">Vehicle <span className="text-rose-400">*</span></span>
-						<select required value={values.vehicleNo} onChange={(event) => patch({ vehicleNo: event.target.value })} className={inputClass()}>
+						<select required value={values.vehicleNo} onChange={(event) => patch({ vehicleNo: event.target.value })} aria-invalid={Boolean(fieldErrors.vehicleNo)} className={inputClass()}>
 							<option value="">Select Vehicle</option>
 							{vehicles.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.name}</option>)}
 						</select>
+						<FieldError message={fieldErrors.vehicleNo} isDark={isDark} />
 					</label>
 				)}
 				{mode === "custom" && (
 					<label className={labelClass}>
 						<span className="mb-1.5 flex items-center gap-1">Vehicle <span className="text-rose-400">*</span></span>
-						<select required value={values.vehicleNo} onChange={(event) => patch({ vehicleNo: event.target.value })} className={inputClass()}>
+						<select required value={values.vehicleNo} onChange={(event) => patch({ vehicleNo: event.target.value })} aria-invalid={Boolean(fieldErrors.vehicleNo)} className={inputClass()}>
 							<option value="">Select Vehicle</option>
 							{vehicles.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.name}</option>)}
 						</select>
+						<FieldError message={fieldErrors.vehicleNo} isDark={isDark} />
 					</label>
 				)}
 				{mode === "custom" && (
@@ -235,28 +288,32 @@ export const ServiceMaintenanceForm = forwardRef<ServiceMaintenanceHandle>(funct
 				{mode === "template" && (
 					<label className={labelClass}>
 						<span className="mb-1.5 flex items-center gap-1">Maintenance Template <span className="text-rose-400">*</span></span>
-						<select required value={values.templateName} onChange={(event) => patch({ templateName: event.target.value })} className={inputClass()}>
+						<select required value={values.templateName} onChange={(event) => patch({ templateName: event.target.value })} aria-invalid={Boolean(fieldErrors.templateName)} className={inputClass()}>
 							<option value="">Select Template</option>
 							{templates.map((template) => <option key={template}>{template}</option>)}
 						</select>
+						<FieldError message={fieldErrors.templateName} isDark={isDark} />
 					</label>
 				)}
 				{mode === "template" && (
 					<label className={labelClass}>
 						<span className="mb-1.5 flex items-center gap-1">Purchase Date <span className="text-rose-400">*</span></span>
-						<input required type="date" value={values.purchaseDate} onChange={(event) => patch({ purchaseDate: event.target.value })} className={inputClass()} />
+						<input required type="date" value={values.purchaseDate} onChange={(event) => patch({ purchaseDate: event.target.value })} aria-invalid={Boolean(fieldErrors.purchaseDate)} className={inputClass()} />
+						<FieldError message={fieldErrors.purchaseDate} isDark={isDark} />
 					</label>
 				)}
 				{mode === "template" && (
 					<label className={labelClass}>
 						<span className="mb-1.5 flex items-center gap-1">Threshold Km <span className="text-rose-400">*</span></span>
-						<input required inputMode="numeric" value={values.thresholdKm} placeholder="Threshold Km" onChange={(event) => patch({ thresholdKm: digitsOnly(event.target.value) })} className={inputClass()} />
+						<input required inputMode="numeric" value={values.thresholdKm} placeholder="Threshold Km" onChange={(event) => patch({ thresholdKm: digitsOnly(event.target.value) })} aria-invalid={Boolean(fieldErrors.thresholdKm)} className={inputClass()} />
+						<FieldError message={fieldErrors.thresholdKm} isDark={isDark} />
 					</label>
 				)}
 				{mode === "template" && (
 					<label className={labelClass}>
 						<span className="mb-1.5 flex items-center gap-1">Threshold Days <span className="text-rose-400">*</span></span>
-						<input required inputMode="numeric" value={values.thresholdDays} placeholder="Threshold Days" onChange={(event) => patch({ thresholdDays: digitsOnly(event.target.value) })} className={inputClass()} />
+						<input required inputMode="numeric" value={values.thresholdDays} placeholder="Threshold Days" onChange={(event) => patch({ thresholdDays: digitsOnly(event.target.value) })} aria-invalid={Boolean(fieldErrors.thresholdDays)} className={inputClass()} />
+						<FieldError message={fieldErrors.thresholdDays} isDark={isDark} />
 					</label>
 				)}
 			</div>

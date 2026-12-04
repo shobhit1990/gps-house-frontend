@@ -6,6 +6,8 @@ import { Status } from "@/enums/Status";
 import type { JobSheet } from "@/interfaces/JobSheet";
 import type { MasterOption } from "@/interfaces/EntityMaster";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import { digitsOnly, isValidPhone, PHONE_MAX_LENGTH, phoneErrorMessage } from "@/lib/formValidation";
 import {
 	useCreateJobSheetMutation,
@@ -87,6 +89,14 @@ export function AddJobSheet({ onClose, onSaved, initialVehicleId, jobSheet }: Ad
 		vehicle: initialVehicleId ?? "",
 	}));
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors<keyof JobSheetFormValues>({
+		vehicle: ["vehicle", "vehicleId", "vehicleNo"],
+		technician: ["technician", "technicianId", "technicianName"],
+		contactPerson: ["contactPersonName", "contactPerson"],
+		phone: "phone",
+		orderNo: "orderNo",
+		instruction: "instruction",
+	});
 	const [loadedJob, setLoadedJob] = useState<JobSheet | null>(jobSheet ?? null);
 
 	useEffect(() => {
@@ -148,21 +158,23 @@ export function AddJobSheet({ onClose, onSaved, initialVehicleId, jobSheet }: Ad
 	const update = (key: keyof JobSheetFormValues, value: string) => {
 		setValues((current) => ({ ...current, [key]: value }));
 		setFormError("");
+		clearFieldError(key);
 	};
 
-	const field = (label: string, control: ReactNode, required = false) => (
+	const field = (label: string, control: ReactNode, required = false, errorKey?: keyof JobSheetFormValues) => (
 		<label className="block min-w-0">
 			<span className={labelClass}>
 				{label}
 				{required && <span className="ml-0.5 text-rose-400">*</span>}
 			</span>
 			{control}
+			{errorKey ? <FieldError message={fieldErrors[errorKey]} isDark={isDark} /> : null}
 		</label>
 	);
 
 	const select = (key: keyof JobSheetFormValues, placeholder: string, options: MasterOption[], required = false) => (
 		<span className="relative block">
-			<select required={required} value={values[key]} onChange={(event) => update(key, event.target.value)} className={`${inputClass} appearance-none pr-8`}>
+			<select required={required} value={values[key]} onChange={(event) => update(key, event.target.value)} aria-invalid={Boolean(fieldErrors[key])} className={`${inputClass} appearance-none pr-8`}>
 				<option value="">{placeholder}</option>
 				{options.map((option) => (
 					<option key={option.id} value={option.id}>
@@ -176,14 +188,18 @@ export function AddJobSheet({ onClose, onSaved, initialVehicleId, jobSheet }: Ad
 
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
-		if (!values.vehicle || !values.technician || !values.contactPerson.trim() || !values.phone.trim()) {
-			setFormError("Vehicle, Technician Name, Contact Person Name, and Phone No. are required.");
+		const errors: Partial<Record<keyof JobSheetFormValues, string>> = {};
+		if (!values.vehicle) errors.vehicle = "Vehicle is required.";
+		if (!values.technician) errors.technician = "Technician Name is required.";
+		if (!values.contactPerson.trim()) errors.contactPerson = "Contact Person Name is required.";
+		if (!values.phone.trim()) errors.phone = "Phone No. is required.";
+		else if (!isValidPhone(values.phone, true)) errors.phone = phoneErrorMessage;
+		if (Object.keys(errors).length > 0) {
+			setFieldErrors(errors);
 			return;
 		}
-		if (!isValidPhone(values.phone, true)) {
-			setFormError(phoneErrorMessage);
-			return;
-		}
+		setFormError("");
+		clearFieldErrors();
 
 		const externalId = loadedJob?.externalId || jobSheet?.externalId || "";
 		const body = {
@@ -208,7 +224,8 @@ export function AddJobSheet({ onClose, onSaved, initialVehicleId, jobSheet }: Ad
 			onSaved();
 		} catch (error) {
 			console.error(`Failed to ${isEditMode ? "update" : "create"} job sheet.`, error);
-			setFormError(apiErrorMessage(error, `Could not ${isEditMode ? "update" : "save"} the job sheet. Please try again.`));
+			const general = applyApiError(error, `Could not ${isEditMode ? "update" : "save"} the job sheet. Please try again.`);
+			if (general) setFormError(general);
 		}
 	};
 
@@ -217,6 +234,7 @@ export function AddJobSheet({ onClose, onSaved, initialVehicleId, jobSheet }: Ad
 			<button type="button" aria-label="Close job sheet form" className="absolute inset-0 bg-[#020617]/75 backdrop-blur-[2px]" onClick={onClose} />
 			<form
 				onSubmit={submit}
+				noValidate
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby={titleId}
@@ -241,15 +259,17 @@ export function AddJobSheet({ onClose, onSaved, initialVehicleId, jobSheet }: Ad
 							{formError}
 						</p>
 					)}
+					{initialVehicleId && !isEditMode ? <FieldError message={fieldErrors.vehicle} isDark={isDark} className="mb-4" /> : null}
 					<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
-						{(!initialVehicleId || isEditMode) && field("Vehicle", select("vehicle", "Select Vehicle", vehicleOptions, true), true)}
-						{field("Technician Name", select("technician", "Select Technician", technicianOptions, true), true)}
-						{field("Contact Person Name", <input required value={values.contactPerson} placeholder="Contact Person Name" onChange={(event) => update("contactPerson", event.target.value)} className={inputClass} />, true)}
-						{field("Phone No.", <input required type="tel" inputMode="numeric" maxLength={PHONE_MAX_LENGTH} value={values.phone} placeholder="10 digit phone" onChange={(event) => update("phone", digitsOnly(event.target.value, PHONE_MAX_LENGTH))} className={inputClass} />, true)}
-						{field("Order No.", <input value={values.orderNo} placeholder="Order No." onChange={(event) => update("orderNo", event.target.value)} className={inputClass} />)}
+						{(!initialVehicleId || isEditMode) && field("Vehicle", select("vehicle", "Select Vehicle", vehicleOptions, true), true, "vehicle")}
+						{field("Technician Name", select("technician", "Select Technician", technicianOptions, true), true, "technician")}
+						{field("Contact Person Name", <input required value={values.contactPerson} placeholder="Contact Person Name" onChange={(event) => update("contactPerson", event.target.value)} aria-invalid={Boolean(fieldErrors.contactPerson)} className={inputClass} />, true, "contactPerson")}
+						{field("Phone No.", <input required type="tel" inputMode="numeric" maxLength={PHONE_MAX_LENGTH} value={values.phone} placeholder="10 digit phone" onChange={(event) => update("phone", digitsOnly(event.target.value, PHONE_MAX_LENGTH))} aria-invalid={Boolean(fieldErrors.phone)} className={inputClass} />, true, "phone")}
+						{field("Order No.", <input value={values.orderNo} placeholder="Order No." onChange={(event) => update("orderNo", event.target.value)} aria-invalid={Boolean(fieldErrors.orderNo)} className={inputClass} />, false, "orderNo")}
 						<label className="block min-w-0 sm:col-span-2 xl:col-span-4">
 							<span className={labelClass}>Instruction</span>
-							<textarea value={values.instruction} placeholder="Landmark / Timing / Remark" rows={4} onChange={(event) => update("instruction", event.target.value)} className={`w-full resize-y rounded-md border px-3 py-2 text-[12px] outline-none transition focus:ring-2 ${isDark ? "border-white/[0.09] bg-[#03091c]/70 text-white placeholder:text-slate-500 focus:border-cyan-300/35 focus:ring-cyan-300/10" : "border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:border-cyan-400 focus:ring-cyan-100"}`} />
+							<textarea value={values.instruction} placeholder="Landmark / Timing / Remark" rows={4} onChange={(event) => update("instruction", event.target.value)} aria-invalid={Boolean(fieldErrors.instruction)} className={`w-full resize-y rounded-md border px-3 py-2 text-[12px] outline-none transition focus:ring-2 ${isDark ? "border-white/[0.09] bg-[#03091c]/70 text-white placeholder:text-slate-500 focus:border-cyan-300/35 focus:ring-cyan-300/10" : "border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:border-cyan-400 focus:ring-cyan-100"}`} />
+							<FieldError message={fieldErrors.instruction} isDark={isDark} />
 						</label>
 					</div>
 				</div>

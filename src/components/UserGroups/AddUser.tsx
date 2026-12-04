@@ -7,6 +7,8 @@ import { Status } from "@/enums/Status";
 import { UserType } from "@/enums/UserType";
 import type { User } from "@/interfaces/User";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import { digitsOnly, isValidPhone, PHONE_MAX_LENGTH, phoneErrorMessage } from "@/lib/formValidation";
 import { useCreateGroupMutation, useGetGroupsQuery } from "@/store/services/api/Group";
 import { masterOptionValue, resolveMasterSelect } from "@/lib/masterRef";
@@ -93,6 +95,31 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 	const [groupValues, setGroupValues] = useState<UserGroupValues>(emptyGroup);
 	const [values, setValues] = useState<UserFormValues>(() => (user ? valuesFromUser(user) : emptyUser()));
 	const [formError, setFormError] = useState("");
+	const {
+		fieldErrors: groupErrors,
+		setFieldErrors: setGroupErrors,
+		clearFieldError: clearGroupError,
+		clearFieldErrors: clearGroupErrors,
+		applyApiError: applyGroupApiError,
+	} = useFieldErrors<keyof UserGroupValues>({
+		name: ["groupName", "name"],
+		assignedTo: "assignedTo",
+		vehicle: "vehicle",
+		transporter: "transporter",
+	});
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors<keyof UserFormValues>({
+		username: ["userName", "username"],
+		password: "password",
+		confirmPassword: "confirmPassword",
+		contactPerson: ["contactPersonName", "contactPerson"],
+		group: "group",
+		timezone: "timezone",
+		company: ["companyName", "company"],
+		companyAddress: "companyAddress",
+		phone: "phone",
+		dataRestriction: ["dataRestrictionDays", "dataRestriction"],
+		schoolUser: ["isSchoolUser", "schoolUser"],
+	});
 	const [showPassword, setShowPassword] = useState(false);
 	const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 	const { data: groups = [], isLoading: groupsLoading } = useGetGroupsQuery();
@@ -174,19 +201,31 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 	const updateGroup = <K extends keyof UserGroupValues>(key: K, value: UserGroupValues[K]) => {
 		setGroupValues((current) => ({ ...current, [key]: value }));
 		setFormError("");
+		clearGroupError(key);
 	};
 
 	const handleAssignedToChange = (assignedTo: string) => {
 		setGroupValues((current) => ({ ...current, assignedTo, vehicle: "", transporter: "" }));
 		setFormError("");
+		clearGroupError("assignedTo");
+		clearGroupError("vehicle");
+		clearGroupError("transporter");
 	};
 
 	const update = <K extends keyof UserFormValues>(key: K, value: UserFormValues[K]) => {
 		setValues((current) => ({ ...current, [key]: value }));
 		setFormError("");
+		clearFieldError(key);
 	};
 
-	const field = (label: string, control: ReactNode, required = false, optional = false, hint?: string) => (
+	const field = (
+		label: string,
+		control: ReactNode,
+		required = false,
+		optional = false,
+		hint?: string,
+		errorKey?: keyof UserFormValues,
+	) => (
 		<label className="block min-w-0">
 			<span className={labelClass}>
 				{label}
@@ -194,6 +233,7 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 				{optional && <span className="ml-1 font-normal text-slate-500">(Optional)</span>}
 			</span>
 			{control}
+			{errorKey ? <FieldError message={fieldErrors[errorKey]} isDark={isDark} /> : null}
 			{hint && <span className="mt-1 block text-[11px] text-slate-500">{hint}</span>}
 		</label>
 	);
@@ -219,22 +259,20 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 	const submitGroup = async (event: FormEvent) => {
 		event.preventDefault();
 		const name = groupValues.name.trim();
-		if (!name || !groupValues.assignedTo) {
-			setFormError("Group Name and Assigned To are required.");
+		const errors: Partial<Record<keyof UserGroupValues, string>> = {};
+		if (!name) errors.name = "Group Name is required.";
+		else if (groups.some((group) => group.groupName?.toLowerCase() === name.toLowerCase())) {
+			errors.name = "A group with this name already exists.";
+		}
+		if (!groupValues.assignedTo) errors.assignedTo = "Assigned To is required.";
+		if (groupValues.assignedTo === "vehicle" && !groupValues.vehicle) errors.vehicle = "Please select a vehicle.";
+		if (groupValues.assignedTo === "transporter" && !groupValues.transporter) errors.transporter = "Please select a transporter.";
+		if (Object.keys(errors).length > 0) {
+			setGroupErrors(errors);
 			return;
 		}
-		if (groupValues.assignedTo === "vehicle" && !groupValues.vehicle) {
-			setFormError("Please select a vehicle.");
-			return;
-		}
-		if (groupValues.assignedTo === "transporter" && !groupValues.transporter) {
-			setFormError("Please select a transporter.");
-			return;
-		}
-		if (groups.some((group) => group.groupName?.toLowerCase() === name.toLowerCase())) {
-			setFormError("A group with this name already exists.");
-			return;
-		}
+		setFormError("");
+		clearGroupErrors();
 		try {
 			const group = await createGroup({
 				groupName: name,
@@ -250,41 +288,38 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 			unlockAndGoToTab("Add User");
 		} catch (error) {
 			console.error("Failed to create group.", error);
-			setFormError(apiErrorMessage(error, "Could not save the group. Please try again."));
+			const general = applyGroupApiError(error, "Could not save the group. Please try again.");
+			if (general) setFormError(general);
 		}
 	};
 
 	const submitUser = async (event: FormEvent) => {
 		event.preventDefault();
 		const passwordRequired = !isEditMode;
+		const errors: Partial<Record<keyof UserFormValues, string>> = {};
+		if (!values.username.trim()) errors.username = "Username is required.";
+		else if (!usernamePattern.test(values.username.trim())) {
+			errors.username = "Username can only contain A-z, 0-9, _, -, ., *, and @.";
+		}
+		if (passwordRequired && !values.password) errors.password = "Password is required.";
+		if (passwordRequired && !values.confirmPassword) errors.confirmPassword = "Confirm Password is required.";
 		if (
-			!values.username.trim() ||
-			(passwordRequired && (!values.password || !values.confirmPassword)) ||
-			!values.group ||
-			!values.timezone ||
-			!values.company.trim()
+			(values.password || values.confirmPassword) &&
+			values.password !== values.confirmPassword &&
+			!errors.confirmPassword
 		) {
-			setFormError(
-				isEditMode
-					? "Username, Group, Timezone, and Company Name are required."
-					: "Username, Password, Confirm Password, Group, Timezone, and Company Name are required.",
-			);
+			errors.confirmPassword = "Password and Confirm Password must match.";
+		}
+		if (!values.group) errors.group = "Group is required.";
+		if (!values.timezone) errors.timezone = "Timezone is required.";
+		if (!values.company.trim()) errors.company = "Company Name is required.";
+		if (!isValidPhone(values.phone)) errors.phone = phoneErrorMessage;
+		if (Object.keys(errors).length > 0) {
+			setFieldErrors(errors);
 			return;
 		}
-		if (!usernamePattern.test(values.username.trim())) {
-			setFormError("Username can only contain A-z, 0-9, _, -, ., *, and @.");
-			return;
-		}
-		if (values.password || values.confirmPassword) {
-			if (values.password !== values.confirmPassword) {
-				setFormError("Password and Confirm Password must match.");
-				return;
-			}
-		}
-		if (!isValidPhone(values.phone)) {
-			setFormError(phoneErrorMessage);
-			return;
-		}
+		setFormError("");
+		clearFieldErrors();
 		const text = (value: string) => value.trim() || undefined;
 		const existingUserType = user?.userType;
 		const resolvedUserType =
@@ -326,7 +361,8 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 			onSubmit();
 		} catch (error) {
 			console.error(`Failed to ${isEditMode ? "update" : "create"} user.`, error);
-			setFormError(apiErrorMessage(error, `Could not ${isEditMode ? "update" : "save"} the user. Please try again.`));
+			const general = applyApiError(error, `Could not ${isEditMode ? "update" : "save"} the user. Please try again.`);
+			if (general) setFormError(general);
 		}
 	};
 
@@ -334,8 +370,10 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 		setFormError("");
 		if (activeTab === "Add Group") {
 			setGroupValues(emptyGroup());
+			clearGroupErrors();
 		} else {
 			setValues(user ? valuesFromUser(user) : emptyUser());
+			clearFieldErrors();
 			setShowPassword(false);
 			setShowConfirmPassword(false);
 		}
@@ -346,6 +384,7 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 			<button type="button" aria-label="Close user form" className="absolute inset-0 bg-[#020617]/75 backdrop-blur-[2px]" onClick={onClose} />
 			<form
 				onSubmit={activeTab === "Add Group" ? submitGroup : submitUser}
+				noValidate
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby={titleId}
@@ -399,11 +438,15 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 					)}
 					{activeTab === "Add Group" && !isEditMode ? (
 						<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-							{field("Group Name", <input required value={groupValues.name} placeholder="Group Name" onChange={(event) => updateGroup("name", event.target.value)} className={inputClass} />, true)}
+							<label className="block min-w-0">
+								<span className={labelClass}>Group Name<span className="ml-0.5 text-rose-400">*</span></span>
+								<input required value={groupValues.name} placeholder="Group Name" onChange={(event) => updateGroup("name", event.target.value)} aria-invalid={Boolean(groupErrors.name)} className={inputClass} />
+								<FieldError message={groupErrors.name} isDark={isDark} />
+							</label>
 							<label className="block min-w-0">
 								<span className={labelClass}>Assigned To <span className="text-rose-400">*</span></span>
 								<span className="relative block">
-									<select required value={groupValues.assignedTo} onChange={(event) => handleAssignedToChange(event.target.value)} className={`${inputClass} appearance-none pr-8`}>
+									<select required value={groupValues.assignedTo} onChange={(event) => handleAssignedToChange(event.target.value)} aria-invalid={Boolean(groupErrors.assignedTo)} className={`${inputClass} appearance-none pr-8`}>
 										<option value="">Select</option>
 										{groupAssignedToOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
 									</select>
@@ -414,7 +457,7 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 								<label className="block min-w-0 sm:col-span-2">
 									<span className={labelClass}>Vehicle <span className="text-rose-400">*</span></span>
 									<span className="relative block max-w-md">
-										<select required value={groupValues.vehicle} disabled={vehiclesLoading} onChange={(event) => updateGroup("vehicle", event.target.value)} className={`${inputClass} appearance-none pr-8`}>
+										<select required value={groupValues.vehicle} disabled={vehiclesLoading} onChange={(event) => updateGroup("vehicle", event.target.value)} aria-invalid={Boolean(groupErrors.vehicle)} className={`${inputClass} appearance-none pr-8`}>
 											<option value="">{vehiclesLoading ? "Loading vehicles…" : "Select Vehicle"}</option>
 											{vehicles.map((vehicle) => (
 												<option key={vehicle.id} value={vehicle.id}>{vehicle.name}</option>
@@ -422,13 +465,14 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 										</select>
 										<ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 									</span>
+									<FieldError message={groupErrors.vehicle} isDark={isDark} />
 								</label>
 							)}
 							{groupValues.assignedTo === "transporter" && (
 								<label className="block min-w-0 sm:col-span-2">
 									<span className={labelClass}>Transporter <span className="text-rose-400">*</span></span>
 									<span className="relative block max-w-md">
-										<select required value={groupValues.transporter} disabled={transportersLoading} onChange={(event) => updateGroup("transporter", event.target.value)} className={`${inputClass} appearance-none pr-8`}>
+										<select required value={groupValues.transporter} disabled={transportersLoading} onChange={(event) => updateGroup("transporter", event.target.value)} aria-invalid={Boolean(groupErrors.transporter)} className={`${inputClass} appearance-none pr-8`}>
 											<option value="">{transportersLoading ? "Loading transporters…" : "Select Transporter"}</option>
 											{transporters.map((transporter) => (
 												<option key={transporter.id} value={transporter.id}>{transporter.name}</option>
@@ -436,13 +480,14 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 										</select>
 										<ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 									</span>
+									<FieldError message={groupErrors.transporter} isDark={isDark} />
 								</label>
 							)}
 						</div>
 					) : (
 						<>
 							<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
-								{field("Username", <input required value={values.username} placeholder="Username" onChange={(event) => update("username", event.target.value)} className={inputClass} />, true, false, "Only contains [ A-z, 0-9, _, -, ., *, @ ]")}
+								{field("Username", <input required value={values.username} placeholder="Username" onChange={(event) => update("username", event.target.value)} aria-invalid={Boolean(fieldErrors.username)} className={inputClass} />, true, false, "Only contains [ A-z, 0-9, _, -, ., *, @ ]", "username")}
 								{field(
 									"Password",
 									<span className="relative block">
@@ -452,6 +497,7 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 											value={values.password}
 											placeholder={isEditMode ? "Leave blank to keep current" : "Password"}
 											onChange={(event) => update("password", event.target.value)}
+											aria-invalid={Boolean(fieldErrors.password)}
 											className={`${inputClass} pr-10`}
 										/>
 										<button
@@ -465,6 +511,8 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 									</span>,
 									!isEditMode,
 									isEditMode,
+									undefined,
+									"password",
 								)}
 								{field(
 									"Confirm Password",
@@ -475,6 +523,7 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 											value={values.confirmPassword}
 											placeholder="Confirm Password"
 											onChange={(event) => update("confirmPassword", event.target.value)}
+											aria-invalid={Boolean(fieldErrors.confirmPassword)}
 											className={`${inputClass} pr-10`}
 										/>
 										<button
@@ -488,31 +537,35 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 									</span>,
 									!isEditMode,
 									isEditMode,
+									undefined,
+									"confirmPassword",
 								)}
-								{field("Contact Person Name", <input value={values.contactPerson} placeholder="Contact Person Name" onChange={(event) => update("contactPerson", event.target.value)} className={inputClass} />, false, true)}
+								{field("Contact Person Name", <input value={values.contactPerson} placeholder="Contact Person Name" onChange={(event) => update("contactPerson", event.target.value)} aria-invalid={Boolean(fieldErrors.contactPerson)} className={inputClass} />, false, true, undefined, "contactPerson")}
 								<label className="block min-w-0">
 									<span className={labelClass}>Group <span className="text-rose-400">*</span></span>
 									<span className="relative block">
-										<select required value={values.group} disabled={groupsLoading} onChange={(event) => update("group", event.target.value)} className={`${inputClass} appearance-none pr-8`}>
+										<select required value={values.group} disabled={groupsLoading} onChange={(event) => update("group", event.target.value)} aria-invalid={Boolean(fieldErrors.group)} className={`${inputClass} appearance-none pr-8`}>
 											<option value="">{groupsLoading ? "Loading groups…" : "Select Group"}</option>
 											{groups.map((group) => <option key={group.externalId} value={group.externalId}>{group.groupName}</option>)}
 										</select>
 										<ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 									</span>
+									<FieldError message={fieldErrors.group} isDark={isDark} />
 								</label>
 								<label className="block min-w-0">
 									<span className={labelClass}>Timezone <span className="text-rose-400">*</span></span>
 									<span className="relative block">
-										<select required value={values.timezone} disabled={timezonesLoading} onChange={(event) => update("timezone", event.target.value)} className={`${inputClass} appearance-none pr-8`}>
+										<select required value={values.timezone} disabled={timezonesLoading} onChange={(event) => update("timezone", event.target.value)} aria-invalid={Boolean(fieldErrors.timezone)} className={`${inputClass} appearance-none pr-8`}>
 											<option value="">{timezonesLoading ? "Loading timezones…" : "Select Timezone"}</option>
 											{timezones.map((timezone) => <option key={timezone.value} value={timezone.value}>{timezone.label}</option>)}
 										</select>
 										<ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 									</span>
+									<FieldError message={fieldErrors.timezone} isDark={isDark} />
 								</label>
-								{field("Company Name", <input required value={values.company} placeholder="Company Name" onChange={(event) => update("company", event.target.value)} className={inputClass} />, true)}
-								{field("Company Address", <input value={values.companyAddress} placeholder="Company Address" onChange={(event) => update("companyAddress", event.target.value)} className={inputClass} />, false, true)}
-								{field("Phone", <input type="tel" inputMode="numeric" maxLength={PHONE_MAX_LENGTH} value={values.phone} placeholder="10 digit phone" onChange={(event) => update("phone", digitsOnly(event.target.value, PHONE_MAX_LENGTH))} className={inputClass} />, false, true)}
+								{field("Company Name", <input required value={values.company} placeholder="Company Name" onChange={(event) => update("company", event.target.value)} aria-invalid={Boolean(fieldErrors.company)} className={inputClass} />, true, false, undefined, "company")}
+								{field("Company Address", <input value={values.companyAddress} placeholder="Company Address" onChange={(event) => update("companyAddress", event.target.value)} aria-invalid={Boolean(fieldErrors.companyAddress)} className={inputClass} />, false, true, undefined, "companyAddress")}
+								{field("Phone", <input type="tel" inputMode="numeric" maxLength={PHONE_MAX_LENGTH} value={values.phone} placeholder="10 digit phone" onChange={(event) => update("phone", digitsOnly(event.target.value, PHONE_MAX_LENGTH))} aria-invalid={Boolean(fieldErrors.phone)} className={inputClass} />, false, true, undefined, "phone")}
 								<label className="block min-w-0">
 									<span className={labelClass}>Data Restriction (in Days) <span className="font-normal text-slate-500">(Optional)</span></span>
 									<span className="relative block">
@@ -521,12 +574,14 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 											value={values.dataRestriction}
 											placeholder="Days"
 											onChange={(event) => update("dataRestriction", event.target.value.replace(/\D/g, ""))}
+											aria-invalid={Boolean(fieldErrors.dataRestriction)}
 											className={`${inputClass} pr-8`}
 										/>
 										<button type="button" aria-label="Data restriction limits how many past days of data this user can view" title="Limits how many past days of data this user can view." className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500">
 											<Info className="h-3.5 w-3.5" />
 										</button>
 									</span>
+									<FieldError message={fieldErrors.dataRestriction} isDark={isDark} />
 								</label>
 							</div>
 							<div className="mt-5 flex flex-col gap-2.5">
@@ -534,6 +589,7 @@ export function AddUser({ onClose, onSubmit, user }: AddUserProps) {
 									<input type="checkbox" checked={values.schoolUser} onChange={(event) => update("schoolUser", event.target.checked)} className="h-3.5 w-3.5 accent-cyan-300" />
 									Is school user
 								</label>
+								<FieldError message={fieldErrors.schoolUser} isDark={isDark} />
 							</div>
 						</>
 					)}

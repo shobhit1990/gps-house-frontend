@@ -13,7 +13,8 @@ export interface CreateClientRequest {
   address?: string;
   language: string;
   domain?: string;
-  maxVehicleCount?: number;
+  /** Max vehicles this client may have. Backend field name. */
+  vehicle_count?: number | null;
   timezone: string;
   /** Cropped client image as a data URL. */
   image?: string;

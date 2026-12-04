@@ -7,8 +7,9 @@ import { VehicleBodyType } from "@/enums/VehicleBodyType";
 import type { MasterOption } from "@/interfaces/EntityMaster";
 import { useGetClientMasterQuery, useGetTransporterMasterQuery, useGetVehicleMasterQuery } from "@/store/services/api/Master";
 import { ServiceMaintenanceForm, type ServiceMaintenanceHandle, type ServiceMaintenanceValues } from "@/components/VehicleForm/ServiceMaintenanceForm";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { digitsOnly } from "@/lib/formValidation";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors, type ApplyApiError } from "@/hooks/useFieldErrors";
 
 export type VehicleDetailFormValues = {
 	client: string;
@@ -24,12 +25,28 @@ export type VehicleDetailFormValues = {
 	purchaseDate: string;
 };
 
+/** Form field key -> backend field name(s), so API errors land under the right input. */
+const detailFieldAliases = {
+	client: [],
+	transporter: [],
+	vehicleNo: ["vehicle"],
+	ownerName: [],
+	ownedBy: [],
+	vehicleBrand: [],
+	vehicleModel: [],
+	vehicleBody: [],
+	capacity: [],
+	manufactureDate: [],
+	purchaseDate: [],
+} as const;
+type DetailFieldKey = keyof typeof detailFieldAliases;
+
 type AddVehicleDetailFormProps = {
 	/** When set, the form opens in edit mode with these values. */
 	initialValues?: Partial<VehicleDetailFormValues> | null;
 	onClose: () => void;
 	onSubmit: (values: VehicleDetailFormValues) => void | Promise<void>;
-	onSaveService: (values: ServiceMaintenanceValues) => void;
+	onSaveService: (values: ServiceMaintenanceValues, applyApiError?: ApplyApiError) => void;
 };
 
 const tabs = ["Add Vehicle Detail", "Service And Maintenance"] as const;
@@ -80,6 +97,8 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 	}));
 	const [formError, setFormError] = useState("");
 	const [isSubmitting, setIsSubmitting] = useState(false);
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } =
+		useFieldErrors<DetailFieldKey>(detailFieldAliases);
 	const { data: transporters = [] } = useGetTransporterMasterQuery(
 		values.client ? { client: values.client } : undefined,
 		{ skip: !values.client },
@@ -132,6 +151,7 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 			return next;
 		});
 		setFormError("");
+		clearFieldError(name);
 	};
 
 	const selectTab = (tab: DetailTab) => {
@@ -148,6 +168,7 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 		if (!isEdit && activeTab === "Service And Maintenance") serviceRef.current?.reset();
 		else setValues({ ...detailDefaults(), ...initialValues });
 		setFormError("");
+		clearFieldErrors();
 	};
 
 	const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -164,13 +185,20 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 				setFormError(result && "error" in result ? result.error : "Select a type.");
 				return;
 			}
-			onSaveService(result.values);
+			onSaveService(result.values, serviceRef.current?.applyApiError);
 			return;
 		}
 		if (!values.client || !values.transporter || !values.vehicleNo) {
-			setFormError("Client, Transporter, and Vehicle are required.");
+			const errors: Partial<Record<DetailFieldKey, string>> = {};
+			if (!values.client) errors.client = "Client is required.";
+			if (!values.transporter) errors.transporter = "Transporter is required.";
+			if (!values.vehicleNo) errors.vehicleNo = "Vehicle is required.";
+			setFormError("");
+			setFieldErrors(errors);
 			return;
 		}
+		setFormError("");
+		clearFieldErrors();
 		setIsSubmitting(true);
 		try {
 			await onSubmit({ ...values, capacity: values.capacity.trim() || "0" });
@@ -183,21 +211,24 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 			setActiveTab("Service And Maintenance");
 			setFormError("");
 		} catch (error) {
-			const message = apiErrorMessage(error, "Could not save vehicle details.");
-			setFormError(message);
-			toast.error(message);
+			const message = applyApiError(error, "Could not save vehicle details.");
+			if (message) {
+				setFormError(message);
+				toast.error(message);
+			}
 		} finally {
 			setIsSubmitting(false);
 		}
 	};
 
-	const field = (label: string, control: ReactNode, required?: boolean) => (
+	const field = (label: string, control: ReactNode, required?: boolean, errorKey?: DetailFieldKey) => (
 		<label className={labelClass}>
 			<span className="mb-1.5 flex items-center gap-1">
 				{label}
 				{required ? <span className="text-rose-400">*</span> : null}
 			</span>
 			{control}
+			{errorKey && <FieldError message={fieldErrors[errorKey]} isDark={isDark} />}
 		</label>
 	);
 
@@ -213,6 +244,7 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 			disabled={disabled}
 			value={values[name]}
 			onChange={(event) => update(name, event.target.value)}
+			aria-invalid={Boolean(fieldErrors[name])}
 			className={inputClass}
 		>
 			<option value="">{placeholder}</option>
@@ -281,7 +313,7 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 					)}
 					{isEdit || activeTab === "Add Vehicle Detail" ? (
 						<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
-							{field("Client", select("client", "Select Client", clients, true), true)}
+							{field("Client", select("client", "Select Client", clients, true), true, "client")}
 							{field(
 								"Transporter",
 								select(
@@ -292,6 +324,7 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 									!values.client,
 								),
 								true,
+								"transporter",
 							)}
 							{field(
 								"Vehicle",
@@ -303,15 +336,16 @@ export function AddVehicleDetailForm({ initialValues, onClose, onSubmit, onSaveS
 									!values.transporter,
 								),
 								true,
+								"vehicleNo",
 							)}
-							{field("Owner Name", <input value={values.ownerName} placeholder="Owner Name" onChange={(event) => update("ownerName", event.target.value)} className={inputClass} />)}
-							{field("Owned By", select("ownedBy", "Select", ownedByOptions))}
-							{field("Vehicle Brand", <input value={values.vehicleBrand} placeholder="Vehicle Brand" onChange={(event) => update("vehicleBrand", event.target.value)} className={inputClass} />)}
-							{field("Vehicle Model", <input value={values.vehicleModel} placeholder="Vehicle Model" onChange={(event) => update("vehicleModel", event.target.value)} className={inputClass} />)}
-							{field("Vehicle Body", select("vehicleBody", "Select", bodyOptions))}
-							{field("Capacity", <input type="text" inputMode="numeric" value={values.capacity} onChange={(event) => update("capacity", digitsOnly(event.target.value))} className={inputClass} />)}
-							{field("Manufacture Date", <input type="date" value={values.manufactureDate} onChange={(event) => update("manufactureDate", event.target.value)} className={inputClass} />)}
-							{field("Purchase Date", <input type="date" value={values.purchaseDate} onChange={(event) => update("purchaseDate", event.target.value)} className={inputClass} />)}
+							{field("Owner Name", <input value={values.ownerName} placeholder="Owner Name" onChange={(event) => update("ownerName", event.target.value)} aria-invalid={Boolean(fieldErrors.ownerName)} className={inputClass} />, undefined, "ownerName")}
+							{field("Owned By", select("ownedBy", "Select", ownedByOptions), undefined, "ownedBy")}
+							{field("Vehicle Brand", <input value={values.vehicleBrand} placeholder="Vehicle Brand" onChange={(event) => update("vehicleBrand", event.target.value)} aria-invalid={Boolean(fieldErrors.vehicleBrand)} className={inputClass} />, undefined, "vehicleBrand")}
+							{field("Vehicle Model", <input value={values.vehicleModel} placeholder="Vehicle Model" onChange={(event) => update("vehicleModel", event.target.value)} aria-invalid={Boolean(fieldErrors.vehicleModel)} className={inputClass} />, undefined, "vehicleModel")}
+							{field("Vehicle Body", select("vehicleBody", "Select", bodyOptions), undefined, "vehicleBody")}
+							{field("Capacity", <input type="text" inputMode="numeric" value={values.capacity} onChange={(event) => update("capacity", digitsOnly(event.target.value))} aria-invalid={Boolean(fieldErrors.capacity)} className={inputClass} />, undefined, "capacity")}
+							{field("Manufacture Date", <input type="date" value={values.manufactureDate} onChange={(event) => update("manufactureDate", event.target.value)} aria-invalid={Boolean(fieldErrors.manufactureDate)} className={inputClass} />, undefined, "manufactureDate")}
+							{field("Purchase Date", <input type="date" value={values.purchaseDate} onChange={(event) => update("purchaseDate", event.target.value)} aria-invalid={Boolean(fieldErrors.purchaseDate)} className={inputClass} />, undefined, "purchaseDate")}
 						</div>
 					) : (
 						<ServiceMaintenanceForm ref={serviceRef} />

@@ -165,7 +165,7 @@ export function buildVehiclePayload(values: FormValues): CreateVehicleRequest {
         // Backend accepts "1".."60", so drop any leading zero (e.g. "05" -> "5").
         minutes: values.idleTimeMinute?.trim() ? String(Number(values.idleTimeMinute)) : undefined,
         client: values.vehicleClient,
-        ...(device ? { device } : {}),
+        device,
         ...(transporter ? { transporter } : {}),
         subscriptionStartDate: values.subscriptionStart,
         subscriptionDueDate: values.subscriptionDue,

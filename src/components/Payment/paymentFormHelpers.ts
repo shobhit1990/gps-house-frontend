@@ -172,26 +172,39 @@ export const mergePaymentDetails = (base: PaymentDetails, next: PaymentDetails):
   return merged;
 };
 
-/** Build API create/update body from form state. Returns error string or payload. */
+/** Per-field validation messages, keyed by the form field they belong to. */
+export type PaymentFieldErrors = Partial<Record<keyof PaymentFormState, string>>;
+
+/** Build API create/update body from form state. Returns error string (plus per-field messages) or payload. */
 export const buildPaymentPayload = (
   form: PaymentFormState,
-): { error: string } | { error?: undefined; payload: CreatePaymentDetailsRequest } => {
+): { error: string; fields?: PaymentFieldErrors } | { error?: undefined; fields?: undefined; payload: CreatePaymentDetailsRequest } => {
   const type = toPaymentDetailsType(form.type) || form.type.trim();
   if (!type || !form.transporter.trim() || !form.paymentTerm) {
-    return { error: "Type, Transporter and Payment Term are required." };
+    const fields: PaymentFieldErrors = {};
+    if (!type) fields.type = "Type is required.";
+    if (!form.transporter.trim()) fields.transporter = "Transporter is required.";
+    if (!form.paymentTerm) fields.paymentTerm = "Payment Term is required.";
+    if (type === PaymentDetailsType.VEHICLE && !form.vehicle.trim()) {
+      fields.vehicle = "Vehicle is required when type is Vehicle.";
+    }
+    return { error: "Type, Transporter and Payment Term are required.", fields };
   }
   if (type === PaymentDetailsType.VEHICLE && !form.vehicle.trim()) {
-    return { error: "Vehicle is required when type is Vehicle." };
+    return {
+      error: "Vehicle is required when type is Vehicle.",
+      fields: { vehicle: "Vehicle is required when type is Vehicle." },
+    };
   }
 
   const selling = form.sellingPrice.trim() ? Number(form.sellingPrice) : undefined;
   const rentalAmount = form.rental.trim() ? Number(form.rental) : undefined;
 
   if (form.sellingPrice.trim() && !Number.isFinite(selling)) {
-    return { error: "Enter a valid selling price." };
+    return { error: "Enter a valid selling price.", fields: { sellingPrice: "Enter a valid selling price." } };
   }
   if (form.rental.trim() && !Number.isFinite(rentalAmount)) {
-    return { error: "Enter a valid rental amount." };
+    return { error: "Enter a valid rental amount.", fields: { rental: "Enter a valid rental amount." } };
   }
 
   return {

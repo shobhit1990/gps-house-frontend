@@ -9,6 +9,8 @@ import { DeleteConfirmDialog } from "@/components/common/DeleteConfirmDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { Status, statusLabel } from "@/enums/Status";
 import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 
 type EnquiryRecord = {
 	id: number;
@@ -94,6 +96,16 @@ export default function Enquiry() {
 	const [statusReason, setStatusReason] = useState("");
 	const [editingRow, setEditingRow] = useState<EnquiryRecord | null>(null);
 	const [formValues, setFormValues] = useState<EnquiryFormValues>(emptyForm);
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors } = useFieldErrors<keyof EnquiryFormValues>([
+		"enquiryBy",
+		"name",
+		"email",
+		"enquiryPhone",
+		"transporterPhone",
+		"enquiryFor",
+		"comment",
+		"enquiryDate",
+	]);
 
 	const visibleColumns = columns.filter((column) => !hiddenColumns.includes(column.key));
 	const filteredRows = useMemo(() => {
@@ -122,6 +134,7 @@ export default function Enquiry() {
 	const pageRows = filteredRows.slice(safePage * pageSize, (safePage + 1) * pageSize);
 
 	const openEdit = (row: EnquiryRecord) => {
+		clearFieldErrors();
 		setEditingRow(row);
 		setFormValues({
 			enquiryBy: row.enquiryBy,
@@ -138,14 +151,16 @@ export default function Enquiry() {
 	const closeEditDialog = () => {
 		setEditingRow(null);
 		setFormValues(emptyForm);
+		clearFieldErrors();
 	};
 
 	const saveEnquiry = () => {
 		if (!editingRow) return;
 		if (!formValues.enquiryBy.trim()) {
-			toast.error("Enquiry By is required.");
+			setFieldError("enquiryBy", "Enquiry By is required.");
 			return;
 		}
+		clearFieldErrors();
 		setRows((current) =>
 			current.map((row) =>
 				row.id === editingRow.id
@@ -181,6 +196,7 @@ export default function Enquiry() {
 
 	const updateFormField = <K extends keyof EnquiryFormValues>(key: K, value: EnquiryFormValues[K]) => {
 		setFormValues((current) => ({ ...current, [key]: value }));
+		clearFieldError(key);
 	};
 
 	const confirmDelete = () => {
@@ -489,7 +505,8 @@ export default function Enquiry() {
 								<span className={`mb-1.5 block text-[12px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>
 									Enquiry By <span className="text-rose-400">*</span>
 								</span>
-								<input type="text" value={formValues.enquiryBy} onChange={(event) => updateFormField("enquiryBy", event.target.value)} className={inputClass(isDark)} />
+								<input type="text" value={formValues.enquiryBy} onChange={(event) => updateFormField("enquiryBy", event.target.value)} aria-invalid={Boolean(fieldErrors.enquiryBy)} className={inputClass(isDark)} />
+								<FieldError message={fieldErrors.enquiryBy} isDark={isDark} />
 							</label>
 							<label className="block">
 								<span className={`mb-1.5 block text-[12px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>Name</span>

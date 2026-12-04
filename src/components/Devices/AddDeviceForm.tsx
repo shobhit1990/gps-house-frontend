@@ -12,6 +12,20 @@ import {
 	useUpdateDeviceMutation,
 } from "@/store/services/api/AddDevice";
 import { useGetClientMasterQuery, useGetDeviceTypeMasterQuery } from "@/store/services/api/Master";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
+
+/** Form field key -> backend field name(s), so API errors land under the right input. */
+const deviceFieldAliases = {
+	imei: [],
+	simNumber: ["sim", "sim_number"],
+	simOperator: ["sim_operator"],
+	secondarySimNumber: ["secondarySim", "secondary_sim_number"],
+	secondarySimOperator: ["secondary_sim_operator"],
+	deviceType: ["device_type"],
+	client: [],
+} as const;
+type DeviceFieldKey = keyof typeof deviceFieldAliases;
 
 type AddDeviceFormProps = {
 	isDark: boolean;
@@ -56,6 +70,7 @@ function Field({
 	hint,
 	isDark,
 	action,
+	error,
 }: {
 	label: string;
 	required?: boolean;
@@ -63,6 +78,7 @@ function Field({
 	hint?: string;
 	isDark: boolean;
 	action?: ReactNode;
+	error?: string;
 }) {
 	return (
 		<div className="flex min-w-0 flex-col">
@@ -74,6 +90,7 @@ function Field({
 				{action}
 			</div>
 			{children}
+			<FieldError message={error} isDark={isDark} />
 			<p className={`mt-1 min-h-4 text-[11px] ${hint ? "text-slate-500" : "invisible"}`}>{hint || " "}</p>
 		</div>
 	);
@@ -154,8 +171,11 @@ export default function AddDeviceForm({ isDark, onClose, onSaved, deviceId }: Ad
 	const [inventoryError, setInventoryError] = useState("");
 	const [formError, setFormError] = useState("");
 	const [device, setDevice] = useState(initialDevice);
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } =
+		useFieldErrors<DeviceFieldKey>(deviceFieldAliases);
 
 	useEffect(() => {
+		clearFieldErrors();
 		if (!deviceId) {
 			setDevice(initialDevice);
 			setFormError("");
@@ -180,7 +200,7 @@ export default function AddDeviceForm({ isDark, onClose, onSaved, deviceId }: Ad
 		return () => {
 			cancelled = true;
 		};
-	}, [deviceId, loadDevice]);
+	}, [deviceId, loadDevice, clearFieldErrors]);
 
 	const deviceTypeOptions = useMemo(
 		() =>
@@ -237,11 +257,13 @@ export default function AddDeviceForm({ isDark, onClose, onSaved, deviceId }: Ad
 	const updateDevice = (field: keyof typeof initialDevice, value: string | boolean) => {
 		setDevice((prev) => ({ ...prev, [field]: value }));
 		setFormError("");
+		if (field in deviceFieldAliases) clearFieldError(field as DeviceFieldKey);
 	};
 
 	const resetForm = () => {
 		setDevice(initialDevice);
 		setFormError("");
+		clearFieldErrors();
 		setInventoryError("");
 		setInventoryImei("");
 	};
@@ -281,6 +303,7 @@ export default function AddDeviceForm({ isDark, onClose, onSaved, deviceId }: Ad
 				timezone: Boolean(inventory.timezoneSetting),
 				active: inventory.active ?? true,
 			}));
+			clearFieldErrors();
 			setShowInventory(false);
 			setInventoryImei("");
 			toast.success("Inventory details imported.");
@@ -291,30 +314,20 @@ export default function AddDeviceForm({ isDark, onClose, onSaved, deviceId }: Ad
 
 	const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		if (!device.imei.trim()) {
-			setFormError("Imei is required.");
+		const errors: Partial<Record<DeviceFieldKey, string>> = {};
+		if (!device.imei.trim()) errors.imei = "Imei is required.";
+		else if (device.imei.trim().length > 15) errors.imei = "Imei must contain max 15 digits.";
+		if (!device.simNumber.trim()) errors.simNumber = "Sim Number is required.";
+		if (!device.simOperator) errors.simOperator = "Sim Operator is required.";
+		if (!device.deviceType) errors.deviceType = "Device Type is required.";
+		if (!device.client) errors.client = "Client is required.";
+		if (Object.keys(errors).length > 0) {
+			setFormError("");
+			setFieldErrors(errors);
 			return;
 		}
-		if (device.imei.trim().length > 15) {
-			setFormError("Imei must contain max 15 digits.");
-			return;
-		}
-		if (!device.simNumber.trim()) {
-			setFormError("Sim Number is required.");
-			return;
-		}
-		if (!device.simOperator) {
-			setFormError("Sim Operator is required.");
-			return;
-		}
-		if (!device.deviceType) {
-			setFormError("Device Type is required.");
-			return;
-		}
-		if (!device.client) {
-			setFormError("Client is required.");
-			return;
-		}
+		setFormError("");
+		clearFieldErrors();
 
 		const secondarySim = device.secondarySimNumber.trim();
 
@@ -354,7 +367,7 @@ export default function AddDeviceForm({ isDark, onClose, onSaved, deviceId }: Ad
 		} catch (error) {
 			console.error(`Failed to ${isEditMode ? "update" : "create"} device.`, error);
 			setFormError(
-				apiErrorMessage(
+				applyApiError(
 					error,
 					`Could not ${isEditMode ? "update" : "create"} the device. Please try again.`,
 				),
@@ -440,6 +453,7 @@ export default function AddDeviceForm({ isDark, onClose, onSaved, deviceId }: Ad
 							required
 							hint="Max 15 characters allowed"
 							isDark={isDark}
+							error={fieldErrors.imei}
 							action={
 								!isEditMode ? (
 									<button
@@ -465,22 +479,24 @@ export default function AddDeviceForm({ isDark, onClose, onSaved, deviceId }: Ad
 									updateDevice("imei", event.target.value.replace(/\D/g, "").slice(0, 15))
 								}
 								required
+								aria-invalid={Boolean(fieldErrors.imei)}
 								disabled={isSaving}
 							/>
 						</Field>
 
-						<Field label="Sim Number" required isDark={isDark}>
+						<Field label="Sim Number" required isDark={isDark} error={fieldErrors.simNumber}>
 							<input
 								className={inputClass}
 								placeholder="Sim Number"
 								value={device.simNumber}
 								onChange={(event) => updateDevice("simNumber", event.target.value)}
 								required
+								aria-invalid={Boolean(fieldErrors.simNumber)}
 								disabled={isSaving}
 							/>
 						</Field>
 
-						<Field label="Sim Operator" required isDark={isDark}>
+						<Field label="Sim Operator" required isDark={isDark} error={fieldErrors.simOperator}>
 							<SelectField
 								value={device.simOperator}
 								onChange={(value) => updateDevice("simOperator", value)}
@@ -492,17 +508,18 @@ export default function AddDeviceForm({ isDark, onClose, onSaved, deviceId }: Ad
 							/>
 						</Field>
 
-						<Field label="Secondary Sim Number" isDark={isDark}>
+						<Field label="Secondary Sim Number" isDark={isDark} error={fieldErrors.secondarySimNumber}>
 							<input
 								className={inputClass}
 								placeholder="Sim Number"
 								value={device.secondarySimNumber}
 								onChange={(event) => updateDevice("secondarySimNumber", event.target.value)}
+								aria-invalid={Boolean(fieldErrors.secondarySimNumber)}
 								disabled={isSaving}
 							/>
 						</Field>
 
-						<Field label="Secondary Sim Operator" isDark={isDark}>
+						<Field label="Secondary Sim Operator" isDark={isDark} error={fieldErrors.secondarySimOperator}>
 							<SelectField
 								value={device.secondarySimOperator}
 								onChange={(value) => updateDevice("secondarySimOperator", value)}
@@ -513,7 +530,7 @@ export default function AddDeviceForm({ isDark, onClose, onSaved, deviceId }: Ad
 							/>
 						</Field>
 
-						<Field label="Device Type" required isDark={isDark}>
+						<Field label="Device Type" required isDark={isDark} error={fieldErrors.deviceType}>
 							<SelectField
 								value={device.deviceType}
 								onChange={(value) => updateDevice("deviceType", value)}
@@ -525,7 +542,7 @@ export default function AddDeviceForm({ isDark, onClose, onSaved, deviceId }: Ad
 							/>
 						</Field>
 
-						<Field label="Client" required isDark={isDark}>
+						<Field label="Client" required isDark={isDark} error={fieldErrors.client}>
 							<SelectField
 								value={device.client}
 								onChange={(value) => updateDevice("client", value)}

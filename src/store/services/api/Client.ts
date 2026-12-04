@@ -3,7 +3,7 @@ import type { Client, CreateClientRequest, UpdateClientRequest } from "@/interfa
 import { languageLabel, refId, timezoneLabel } from "@/lib/masterRef";
 import { unwrapList, unwrapResponse, type ApiEnvelope } from "../utils/unwrapResponse";
 
-type ClientApiRecord = Omit<Client, "externalId" | "companyName" | "userName" | "owner_name" | "timezone" | "language"> & {
+type ClientApiRecord = Omit<Client, "externalId" | "companyName" | "userName" | "owner_name" | "timezone" | "language" | "vehicle_count" | "vehicleCount"> & {
   externalId?: string;
   companyName?: string;
   company?: string;
@@ -13,6 +13,9 @@ type ClientApiRecord = Omit<Client, "externalId" | "companyName" | "userName" | 
   ownerName?: string;
   timezone?: unknown;
   language?: unknown;
+  vehicle_count?: number | string | null;
+  vehicleCount?: number | string | null;
+  maxVehicleCount?: number | string | null;
 };
 
 const namedRef = (id: string, label: string): { id: string; name?: string } => ({
@@ -25,9 +28,16 @@ const asOptionalText = (value: unknown): string | undefined => {
   return String(value).trim() || undefined;
 };
 
+const asOptionalCount = (value: unknown): number | undefined => {
+  if (value == null || value === "") return undefined;
+  const count = Number(value);
+  return Number.isFinite(count) ? count : undefined;
+};
+
 const normalizeClient = (record: ClientApiRecord): Client => {
   const timezone = namedRef(refId(record.timezone), timezoneLabel(record.timezone));
   const language = namedRef(refId(record.language), languageLabel(record.language));
+  const vehicleCount = asOptionalCount(record.vehicle_count ?? record.vehicleCount ?? record.maxVehicleCount);
   return {
   ...record,
   companyName: record.companyName ?? record.company ?? "",
@@ -43,6 +53,8 @@ const normalizeClient = (record: ClientApiRecord): Client => {
   email: asOptionalText(record.email),
   address: asOptionalText(record.address),
   domain: asOptionalText(record.domain),
+  vehicle_count: vehicleCount,
+  vehicleCount,
   externalId: String(record?.externalId ?? record?.id ?? ""),
 };
 };

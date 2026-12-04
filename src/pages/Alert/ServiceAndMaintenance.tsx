@@ -51,6 +51,26 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Status, statusLabel } from "@/enums/Status";
 import type { CreateServiceMaintenanceRequest, ServiceMaintenance, ServiceMaintenanceVehicle } from "@/interfaces/ServiceMaintenance";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
+
+/** Form field key -> backend field name(s), so API errors land under the right input. */
+const serviceFieldAliases = {
+	serviceName: [],
+	vehicleNo: ["vehicle"],
+	remark: [],
+	odometerInterval: [],
+	lastServiceOdometer: [],
+	engineInterval: [],
+	lastServiceEngine: [],
+	daysInterval: [],
+	lastServiceDate: [],
+	odometerLeft: [],
+	engineLeft: [],
+	daysLeft: [],
+	documentFile: ["serviceDocument"],
+} as const;
+type ServiceFieldKey = keyof typeof serviceFieldAliases;
 
 type ServiceRow = {
 	id: string;
@@ -319,6 +339,8 @@ export default function ServiceAndMaintenance() {
 	const [editingId, setEditingId] = useState<string | null>(null);
 	const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
 	const [form, setForm] = useState<FormState>(emptyForm);
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } =
+		useFieldErrors<ServiceFieldKey>(serviceFieldAliases);
 	const [pendingStatus, setPendingStatus] = useState<ServiceRow | null>(null);
 	const [pendingDelete, setPendingDelete] = useState<ServiceRow | null>(null);
 	const [selectedStatus, setSelectedStatus] = useState<Status>(Status.INACTIVE);
@@ -359,18 +381,24 @@ export default function ServiceAndMaintenance() {
 	const labelClass = `text-xs font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`;
 	const sectionClass = `border-t pt-5 text-[13px] font-semibold ${isDark ? "border-white/[0.08] text-white" : "border-slate-200 text-slate-900"}`;
 
-	const patch = (next: Partial<FormState>) => setForm((current) => ({ ...current, ...next }));
+	const patch = (next: Partial<FormState>) => {
+		setForm((current) => ({ ...current, ...next }));
+		// Editing a field clears its own error message.
+		(Object.keys(next) as ServiceFieldKey[]).forEach((key) => clearFieldError(key));
+	};
 
 	const closeForm = () => {
 		setFormOpen(false);
 		setEditingId(null);
 		setForm(emptyForm);
+		clearFieldErrors();
 		if (fileRef.current) fileRef.current.value = "";
 	};
 
 	const openForm = () => {
 		setEditingId(null);
 		setForm(emptyForm);
+		clearFieldErrors();
 		if (fileRef.current) fileRef.current.value = "";
 		setFormOpen(true);
 	};
@@ -407,14 +435,19 @@ export default function ServiceAndMaintenance() {
 			visibleToDriver: Boolean(record.allowVisibilityToDriver),
 		});
 		if (fileRef.current) fileRef.current.value = "";
+		clearFieldErrors();
 		setFormOpen(true);
 	};
 
 	const buildPayload = (): CreateServiceMaintenanceRequest | null => {
 		if (!form.serviceName.trim() || !form.vehicleNo) {
-			toast.error("Service Name and Vehicle are required.");
+			const errors: Partial<Record<ServiceFieldKey, string>> = {};
+			if (!form.serviceName.trim()) errors.serviceName = "Service Name is required.";
+			if (!form.vehicleNo) errors.vehicleNo = "Vehicle is required.";
+			setFieldErrors(errors);
 			return null;
 		}
+		clearFieldErrors();
 		const numbers = {
 			odometerInterval: form.odometerEnabled ? optionalNumber(form.odometerInterval) : undefined,
 			lastServiceOdometer: form.odometerEnabled ? optionalNumber(form.lastServiceOdometer) : undefined,
@@ -485,7 +518,8 @@ export default function ServiceAndMaintenance() {
 				await refreshTable({ clearFilters: true });
 			}
 		} catch (error) {
-			toast.error(apiErrorMessage(error, "Could not save the service."));
+			const general = applyApiError(error, "Could not save the service.");
+			if (general) toast.error(general);
 		}
 	};
 
@@ -550,13 +584,16 @@ export default function ServiceAndMaintenance() {
 		}
 	};
 
-	const checkField = (label: string, checked: boolean, onCheck: (checked: boolean) => void, control: ReactNode) => (
+	const checkField = (label: string, checked: boolean, onCheck: (checked: boolean) => void, control: ReactNode, errorKey?: ServiceFieldKey) => (
 		<div>
 			<label className={`flex items-center gap-2 ${labelClass}`}>
 				<input type="checkbox" checked={checked} onChange={(event) => onCheck(event.target.checked)} className={checkboxClass} />
 				{label}
 			</label>
-			<div className="mt-2">{control}</div>
+			<div className="mt-2">
+				{control}
+				{errorKey && <FieldError message={fieldErrors[errorKey]} isDark={isDark} />}
+			</div>
 		</div>
 	);
 
@@ -814,6 +851,7 @@ export default function ServiceAndMaintenance() {
 										return;
 									}
 									setForm(emptyForm);
+									clearFieldErrors();
 									if (fileRef.current) fileRef.current.value = "";
 								}}
 								className={secondaryButtonClass(isDark)}
@@ -832,18 +870,21 @@ export default function ServiceAndMaintenance() {
 							<div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
 								<label className={labelClass}>
 									<span className="mb-1.5 block">Service Name <span className="text-rose-400">*</span></span>
-									<input value={form.serviceName} placeholder="Service Name" onChange={(event) => patch({ serviceName: event.target.value })} className={fieldClass()} />
+									<input value={form.serviceName} placeholder="Service Name" aria-invalid={Boolean(fieldErrors.serviceName)} onChange={(event) => patch({ serviceName: event.target.value })} className={fieldClass()} />
+									<FieldError message={fieldErrors.serviceName} isDark={isDark} />
 								</label>
 								<label className={labelClass}>
 									<span className="mb-1.5 block">Vehicle <span className="text-rose-400">*</span></span>
-									<select value={form.vehicleNo} onChange={(event) => patch({ vehicleNo: event.target.value })} className={fieldClass()}>
+									<select value={form.vehicleNo} aria-invalid={Boolean(fieldErrors.vehicleNo)} onChange={(event) => patch({ vehicleNo: event.target.value })} className={fieldClass()}>
 										<option value="">Select Vehicles</option>
 										{allVehicles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
 									</select>
+									<FieldError message={fieldErrors.vehicleNo} isDark={isDark} />
 								</label>
 								<label className={labelClass}>
 									<span className="mb-1.5 block">Remark</span>
-									<input value={form.remark} placeholder="Remark" onChange={(event) => patch({ remark: event.target.value })} className={fieldClass()} />
+									<input value={form.remark} placeholder="Remark" aria-invalid={Boolean(fieldErrors.remark)} onChange={(event) => patch({ remark: event.target.value })} className={fieldClass()} />
+									<FieldError message={fieldErrors.remark} isDark={isDark} />
 								</label>
 							</div>
 						</section>
@@ -851,20 +892,23 @@ export default function ServiceAndMaintenance() {
 						<section>
 							<h3 className={sectionClass}>Service Interval</h3>
 							<div className="mt-4 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
-								{checkField("Odometer Interval", form.odometerEnabled, (checked) => patch({ odometerEnabled: checked, odometerInterval: checked ? form.odometerInterval : "", lastServiceOdometer: checked ? form.lastServiceOdometer : "" }), <input disabled={!form.odometerEnabled} value={form.odometerInterval} placeholder="Odometer Interval" onChange={(event) => patch({ odometerInterval: event.target.value })} className={fieldClass(!form.odometerEnabled)} />)}
+								{checkField("Odometer Interval", form.odometerEnabled, (checked) => patch({ odometerEnabled: checked, odometerInterval: checked ? form.odometerInterval : "", lastServiceOdometer: checked ? form.lastServiceOdometer : "" }), <input disabled={!form.odometerEnabled} value={form.odometerInterval} placeholder="Odometer Interval" aria-invalid={Boolean(fieldErrors.odometerInterval)} onChange={(event) => patch({ odometerInterval: event.target.value })} className={fieldClass(!form.odometerEnabled)} />, "odometerInterval")}
 								<label className={labelClass}>
 									<span className="mb-1.5 block">Last Service Odometer</span>
-									<input disabled={!form.odometerEnabled} value={form.lastServiceOdometer} placeholder="Last Service Odometer" onChange={(event) => patch({ lastServiceOdometer: event.target.value })} className={fieldClass(!form.odometerEnabled)} />
+									<input disabled={!form.odometerEnabled} value={form.lastServiceOdometer} placeholder="Last Service Odometer" aria-invalid={Boolean(fieldErrors.lastServiceOdometer)} onChange={(event) => patch({ lastServiceOdometer: event.target.value })} className={fieldClass(!form.odometerEnabled)} />
+									<FieldError message={fieldErrors.lastServiceOdometer} isDark={isDark} />
 								</label>
-								{checkField("Engine Interval", form.engineEnabled, (checked) => patch({ engineEnabled: checked, engineInterval: checked ? form.engineInterval : "", lastServiceEngine: checked ? form.lastServiceEngine : "" }), <input disabled={!form.engineEnabled} value={form.engineInterval} placeholder="Engine Interval" onChange={(event) => patch({ engineInterval: event.target.value })} className={fieldClass(!form.engineEnabled)} />)}
+								{checkField("Engine Interval", form.engineEnabled, (checked) => patch({ engineEnabled: checked, engineInterval: checked ? form.engineInterval : "", lastServiceEngine: checked ? form.lastServiceEngine : "" }), <input disabled={!form.engineEnabled} value={form.engineInterval} placeholder="Engine Interval" aria-invalid={Boolean(fieldErrors.engineInterval)} onChange={(event) => patch({ engineInterval: event.target.value })} className={fieldClass(!form.engineEnabled)} />, "engineInterval")}
 								<label className={labelClass}>
 									<span className="mb-1.5 block">Last Service Engine</span>
-									<input disabled={!form.engineEnabled} value={form.lastServiceEngine} placeholder="Last Service Engine" onChange={(event) => patch({ lastServiceEngine: event.target.value })} className={fieldClass(!form.engineEnabled)} />
+									<input disabled={!form.engineEnabled} value={form.lastServiceEngine} placeholder="Last Service Engine" aria-invalid={Boolean(fieldErrors.lastServiceEngine)} onChange={(event) => patch({ lastServiceEngine: event.target.value })} className={fieldClass(!form.engineEnabled)} />
+									<FieldError message={fieldErrors.lastServiceEngine} isDark={isDark} />
 								</label>
-								{checkField("Days Interval", form.daysEnabled, (checked) => patch({ daysEnabled: checked, daysInterval: checked ? form.daysInterval : "", lastServiceDate: checked ? form.lastServiceDate : "" }), <input disabled={!form.daysEnabled} value={form.daysInterval} placeholder="Days Interval" onChange={(event) => patch({ daysInterval: event.target.value })} className={fieldClass(!form.daysEnabled)} />)}
+								{checkField("Days Interval", form.daysEnabled, (checked) => patch({ daysEnabled: checked, daysInterval: checked ? form.daysInterval : "", lastServiceDate: checked ? form.lastServiceDate : "" }), <input disabled={!form.daysEnabled} value={form.daysInterval} placeholder="Days Interval" aria-invalid={Boolean(fieldErrors.daysInterval)} onChange={(event) => patch({ daysInterval: event.target.value })} className={fieldClass(!form.daysEnabled)} />, "daysInterval")}
 								<label className={labelClass}>
 									<span className="mb-1.5 block">Last Service Date</span>
-									<input disabled={!form.daysEnabled} type="date" value={form.lastServiceDate} onChange={(event) => patch({ lastServiceDate: event.target.value })} className={fieldClass(!form.daysEnabled)} />
+									<input disabled={!form.daysEnabled} type="date" value={form.lastServiceDate} aria-invalid={Boolean(fieldErrors.lastServiceDate)} onChange={(event) => patch({ lastServiceDate: event.target.value })} className={fieldClass(!form.daysEnabled)} />
+									<FieldError message={fieldErrors.lastServiceDate} isDark={isDark} />
 								</label>
 							</div>
 						</section>
@@ -872,9 +916,9 @@ export default function ServiceAndMaintenance() {
 						<section>
 							<h3 className={sectionClass}>Service Trigger</h3>
 							<div className="mt-4 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
-								{checkField("Odometer Left", form.odometerLeftEnabled, (checked) => patch({ odometerLeftEnabled: checked, odometerLeft: checked ? form.odometerLeft : "" }), <input disabled={!form.odometerLeftEnabled} value={form.odometerLeft} placeholder="Odometer Left" onChange={(event) => patch({ odometerLeft: event.target.value })} className={fieldClass(!form.odometerLeftEnabled)} />)}
-								{checkField("Engine Left", form.engineLeftEnabled, (checked) => patch({ engineLeftEnabled: checked, engineLeft: checked ? form.engineLeft : "" }), <input disabled={!form.engineLeftEnabled} value={form.engineLeft} placeholder="Engine Left" onChange={(event) => patch({ engineLeft: event.target.value })} className={fieldClass(!form.engineLeftEnabled)} />)}
-								{checkField("Days Left", form.daysLeftEnabled, (checked) => patch({ daysLeftEnabled: checked, daysLeft: checked ? form.daysLeft : "" }), <input disabled={!form.daysLeftEnabled} value={form.daysLeft} placeholder="Days Left" onChange={(event) => patch({ daysLeft: event.target.value })} className={fieldClass(!form.daysLeftEnabled)} />)}
+								{checkField("Odometer Left", form.odometerLeftEnabled, (checked) => patch({ odometerLeftEnabled: checked, odometerLeft: checked ? form.odometerLeft : "" }), <input disabled={!form.odometerLeftEnabled} value={form.odometerLeft} placeholder="Odometer Left" aria-invalid={Boolean(fieldErrors.odometerLeft)} onChange={(event) => patch({ odometerLeft: event.target.value })} className={fieldClass(!form.odometerLeftEnabled)} />, "odometerLeft")}
+								{checkField("Engine Left", form.engineLeftEnabled, (checked) => patch({ engineLeftEnabled: checked, engineLeft: checked ? form.engineLeft : "" }), <input disabled={!form.engineLeftEnabled} value={form.engineLeft} placeholder="Engine Left" aria-invalid={Boolean(fieldErrors.engineLeft)} onChange={(event) => patch({ engineLeft: event.target.value })} className={fieldClass(!form.engineLeftEnabled)} />, "engineLeft")}
+								{checkField("Days Left", form.daysLeftEnabled, (checked) => patch({ daysLeftEnabled: checked, daysLeft: checked ? form.daysLeft : "" }), <input disabled={!form.daysLeftEnabled} value={form.daysLeft} placeholder="Days Left" aria-invalid={Boolean(fieldErrors.daysLeft)} onChange={(event) => patch({ daysLeft: event.target.value })} className={fieldClass(!form.daysLeftEnabled)} />, "daysLeft")}
 								<label className={`flex items-center gap-2 self-start pt-1 ${labelClass}`}>
 									<input type="checkbox" checked={form.updateRecord} onChange={(event) => patch({ updateRecord: event.target.checked })} className={checkboxClass} />
 									Update Record
@@ -902,6 +946,7 @@ export default function ServiceAndMaintenance() {
 										Allow visibility to driver
 									</label>
 								</span>
+								<FieldError message={fieldErrors.documentFile} isDark={isDark} />
 							</label>
 						</section>
 					</div>

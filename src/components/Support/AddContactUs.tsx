@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { Loader2, X } from "lucide-react";
 import type { ContactUs } from "@/interfaces/ContactUs";
 import { useCreateContactMutation, useUpdateContactMutation } from "@/store/services/api/ContactUs";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 
 type AddContactUsDialogProps = {
 	isDark: boolean;
@@ -19,6 +20,11 @@ export function AddContactUsDialog({ isDark, contact, onClose }: AddContactUsDia
 	const [mobile, setMobile] = useState(contact?.mobile ?? "");
 	const [email, setEmail] = useState(contact?.email ?? "");
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors({
+		name: ["name"],
+		mobile: ["mobile", "mobileNo", "mobile_no", "phone"],
+		email: ["email", "emailId", "email_id"],
+	});
 	const [createContact, { isLoading: isCreating }] = useCreateContactMutation();
 	const [updateContact, { isLoading: isUpdating }] = useUpdateContactMutation();
 	const isSaving = isCreating || isUpdating;
@@ -28,7 +34,8 @@ export function AddContactUsDialog({ isDark, contact, onClose }: AddContactUsDia
 		setMobile(contact?.mobile ?? "");
 		setEmail(contact?.email ?? "");
 		setFormError("");
-	}, [contact]);
+		clearFieldErrors();
+	}, [contact, clearFieldErrors]);
 
 	const inputClass = `h-[37px] w-full rounded-lg border px-3 text-[12px] outline-none transition focus:ring-2 ${
 		isDark
@@ -43,25 +50,28 @@ export function AddContactUsDialog({ isDark, contact, onClose }: AddContactUsDia
 		const trimmedEmail = email.trim();
 
 		if (!trimmedName) {
-			setFormError("Name is required.");
+			setFieldError("name", "Name is required.");
 			return;
 		}
 		if (!trimmedMobile) {
-			setFormError("Mobile is required.");
+			setFieldError("mobile", "Mobile is required.");
 			return;
 		}
 		if (!/^\d{10}$/.test(trimmedMobile)) {
-			setFormError("Mobile must be a 10-digit number.");
+			setFieldError("mobile", "Mobile must be a 10-digit number.");
 			return;
 		}
 		if (!trimmedEmail) {
-			setFormError("Email is required.");
+			setFieldError("email", "Email is required.");
 			return;
 		}
 		if (!emailPattern.test(trimmedEmail)) {
-			setFormError("Enter a valid email address.");
+			setFieldError("email", "Enter a valid email address.");
 			return;
 		}
+
+		setFormError("");
+		clearFieldErrors();
 
 		const payload = { name: trimmedName, mobile: trimmedMobile, email: trimmedEmail };
 
@@ -76,7 +86,7 @@ export function AddContactUsDialog({ isDark, contact, onClose }: AddContactUsDia
 			onClose();
 		} catch (error) {
 			console.error("Failed to save contact.", error);
-			setFormError(apiErrorMessage(error, "Could not save contact. Please try again."));
+			setFormError(applyApiError(error, "Could not save contact. Please try again."));
 		}
 	};
 
@@ -124,11 +134,13 @@ export function AddContactUsDialog({ isDark, contact, onClose }: AddContactUsDia
 							onChange={(event) => {
 								setName(event.target.value);
 								setFormError("");
+								clearFieldError("name");
 							}}
 							placeholder="Enter name"
-							aria-invalid={Boolean(formError)}
+							aria-invalid={Boolean(fieldErrors.name)}
 							className={inputClass}
 						/>
+						<FieldError message={fieldErrors.name} isDark={isDark} />
 					</label>
 
 					<label className="block">
@@ -143,10 +155,13 @@ export function AddContactUsDialog({ isDark, contact, onClose }: AddContactUsDia
 							onChange={(event) => {
 								setMobile(event.target.value.replace(/\D/g, "").slice(0, 10));
 								setFormError("");
+								clearFieldError("mobile");
 							}}
 							placeholder="Enter 10-digit mobile"
+							aria-invalid={Boolean(fieldErrors.mobile)}
 							className={inputClass}
 						/>
+						<FieldError message={fieldErrors.mobile} isDark={isDark} />
 					</label>
 
 					<label className="block">
@@ -159,10 +174,13 @@ export function AddContactUsDialog({ isDark, contact, onClose }: AddContactUsDia
 							onChange={(event) => {
 								setEmail(event.target.value);
 								setFormError("");
+								clearFieldError("email");
 							}}
 							placeholder="Enter email"
+							aria-invalid={Boolean(fieldErrors.email)}
 							className={inputClass}
 						/>
+						<FieldError message={fieldErrors.email} isDark={isDark} />
 					</label>
 
 					{formError && (

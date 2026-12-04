@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { Loader2, X } from "lucide-react";
 import type { DeviceType } from "@/interfaces/Devicetype";
 import { useCreateDeviceTypeMutation, useUpdateDeviceTypeMutation } from "@/store/services/api/DeviceType";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 
 type AddDeviceTypeDialogProps = {
 	isDark: boolean;
@@ -15,6 +16,9 @@ export function AddDeviceTypeDialog({ isDark, deviceType, onClose }: AddDeviceTy
 	const isEdit = Boolean(deviceType);
 	const [deviceName, setDeviceName] = useState(deviceType?.deviceName ?? "");
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors({
+		deviceName: ["device_name", "name"],
+	});
 	const [createDeviceType, { isLoading: isCreating }] = useCreateDeviceTypeMutation();
 	const [updateDeviceType, { isLoading: isUpdating }] = useUpdateDeviceTypeMutation();
 	const isSaving = isCreating || isUpdating;
@@ -22,7 +26,8 @@ export function AddDeviceTypeDialog({ isDark, deviceType, onClose }: AddDeviceTy
 	useEffect(() => {
 		setDeviceName(deviceType?.deviceName ?? "");
 		setFormError("");
-	}, [deviceType]);
+		clearFieldErrors();
+	}, [deviceType, clearFieldErrors]);
 
 	const inputClass = `h-[37px] w-full rounded-lg border px-3 text-[12px] outline-none transition focus:ring-2 ${
 		isDark
@@ -34,10 +39,12 @@ export function AddDeviceTypeDialog({ isDark, deviceType, onClose }: AddDeviceTy
 		event.preventDefault();
 		const name = deviceName.trim();
 		if (!name) {
-			setFormError("Device name is required.");
+			setFieldError("deviceName", "Device name is required.");
 			return;
 		}
 
+		setFormError("");
+		clearFieldErrors();
 		try {
 			if (deviceType) {
 				await updateDeviceType({ externalId: deviceType.externalId, deviceName: name }).unwrap();
@@ -49,7 +56,7 @@ export function AddDeviceTypeDialog({ isDark, deviceType, onClose }: AddDeviceTy
 			onClose();
 		} catch (error) {
 			console.error("Failed to save device type.", error);
-			setFormError(apiErrorMessage(error, "Could not save device type. Please try again."));
+			setFormError(applyApiError(error, "Could not save device type. Please try again."));
 		}
 	};
 
@@ -89,11 +96,13 @@ export function AddDeviceTypeDialog({ isDark, deviceType, onClose }: AddDeviceTy
 							onChange={(event) => {
 								setDeviceName(event.target.value);
 								setFormError("");
+								clearFieldError("deviceName");
 							}}
 							placeholder="Enter device name"
-							aria-invalid={Boolean(formError)}
+							aria-invalid={Boolean(fieldErrors.deviceName)}
 							className={inputClass}
 						/>
+						<FieldError message={fieldErrors.deviceName} isDark={isDark} />
 					</label>
 					{formError && <p role="alert" className={`mt-2 text-[11px] ${isDark ? "text-rose-300" : "text-rose-600"}`}>{formError}</p>}
 				</div>

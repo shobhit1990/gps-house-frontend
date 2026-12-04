@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { DeleteConfirmDialog } from "@/components/common/DeleteConfirmDialog";
 import { vehicles } from "@/components/data/vehicles";
 import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import { useGetStateMasterQuery } from "@/store/services/api/Master";
 import type { CertificateRecord } from "@/interfaces/Settings";
 import { useSettings } from "./SettingsState";
@@ -79,6 +81,7 @@ export function CertificatePanel({
   const isDark = theme !== "light";
   const { draft, update } = useSettings();
   const [form, setForm] = useState<CertificateRecord>(emptyCertificate);
+  const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors } = useFieldErrors(["vehicleNo"] as const);
   const { data: states = [] } = useGetStateMasterQuery();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -104,19 +107,22 @@ export function CertificatePanel({
 
   const openNew = () => {
     setForm(emptyCertificate());
+    clearFieldErrors();
     onSectionChange("form");
   };
 
   const openEdit = (row: CertificateRecord) => {
     setForm({ ...row, fitmentImages: [...row.fitmentImages], vendorLogos: [...row.vendorLogos] });
+    clearFieldErrors();
     onSectionChange("form");
   };
 
   const saveCertificate = () => {
     if (!form.vehicleNo) {
-      toast.error("Select a vehicle number");
+      setFieldError("vehicleNo", "Select a vehicle number");
       return;
     }
+    clearFieldErrors();
     const record = { ...form, id: form.id || crypto.randomUUID() };
     const next = form.id
       ? draft.certificates.map((row) => (row.id === form.id ? record : row))
@@ -149,7 +155,9 @@ export function CertificatePanel({
           <Field label="Vehicle number" required>
             <select
               value={form.vehicleNo}
+              aria-invalid={Boolean(fieldErrors.vehicleNo)}
               onChange={(event) => {
+                clearFieldError("vehicleNo");
                 const match = vehicles.find((vehicle) => vehicle.vehicle === event.target.value);
                 setForm((current) => ({
                   ...current,
@@ -166,6 +174,7 @@ export function CertificatePanel({
                 </option>
               ))}
             </select>
+            <FieldError message={fieldErrors.vehicleNo} isDark={isDark} />
           </Field>
           <Field label="Vehicle type">
             <TextInput value={form.vehicleType} readOnly placeholder="Filled from the vehicle" />
@@ -285,7 +294,10 @@ export function CertificatePanel({
           </button>
           <button
             type="button"
-            onClick={() => setForm(emptyCertificate())}
+            onClick={() => {
+              setForm(emptyCertificate());
+              clearFieldErrors();
+            }}
             className={quietButtonClass}
           >
             Reset

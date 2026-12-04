@@ -744,13 +744,6 @@ export default function PoiReport() {
 								</tr>
 							</thead>
 							<tbody className={isDark ? "bg-[#15243a]/40" : "bg-white"}>
-								{isFetching && pageRows.length === 0 && (
-									<tr>
-										<td colSpan={Math.max(visibleColumns.length, 1)} className="px-6 py-16 text-center text-sm text-slate-500">
-											Loading POI report…
-										</td>
-									</tr>
-								)}
 								{pageRows.map((row, index) => (
 									<tr
 										key={row.id || row.externalId || String(index)}
@@ -763,13 +756,13 @@ export default function PoiReport() {
 										))}
 									</tr>
 								))}
-								{!isFetching && pageRows.length === 0 && (
+								{pageRows.length === 0 && (
 									<tr>
 										<td
 											colSpan={Math.max(visibleColumns.length, 1)}
-											className="px-6 py-16 text-center text-sm font-medium text-red-500"
+											className="px-6 py-12 text-center text-sm text-slate-500"
 										>
-											No data available
+											{isFetching ? "Loading..." : searched ? "No data available" : "Select filters and search"}
 										</td>
 									</tr>
 								)}

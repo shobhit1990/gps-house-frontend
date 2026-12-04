@@ -1,9 +1,12 @@
 import { useGetTechnicianMasterQuery, useGetTransporterMasterQuery } from "@/store/services/api/Master";
+import { FieldError } from "@/components/common/FieldError";
 
 type PaymentProps = {
     isDark: boolean;
     values: Record<string, string>;
     onChange: (name: string, value: string) => void;
+    /** Inline error text per field name, shown directly under each input. */
+    fieldErrors?: Partial<Record<string, string>>;
 };
 
 const paymentFields = [
@@ -23,7 +26,7 @@ const paymentTermValues: Record<string, string> = {
     Yearly: "yearly",
 };
 
-export function Payment({ isDark, values, onChange }: PaymentProps) {
+export function Payment({ isDark, values, onChange, fieldErrors = {} }: PaymentProps) {
     const clientId = values.vehicleClient?.trim() ?? "";
     const {
         data: transporters = [],
@@ -67,6 +70,7 @@ export function Payment({ isDark, values, onChange }: PaymentProps) {
                                     }
                                     className={`${inputClass} appearance-none pr-9`}
                                     aria-required={"required" in field ? field.required : undefined}
+                                    aria-invalid={Boolean(fieldErrors[field.name])}
                                 >
                                     <option value="">
                                         {field.name === "paymentTransporter"
@@ -100,9 +104,11 @@ export function Payment({ isDark, values, onChange }: PaymentProps) {
                                 value={values[field.name] ?? ""}
                                 onChange={(event) => onChange(field.name, event.target.value)}
                                 placeholder={"placeholder" in field ? field.placeholder : undefined}
+                                aria-invalid={Boolean(fieldErrors[field.name])}
                                 className={inputClass}
                             />
                         )}
+                        <FieldError message={fieldErrors[field.name]} isDark={isDark} />
                     </label>
                 ))}
                 <label className="block min-w-0 sm:col-span-2">
@@ -115,12 +121,14 @@ export function Payment({ isDark, values, onChange }: PaymentProps) {
                         placeholder="Remark"
                         maxLength={50}
                         rows={2}
+                        aria-invalid={Boolean(fieldErrors.paymentRemark)}
                         className={`w-full resize-y rounded-md border px-3 py-2 text-[12px] font-normal outline-none transition focus:ring-2 ${
                             isDark
                                 ? "border-white/[0.09] bg-[#03091c]/70 text-white placeholder:text-slate-500 focus:border-cyan-300/35 focus:ring-cyan-300/10"
                                 : "border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:border-cyan-400 focus:ring-cyan-100"
                         }`}
                     />
+                    <FieldError message={fieldErrors.paymentRemark} isDark={isDark} />
                     <span className={`mt-0.5 block text-[11px] ${isDark ? "text-slate-500" : "text-slate-500"}`}>
                         Max 50 chars ({values.paymentRemark?.length ?? 0}/50)
                     </span>

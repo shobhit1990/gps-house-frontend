@@ -7,7 +7,8 @@ import "jodit/es2021/jodit.min.css";
 import { Activity, Loader2, RefreshCw } from "lucide-react";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { useAuth } from "@/contexts/AuthContext";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import {
 	useCreatePolicyMutation,
 	useGetPoliciesQuery,
@@ -15,6 +16,9 @@ import {
 } from "@/store/services/api/Policy";
 
 const emptyEditorHtml = "<p><br></p>";
+
+/** Form field key -> backend field name(s), so API errors land under the right input. */
+const policyFieldAliases = { content: ["body"] } as const;
 
 export default function Policy() {
 	const { logout } = useAuth();
@@ -28,6 +32,8 @@ export default function Policy() {
 	const [content, setContent] = useState("");
 	const [draft, setDraft] = useState("");
 	const [editorKey, setEditorKey] = useState(0);
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors, applyApiError } =
+		useFieldErrors<keyof typeof policyFieldAliases>(policyFieldAliases);
 	const isSaving = isCreating || isUpdating;
 
 	useEffect(() => {
@@ -92,9 +98,10 @@ export default function Policy() {
 	const savePolicy = async () => {
 		const next = draft.trim();
 		if (!next || next === emptyEditorHtml) {
-			toast.error("Policy content cannot be empty.");
+			setFieldError("content", "Policy content cannot be empty.");
 			return;
 		}
+		clearFieldErrors();
 
 		try {
 			if (existing?.externalId) {
@@ -110,7 +117,8 @@ export default function Policy() {
 			setContent(next);
 		} catch (error) {
 			console.error("Failed to save policy.", error);
-			toast.error(apiErrorMessage(error, "Could not save policy content."));
+			const general = applyApiError(error, "Could not save policy content.");
+			if (general) toast.error(general);
 		}
 	};
 
@@ -162,10 +170,14 @@ export default function Policy() {
 								value={content}
 								config={editorConfig}
 								onBlur={(value) => setDraft(value)}
-								onChange={(value) => setDraft(value)}
+								onChange={(value) => {
+									setDraft(value);
+									clearFieldError("content");
+								}}
 							/>
 						)}
 					</div>
+					<FieldError message={fieldErrors.content} isDark={isDark} />
 
 					<div className="mt-5 flex flex-wrap items-center justify-center gap-3">
 						<button

@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { ChevronDown, Loader2, X } from "lucide-react";
 import { Status } from "@/enums/Status";
 import type { Group } from "@/interfaces/Group";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import { useCreateGroupMutation, useGetGroupsQuery, useUpdateGroupMutation } from "@/store/services/api/Group";
 import { useGetTransporterMasterQuery, useGetVehicleMasterQuery } from "@/store/services/api/Master";
 
@@ -43,6 +44,12 @@ export function AddGroups({ onClose, onSubmit, group = null }: AddGroupsProps) {
 	const isEditMode = Boolean(group?.externalId);
 	const [values, setValues] = useState<GroupFormValues>(() => (group ? valuesFromGroup(group) : emptyValues()));
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldError, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors({
+		name: ["groupName", "group_name"],
+		assignedTo: ["assigned_to"],
+		vehicle: ["vehicles"],
+		transporter: ["transporters"],
+	});
 	const { data: groups = [] } = useGetGroupsQuery();
 	const { data: vehicles = [], isLoading: vehiclesLoading } = useGetVehicleMasterQuery();
 	const { data: transporters = [], isLoading: transportersLoading } = useGetTransporterMasterQuery();
@@ -53,7 +60,8 @@ export function AddGroups({ onClose, onSubmit, group = null }: AddGroupsProps) {
 	useEffect(() => {
 		setValues(group ? valuesFromGroup(group) : emptyValues());
 		setFormError("");
-	}, [group]);
+		clearFieldErrors();
+	}, [group, clearFieldErrors]);
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
@@ -73,6 +81,7 @@ export function AddGroups({ onClose, onSubmit, group = null }: AddGroupsProps) {
 	const update = <K extends keyof GroupFormValues>(key: K, value: GroupFormValues[K]) => {
 		setValues((current) => ({ ...current, [key]: value }));
 		setFormError("");
+		clearFieldError(key);
 	};
 
 	const handleAssignedToChange = (assignedTo: string) => {
@@ -83,21 +92,30 @@ export function AddGroups({ onClose, onSubmit, group = null }: AddGroupsProps) {
 			transporter: "",
 		}));
 		setFormError("");
+		clearFieldError("assignedTo");
+		clearFieldError("vehicle");
+		clearFieldError("transporter");
 	};
 
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
 		const name = values.name.trim();
 		if (!name || !values.assignedTo) {
-			setFormError("Group Name and Assigned To are required.");
+			const errors: { name?: string; assignedTo?: string } = {};
+			if (!name) errors.name = "Group Name is required.";
+			if (!values.assignedTo) errors.assignedTo = "Assigned To is required.";
+			setFormError("");
+			setFieldErrors(errors);
 			return;
 		}
 		if (values.assignedTo === "vehicle" && !values.vehicle) {
-			setFormError("Please select a vehicle.");
+			setFormError("");
+			setFieldErrors({ vehicle: "Please select a vehicle." });
 			return;
 		}
 		if (values.assignedTo === "transporter" && !values.transporter) {
-			setFormError("Please select a transporter.");
+			setFormError("");
+			setFieldErrors({ transporter: "Please select a transporter." });
 			return;
 		}
 		const duplicate = groups.some(
@@ -106,10 +124,13 @@ export function AddGroups({ onClose, onSubmit, group = null }: AddGroupsProps) {
 				(!isEditMode || item.externalId !== group?.externalId),
 		);
 		if (duplicate) {
-			setFormError("A group with this name already exists.");
+			setFormError("");
+			setFieldError("name", "A group with this name already exists.");
 			return;
 		}
 
+		setFormError("");
+		clearFieldErrors();
 		const body = {
 			groupName: name,
 			assignedTo: values.assignedTo,
@@ -131,7 +152,7 @@ export function AddGroups({ onClose, onSubmit, group = null }: AddGroupsProps) {
 		} catch (error) {
 			console.error(`Failed to ${isEditMode ? "update" : "create"} group.`, error);
 			setFormError(
-				apiErrorMessage(error, `Could not ${isEditMode ? "update" : "save"} the group. Please try again.`),
+				applyApiError(error, `Could not ${isEditMode ? "update" : "save"} the group. Please try again.`),
 			);
 		}
 	};
@@ -165,24 +186,26 @@ export function AddGroups({ onClose, onSubmit, group = null }: AddGroupsProps) {
 					<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
 						<label className="block min-w-0">
 							<span className={labelClass}>Group Name <span className="text-rose-400">*</span></span>
-							<input required value={values.name} placeholder="Group Name" onChange={(event) => update("name", event.target.value)} className={inputClass} />
+							<input required value={values.name} placeholder="Group Name" onChange={(event) => update("name", event.target.value)} aria-invalid={Boolean(fieldErrors.name)} className={inputClass} />
+							<FieldError message={fieldErrors.name} isDark={isDark} />
 						</label>
 						<label className="block min-w-0">
 							<span className={labelClass}>Assigned To <span className="text-rose-400">*</span></span>
 							<span className="relative block">
-								<select required value={values.assignedTo} onChange={(event) => handleAssignedToChange(event.target.value)} className={`${inputClass} appearance-none pr-8`}>
+								<select required value={values.assignedTo} onChange={(event) => handleAssignedToChange(event.target.value)} aria-invalid={Boolean(fieldErrors.assignedTo)} className={`${inputClass} appearance-none pr-8`}>
 									<option value="">Select</option>
 									{groupAssignedToOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
 								</select>
 								<ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 							</span>
+							<FieldError message={fieldErrors.assignedTo} isDark={isDark} />
 						</label>
 
 						{values.assignedTo === "vehicle" && (
 							<label className="block min-w-0 sm:col-span-2">
 								<span className={labelClass}>Vehicle <span className="text-rose-400">*</span></span>
 								<span className="relative block max-w-md">
-									<select required value={values.vehicle} disabled={vehiclesLoading} onChange={(event) => update("vehicle", event.target.value)} className={`${inputClass} appearance-none pr-8`}>
+									<select required value={values.vehicle} disabled={vehiclesLoading} onChange={(event) => update("vehicle", event.target.value)} aria-invalid={Boolean(fieldErrors.vehicle)} className={`${inputClass} appearance-none pr-8`}>
 										<option value="">{vehiclesLoading ? "Loading vehicles…" : "Select Vehicle"}</option>
 										{vehicles.map((vehicle) => (
 											<option key={vehicle.id} value={vehicle.id}>{vehicle.name}</option>
@@ -190,6 +213,7 @@ export function AddGroups({ onClose, onSubmit, group = null }: AddGroupsProps) {
 									</select>
 									<ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 								</span>
+								<FieldError message={fieldErrors.vehicle} isDark={isDark} />
 							</label>
 						)}
 
@@ -197,7 +221,7 @@ export function AddGroups({ onClose, onSubmit, group = null }: AddGroupsProps) {
 							<label className="block min-w-0 sm:col-span-2">
 								<span className={labelClass}>Transporter <span className="text-rose-400">*</span></span>
 								<span className="relative block max-w-md">
-									<select required value={values.transporter} disabled={transportersLoading} onChange={(event) => update("transporter", event.target.value)} className={`${inputClass} appearance-none pr-8`}>
+									<select required value={values.transporter} disabled={transportersLoading} onChange={(event) => update("transporter", event.target.value)} aria-invalid={Boolean(fieldErrors.transporter)} className={`${inputClass} appearance-none pr-8`}>
 										<option value="">{transportersLoading ? "Loading transporters…" : "Select Transporter"}</option>
 										{transporters.map((transporter) => (
 											<option key={transporter.id} value={transporter.id}>{transporter.name}</option>
@@ -205,6 +229,7 @@ export function AddGroups({ onClose, onSubmit, group = null }: AddGroupsProps) {
 									</select>
 									<ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 								</span>
+								<FieldError message={fieldErrors.transporter} isDark={isDark} />
 							</label>
 						)}
 					</div>
@@ -214,7 +239,7 @@ export function AddGroups({ onClose, onSubmit, group = null }: AddGroupsProps) {
 					<button type="button" onClick={onClose} className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition ${isDark ? "border-white/[0.08] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]" : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"}`}>
 						Skip
 					</button>
-					<button type="button" onClick={() => { setValues(group ? valuesFromGroup(group) : emptyValues()); setFormError(""); }} className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition ${isDark ? "border-violet-300/20 bg-violet-300/[0.10] text-violet-100 hover:bg-violet-300/[0.16]" : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"}`}>
+					<button type="button" onClick={() => { setValues(group ? valuesFromGroup(group) : emptyValues()); setFormError(""); clearFieldErrors(); }} className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition ${isDark ? "border-violet-300/20 bg-violet-300/[0.10] text-violet-100 hover:bg-violet-300/[0.16]" : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"}`}>
 						Reset
 					</button>
 					<button type="submit" disabled={isSaving} className={`flex h-9 items-center gap-2 rounded-lg border px-4 text-[12px] font-semibold transition disabled:opacity-60 ${isDark ? "border-cyan-300/25 bg-cyan-300/[0.10] text-cyan-100 hover:bg-cyan-300/[0.16]" : "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100"}`}>

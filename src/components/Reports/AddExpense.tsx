@@ -11,6 +11,8 @@ import {
 	useGetVehicleMasterQuery,
 } from "@/store/services/api/Master";
 import { useGetDriverDetailsQuery } from "@/store/services/api/DriverDetails";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors, type ApplyApiError } from "@/hooks/useFieldErrors";
 
 export type ExpenseFormValues = {
 	client: string;
@@ -34,8 +36,26 @@ type AddExpenseProps = {
 	initial?: ExpenseFormValues | null;
 	isSaving?: boolean;
 	onClose: () => void;
-	onSubmit: (values: ExpenseFormValues) => Promise<void>;
+	onSubmit: (values: ExpenseFormValues, applyApiError?: ApplyApiError) => Promise<void>;
 };
+
+const expenseFieldKeys: readonly (keyof ExpenseFormValues)[] = [
+	"client",
+	"transporter",
+	"expenseFor",
+	"vehicle",
+	"driver",
+	"expenseName",
+	"expenseType",
+	"amount",
+	"expenseDate",
+	"odometer",
+	"engineHours",
+	"description",
+	"quantity",
+	"supplier",
+	"buyer",
+];
 
 const emptyValues = (): ExpenseFormValues => ({
 	client: "",
@@ -64,7 +84,8 @@ export function AddExpense({ initial, isSaving = false, onClose, onSubmit }: Add
 	const isDark = theme !== "light";
 	const titleId = useId();
 	const [values, setValues] = useState<ExpenseFormValues>(initial ?? emptyValues);
-	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } =
+		useFieldErrors<keyof ExpenseFormValues>(expenseFieldKeys);
 	const { data: transporterMaster = [] } = useGetTransporterMasterQuery(
 		values.client ? { client: values.client } : undefined,
 		{ skip: !values.client },
@@ -102,8 +123,8 @@ export function AddExpense({ initial, isSaving = false, onClose, onSubmit }: Add
 
 	useEffect(() => {
 		setValues(initial ?? emptyValues());
-		setFormError("");
-	}, [initial]);
+		clearFieldErrors();
+	}, [initial, clearFieldErrors]);
 
 	useEffect(() => {
 		if (!values.transporter) return;
@@ -152,10 +173,31 @@ export function AddExpense({ initial, isSaving = false, onClose, onSubmit }: Add
 			}
 			return next;
 		});
-		setFormError("");
+		clearFieldError(key);
+		if (key === "client") {
+			clearFieldError("transporter");
+			clearFieldError("expenseFor");
+			clearFieldError("vehicle");
+			clearFieldError("driver");
+		}
+		if (key === "transporter") {
+			clearFieldError("expenseFor");
+			clearFieldError("vehicle");
+			clearFieldError("driver");
+		}
+		if (key === "expenseFor") {
+			clearFieldError("vehicle");
+			clearFieldError("driver");
+		}
 	};
 
-	const field = (label: string, control: ReactNode, required = false, optional = false) => (
+	const field = (
+		label: string,
+		control: ReactNode,
+		required = false,
+		optional = false,
+		errorKey?: keyof ExpenseFormValues,
+	) => (
 		<label className="block min-w-0">
 			<span className={labelClass}>
 				{label}
@@ -163,6 +205,7 @@ export function AddExpense({ initial, isSaving = false, onClose, onSubmit }: Add
 				{optional && <span className="ml-1 font-normal text-slate-500">(Optional)</span>}
 			</span>
 			{control}
+			{errorKey ? <FieldError message={fieldErrors[errorKey]} isDark={isDark} /> : null}
 		</label>
 	);
 
@@ -178,6 +221,7 @@ export function AddExpense({ initial, isSaving = false, onClose, onSubmit }: Add
 				disabled={disabled}
 				value={values[key]}
 				onChange={(event) => update(key, event.target.value)}
+				aria-invalid={Boolean(fieldErrors[key])}
 				className={`${inputClass} appearance-none pr-8`}
 			>
 				<option value="">{placeholder}</option>
@@ -192,27 +236,29 @@ export function AddExpense({ initial, isSaving = false, onClose, onSubmit }: Add
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
 		const amount = Number(values.amount);
-		if (!values.client || !values.transporter || !values.expenseType || !values.amount.trim() || !values.expenseDate) {
-			setFormError("Client, Transporter, Expense Type, Amount, and Expense Date are required.");
-			return;
-		}
-		if (!values.expenseFor) {
-			setFormError("Expense For is required after selecting Client and Transporter.");
-			return;
-		}
+		const errors: Partial<Record<keyof ExpenseFormValues, string>> = {};
+		if (!values.client) errors.client = "Client is required.";
+		if (!values.transporter) errors.transporter = "Transporter is required.";
+		if (!values.expenseType) errors.expenseType = "Expense Type is required.";
+		if (!values.amount.trim()) errors.amount = "Amount is required.";
+		if (!values.expenseDate) errors.expenseDate = "Expense Date is required.";
+		// Expense For stays disabled until Client and Transporter are chosen, so those errors already block the save.
+		if (!values.expenseFor && canSelectExpenseFor) errors.expenseFor = "Expense For is required.";
 		if (values.expenseFor === ExpenseFor.VEHICLE_WISE && !values.vehicle) {
-			setFormError("Select a vehicle for Vehicle Wise expense.");
-			return;
+			errors.vehicle = "Select a vehicle for Vehicle Wise expense.";
 		}
 		if (values.expenseFor === ExpenseFor.DRIVER_WISE && !values.driver) {
-			setFormError("Select a driver for Driver Wise expense.");
+			errors.driver = "Select a driver for Driver Wise expense.";
+		}
+		if (!errors.amount && (Number.isNaN(amount) || amount < 0)) {
+			errors.amount = "Amount must be a number that is 0 or more.";
+		}
+		if (Object.keys(errors).length > 0) {
+			setFieldErrors(errors);
 			return;
 		}
-		if (Number.isNaN(amount) || amount < 0) {
-			setFormError("Amount must be a number that is 0 or more.");
-			return;
-		}
-		void onSubmit({ ...values, amount: String(amount) });
+		clearFieldErrors();
+		void onSubmit({ ...values, amount: String(amount) }, applyApiError);
 	};
 
 	return (
@@ -236,13 +282,8 @@ export function AddExpense({ initial, isSaving = false, onClose, onSubmit }: Add
 				</header>
 
 				<div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6 sm:py-6">
-					{formError && (
-						<p role="alert" className={`mb-5 rounded-lg border px-3 py-2 text-[12px] ${isDark ? "border-rose-400/20 bg-rose-400/[0.08] text-rose-200" : "border-rose-200 bg-rose-50 text-rose-700"}`}>
-							{formError}
-						</p>
-					)}
 					<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
-						{field("Client", select("client", "Client", clientMaster), true)}
+						{field("Client", select("client", "Client", clientMaster), true, false, "client")}
 						{field(
 							"Transporter",
 							select(
@@ -252,6 +293,8 @@ export function AddExpense({ initial, isSaving = false, onClose, onSubmit }: Add
 								!values.client,
 							),
 							true,
+							false,
+							"transporter",
 						)}
 						{field(
 							"Expense For",
@@ -261,6 +304,7 @@ export function AddExpense({ initial, isSaving = false, onClose, onSubmit }: Add
 									disabled={!canSelectExpenseFor}
 									value={values.expenseFor}
 									onChange={(event) => update("expenseFor", event.target.value as ExpenseFor | "")}
+									aria-invalid={Boolean(fieldErrors.expenseFor)}
 									className={`${inputClass} appearance-none pr-8`}
 								>
 									<option value="">Select</option>
@@ -271,27 +315,29 @@ export function AddExpense({ initial, isSaving = false, onClose, onSubmit }: Add
 								<ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 							</span>,
 							true,
+							false,
+							"expenseFor",
 						)}
 						{showVehicle
-							? field("Vehicle", select("vehicle", "Select Vehicle", vehicleMaster), true)
+							? field("Vehicle", select("vehicle", "Select Vehicle", vehicleMaster), true, false, "vehicle")
 							: showDriver
-								? field("Driver", select("driver", "Select Driver", driverOptions), true)
+								? field("Driver", select("driver", "Select Driver", driverOptions), true, false, "driver")
 								: null}
-						{field("Expense Name", <input value={values.expenseName} placeholder="Expense Name" onChange={(event) => update("expenseName", event.target.value)} className={inputClass} />, false, true)}
-						{field("Expense Type", select("expenseType", "Select Expense Type", expenseTypeMaster), true)}
-						{field("Amount", <input required inputMode="decimal" value={values.amount} placeholder="Amount" onChange={(event) => update("amount", event.target.value.replace(/[^\d.]/g, ""))} className={inputClass} />, true)}
-						{field("Expense Date", <input required type="datetime-local" value={values.expenseDate} onChange={(event) => update("expenseDate", event.target.value)} className={inputClass} />, true)}
-						{field("Odometer", <input inputMode="decimal" value={values.odometer} placeholder="Odometer" onChange={(event) => update("odometer", event.target.value.replace(/[^\d.]/g, ""))} className={inputClass} />, false, true)}
-						{field("Engine Hours", <input inputMode="decimal" value={values.engineHours} placeholder="Engine Hours" onChange={(event) => update("engineHours", event.target.value.replace(/[^\d.]/g, ""))} className={inputClass} />, false, true)}
-						{field("Description", <input value={values.description} placeholder="Description" onChange={(event) => update("description", event.target.value)} className={inputClass} />, false, true)}
-						{field("Quantity", <input inputMode="decimal" value={values.quantity} placeholder="Quantity" onChange={(event) => update("quantity", event.target.value.replace(/[^\d.]/g, ""))} className={inputClass} />, false, true)}
-						{field("Supplier", <input value={values.supplier} placeholder="Supplier" onChange={(event) => update("supplier", event.target.value)} className={inputClass} />, false, true)}
-						{field("Buyer", <input value={values.buyer} placeholder="Buyer" onChange={(event) => update("buyer", event.target.value)} className={inputClass} />, false, true)}
+						{field("Expense Name", <input value={values.expenseName} placeholder="Expense Name" onChange={(event) => update("expenseName", event.target.value)} aria-invalid={Boolean(fieldErrors.expenseName)} className={inputClass} />, false, true, "expenseName")}
+						{field("Expense Type", select("expenseType", "Select Expense Type", expenseTypeMaster), true, false, "expenseType")}
+						{field("Amount", <input required inputMode="decimal" value={values.amount} placeholder="Amount" onChange={(event) => update("amount", event.target.value.replace(/[^\d.]/g, ""))} aria-invalid={Boolean(fieldErrors.amount)} className={inputClass} />, true, false, "amount")}
+						{field("Expense Date", <input required type="datetime-local" value={values.expenseDate} onChange={(event) => update("expenseDate", event.target.value)} aria-invalid={Boolean(fieldErrors.expenseDate)} className={inputClass} />, true, false, "expenseDate")}
+						{field("Odometer", <input inputMode="decimal" value={values.odometer} placeholder="Odometer" onChange={(event) => update("odometer", event.target.value.replace(/[^\d.]/g, ""))} aria-invalid={Boolean(fieldErrors.odometer)} className={inputClass} />, false, true, "odometer")}
+						{field("Engine Hours", <input inputMode="decimal" value={values.engineHours} placeholder="Engine Hours" onChange={(event) => update("engineHours", event.target.value.replace(/[^\d.]/g, ""))} aria-invalid={Boolean(fieldErrors.engineHours)} className={inputClass} />, false, true, "engineHours")}
+						{field("Description", <input value={values.description} placeholder="Description" onChange={(event) => update("description", event.target.value)} aria-invalid={Boolean(fieldErrors.description)} className={inputClass} />, false, true, "description")}
+						{field("Quantity", <input inputMode="decimal" value={values.quantity} placeholder="Quantity" onChange={(event) => update("quantity", event.target.value.replace(/[^\d.]/g, ""))} aria-invalid={Boolean(fieldErrors.quantity)} className={inputClass} />, false, true, "quantity")}
+						{field("Supplier", <input value={values.supplier} placeholder="Supplier" onChange={(event) => update("supplier", event.target.value)} aria-invalid={Boolean(fieldErrors.supplier)} className={inputClass} />, false, true, "supplier")}
+						{field("Buyer", <input value={values.buyer} placeholder="Buyer" onChange={(event) => update("buyer", event.target.value)} aria-invalid={Boolean(fieldErrors.buyer)} className={inputClass} />, false, true, "buyer")}
 					</div>
 				</div>
 
 				<footer className={`flex shrink-0 flex-col-reverse items-stretch gap-2 border-t px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-5 ${isDark ? "border-white/[0.08] bg-[#08142e]/70" : "border-slate-200 bg-white"}`}>
-					<button type="button" onClick={() => { setValues(initial ?? emptyValues()); setFormError(""); }} className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition ${isDark ? "border-violet-300/20 bg-violet-300/[0.10] text-violet-100 hover:bg-violet-300/[0.16]" : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"}`}>
+					<button type="button" onClick={() => { setValues(initial ?? emptyValues()); clearFieldErrors(); }} className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition ${isDark ? "border-violet-300/20 bg-violet-300/[0.10] text-violet-100 hover:bg-violet-300/[0.16]" : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"}`}>
 						Reset
 					</button>
 					<button type="submit" disabled={isSaving} className={`h-9 rounded-lg border px-4 text-[12px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${isDark ? "border-cyan-300/25 bg-cyan-300/[0.10] text-cyan-100 hover:bg-cyan-300/[0.16]" : "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100"}`}>

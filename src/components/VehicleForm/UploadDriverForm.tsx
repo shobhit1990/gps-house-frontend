@@ -3,6 +3,8 @@ import { useTheme } from "next-themes";
 import { Download, Upload, X } from "lucide-react";
 import * as XLSX from "xlsx";
 import { useGetClientMasterQuery, useGetTransporterMasterQuery } from "@/store/services/api/Master";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 
 export type UploadedDriver = {
 	name: string;
@@ -34,6 +36,9 @@ export type UploadDriverValues = {
 	transporter: string;
 	drivers: UploadedDriver[];
 };
+
+const uploadFieldKeys = ["client", "transporter", "file"] as const;
+type UploadFieldKey = (typeof uploadFieldKeys)[number];
 
 type UploadDriverFormProps = {
 	onClose: () => void;
@@ -146,6 +151,8 @@ export function UploadDriverForm({ onClose, onSubmit }: UploadDriverFormProps) {
 	const [transporter, setTransporter] = useState("");
 	const [file, setFile] = useState<File | null>(null);
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldErrors, setFieldError, clearFieldError, clearFieldErrors } =
+		useFieldErrors<UploadFieldKey>(uploadFieldKeys);
 	const { data: transporters = [] } = useGetTransporterMasterQuery(
 		client ? { client } : undefined,
 		{ skip: !client },
@@ -182,18 +189,25 @@ export function UploadDriverForm({ onClose, onSubmit }: UploadDriverFormProps) {
 	const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (!client || !transporter || !file) {
-			setFormError("Client, Transporter, and a file are required.");
+			const errors: Partial<Record<UploadFieldKey, string>> = {};
+			if (!client) errors.client = "Client is required.";
+			if (!transporter) errors.transporter = "Transporter is required.";
+			if (!file) errors.file = "A file is required.";
+			setFormError("");
+			setFieldErrors(errors);
 			return;
 		}
+		setFormError("");
+		clearFieldErrors();
 		try {
 			const drivers = await readDrivers(file);
 			if (drivers.length === 0) {
-				setFormError("The file has no driver names. Use the Demo file as the column layout.");
+				setFieldError("file", "The file has no driver names. Use the Demo file as the column layout.");
 				return;
 			}
 			onSubmit({ client, transporter, drivers });
 		} catch {
-			setFormError("That file could not be read. Choose an Excel or CSV file.");
+			setFieldError("file", "That file could not be read. Choose an Excel or CSV file.");
 		}
 	};
 
@@ -238,7 +252,9 @@ export function UploadDriverForm({ onClose, onSubmit }: UploadDriverFormProps) {
 									setClient(event.target.value);
 									setTransporter("");
 									setFormError("");
+									clearFieldError("client");
 								}}
+								aria-invalid={Boolean(fieldErrors.client)}
 								className={inputClass}
 							>
 								<option value="">Select Client</option>
@@ -246,6 +262,7 @@ export function UploadDriverForm({ onClose, onSubmit }: UploadDriverFormProps) {
 									<option key={option.id} value={option.id}>{option.name}</option>
 								))}
 							</select>
+							<FieldError message={fieldErrors.client} isDark={isDark} />
 						</label>
 						<label className={labelClass}>
 							<span className="mb-1.5 flex items-center gap-1">Transporter <span className="text-rose-400">*</span></span>
@@ -256,7 +273,9 @@ export function UploadDriverForm({ onClose, onSubmit }: UploadDriverFormProps) {
 								onChange={(event) => {
 									setTransporter(event.target.value);
 									setFormError("");
+									clearFieldError("transporter");
 								}}
+								aria-invalid={Boolean(fieldErrors.transporter)}
 								className={inputClass}
 							>
 								<option value="">Select Transporter</option>
@@ -264,6 +283,7 @@ export function UploadDriverForm({ onClose, onSubmit }: UploadDriverFormProps) {
 									<option key={option.id} value={option.id}>{option.name}</option>
 								))}
 							</select>
+							<FieldError message={fieldErrors.transporter} isDark={isDark} />
 						</label>
 						<label className={labelClass}>
 							<span className="mb-1.5 flex items-center gap-1">Select File <span className="text-rose-400">*</span></span>
@@ -272,9 +292,11 @@ export function UploadDriverForm({ onClose, onSubmit }: UploadDriverFormProps) {
 								type="file"
 								accept=".xlsx,.xls,.csv"
 								aria-label="Select File"
-								onChange={(event) => { setFile(event.target.files?.[0] ?? null); setFormError(""); }}
+								onChange={(event) => { setFile(event.target.files?.[0] ?? null); setFormError(""); clearFieldError("file"); }}
+								aria-invalid={Boolean(fieldErrors.file)}
 								className={`h-[37px] w-full rounded-lg border px-2 text-[12px] file:mr-3 file:rounded-md file:border-0 file:bg-transparent file:text-[12px] file:font-medium ${isDark ? "border-white/[0.09] bg-[#03091c]/70 text-slate-400 file:text-slate-200" : "border-slate-200 bg-white text-slate-600 file:text-slate-700"}`}
 							/>
+							<FieldError message={fieldErrors.file} isDark={isDark} />
 						</label>
 					</div>
 				</div>

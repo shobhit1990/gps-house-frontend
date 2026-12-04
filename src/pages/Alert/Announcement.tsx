@@ -42,7 +42,9 @@ import type {
 	AnnouncementMessageType,
 	AnnouncementValidity,
 } from "@/interfaces/Announcement";
-import { apiErrorMessage, apiFieldError } from "@/lib/apiErrorMessage";
+import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 
 type AnnouncementRow = {
 	id: string;
@@ -111,6 +113,21 @@ type AnnouncementForm = {
 	dontShowAgain: boolean;
 	profileUpdate: boolean;
 };
+
+/** Form field -> backend payload name, where they differ. */
+const announcementFieldAliases = {
+	announcement: "announcement",
+	client: "client",
+	transporter: "transporter",
+	validity: "validityTime",
+	duration: "validityDuration",
+	messageType: "messageType",
+	messageTitle: "title",
+	messageBody: "body",
+	messageImage: "messageImage",
+} as const;
+
+type AnnouncementFieldKey = keyof typeof announcementFieldAliases;
 
 const emptyForm: AnnouncementForm = {
 	announcement: "",
@@ -214,7 +231,8 @@ export default function Announcement() {
 	const [previewOpen, setPreviewOpen] = useState(false);
 	const [editorResetKey, setEditorResetKey] = useState(0);
 	const [form, setForm] = useState<AnnouncementForm>(emptyForm);
-	const [titleError, setTitleError] = useState("");
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } =
+		useFieldErrors<AnnouncementFieldKey>(announcementFieldAliases);
 	const {
 		data: transporters = [],
 		isLoading: transportersLoading,
@@ -294,14 +312,14 @@ export default function Announcement() {
 		setFormOpen(false);
 		setEditingId(null);
 		setForm({ ...emptyForm });
-		setTitleError("");
+		clearFieldErrors();
 		setPreviewOpen(false);
 	};
 
 	const openCreate = () => {
 		setEditingId(null);
 		setForm({ ...emptyForm });
-		setTitleError("");
+		clearFieldErrors();
 		setEditorResetKey((current) => current + 1);
 		setFormOpen(true);
 	};
@@ -311,45 +329,42 @@ export default function Announcement() {
 		if (!record) return;
 		setEditingId(externalId);
 		setForm(formFromRecord(record));
-		setTitleError("");
+		clearFieldErrors();
 		setEditorResetKey((current) => current + 1);
 		setFormOpen(true);
 	};
 
 	const saveAnnouncement = async () => {
-		if (
-			!form.announcement ||
-			((form.announcement === "client" || form.announcement === "transporter") && !form.client) ||
-			(form.announcement === "transporter" && !form.transporter) ||
-			!form.validity ||
-			!Number.isInteger(Number(form.duration)) ||
-			Number(form.duration) < 1 ||
-			!form.messageType
-		) {
-			toast.error("Please complete the announcement audience, validity, duration, and message type.");
-			return;
+		const errors: Partial<Record<AnnouncementFieldKey, string>> = {};
+		if (!form.announcement) errors.announcement = "Announcement is required.";
+		if ((form.announcement === "client" || form.announcement === "transporter") && !form.client) {
+			errors.client = "Client is required.";
 		}
+		if (form.announcement === "transporter" && !form.transporter) errors.transporter = "Transporter is required.";
+		if (!form.validity) errors.validity = "Announcement Validity Time is required.";
+		else if (!Number.isInteger(Number(form.duration)) || Number(form.duration) < 1) {
+			errors.duration = "Enter a whole number of 1 or more.";
+		}
+		if (!form.messageType) errors.messageType = "Message Type is required.";
 		const messageType = normalizeMessageType(form.messageType);
-		if (!messageType) {
-			toast.error("Please select a valid message type.");
-			return;
-		}
+		if (form.messageType && !messageType) errors.messageType = "Please select a valid message type.";
 		const title = form.messageTitle.trim();
-		if (!title) {
-			setTitleError("Message Title is required.");
-			return;
-		}
-		if (title.length > MAX_TITLE_LENGTH) {
-			setTitleError(`Title must be shorter than or equal to ${MAX_TITLE_LENGTH} characters.`);
-			return;
+		if (form.messageType) {
+			if (!title) errors.messageTitle = "Message Title is required.";
+			else if (title.length > MAX_TITLE_LENGTH) {
+				errors.messageTitle = `Title must be shorter than or equal to ${MAX_TITLE_LENGTH} characters.`;
+			}
 		}
 		const existing = editingId ? announcements.find((item) => item.externalId === editingId) : undefined;
-		const needsNewImage = messageType === "image" && !form.messageImage && !existing?.messageImage;
-		if (needsNewImage) {
-			toast.error("Please choose a message image.");
+		if (messageType === "image" && !form.messageImage && !existing?.messageImage) {
+			errors.messageImage = "Please choose a message image.";
+		}
+		if (Object.keys(errors).length > 0 || !messageType) {
+			setFieldErrors(errors);
 			return;
 		}
 		if (isSaving) return;
+		clearFieldErrors();
 		try {
 			const usesClient = form.announcement === "client" || form.announcement === "transporter";
 			const body = {
@@ -380,13 +395,9 @@ export default function Announcement() {
 			closeForm();
 			setPage(0);
 		} catch (error) {
-			// Show backend title errors (e.g. the 255-character limit) on the Message Title field itself.
-			const titleFieldError = apiFieldError(error, "title");
-			if (titleFieldError) {
-				setTitleError(titleFieldError);
-				return;
-			}
-			toast.error(apiErrorMessage(error, "Could not save the announcement."));
+			// Backend field errors (e.g. the 255-character title limit) show under their own input.
+			const general = applyApiError(error, "Could not save the announcement.");
+			if (general) toast.error(general);
 		}
 	};
 
@@ -431,17 +442,18 @@ export default function Announcement() {
 		}
 	};
 
-	const field = (id: string, label: string, control: ReactNode, required = true) => (
+	const field = (id: string, label: string, control: ReactNode, required = true, errorKey?: AnnouncementFieldKey) => (
 		<div>
 			<label htmlFor={id} className={labelClass(isDark)}>
 				{label} {required && <span className="text-rose-400">*</span>}
 			</label>
 			{control}
+			{errorKey ? <FieldError id={`${id}-error`} message={fieldErrors[errorKey]} isDark={isDark} /> : null}
 		</div>
 	);
 
 	const updateAudience = (announcement: string) => {
-		setTitleError("");
+		clearFieldErrors();
 		setForm((current) => ({
 			...current,
 			announcement,
@@ -457,7 +469,10 @@ export default function Announcement() {
 	};
 
 	const updateMessageType = (messageType: string) => {
-		setTitleError("");
+		clearFieldError("messageType");
+		clearFieldError("messageTitle");
+		clearFieldError("messageBody");
+		clearFieldError("messageImage");
 		setForm((current) => ({
 			...current,
 			messageType,
@@ -618,7 +633,7 @@ export default function Announcement() {
 										return;
 									}
 									setForm({ ...emptyForm });
-									setTitleError("");
+									clearFieldErrors();
 									setEditorResetKey((current) => current + 1);
 									setPreviewOpen(false);
 								}}
@@ -634,23 +649,25 @@ export default function Announcement() {
 				>
 					<div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
 						{field("announcement-audience", "Announcement", (
-							<select id="announcement-audience" value={form.announcement} onChange={(event) => updateAudience(event.target.value)} className={inputClass(isDark)}>
+							<select id="announcement-audience" value={form.announcement} onChange={(event) => updateAudience(event.target.value)} aria-invalid={Boolean(fieldErrors.announcement)} aria-describedby={fieldErrors.announcement ? "announcement-audience-error" : undefined} className={inputClass(isDark)}>
 								<option value="">Select</option>
 								{audiences.map((audience) => <option key={audience.value} value={audience.value}>{audience.label}</option>)}
 							</select>
-						))}
+						), true, "announcement")}
 						{(form.announcement === "client" || form.announcement === "transporter") && field("announcement-client", "Client", (
-							<select id="announcement-client" value={form.client} onChange={(event) => setForm({ ...form, client: event.target.value, transporter: "" })} className={inputClass(isDark)}>
+							<select id="announcement-client" value={form.client} onChange={(event) => { clearFieldError("client"); clearFieldError("transporter"); setForm({ ...form, client: event.target.value, transporter: "" }); }} aria-invalid={Boolean(fieldErrors.client)} aria-describedby={fieldErrors.client ? "announcement-client-error" : undefined} className={inputClass(isDark)}>
 								<option value="">Select Client</option>
 								{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
 							</select>
-						))}
+						), true, "client")}
 						{form.announcement === "transporter" && field("announcement-transporter", "Transporter", (
 							<select
 								id="announcement-transporter"
 								value={form.transporter}
 								disabled={transportersLoading || transportersFetching}
-								onChange={(event) => setForm({ ...form, transporter: event.target.value })}
+								onChange={(event) => { clearFieldError("transporter"); setForm({ ...form, transporter: event.target.value }); }}
+								aria-invalid={Boolean(fieldErrors.transporter)}
+								aria-describedby={fieldErrors.transporter ? "announcement-transporter-error" : undefined}
 								className={`${inputClass(isDark)} disabled:cursor-not-allowed disabled:opacity-55`}
 							>
 								<option value="">
@@ -662,13 +679,13 @@ export default function Announcement() {
 								</option>
 								{transporters.map((transporter) => <option key={transporter.id} value={transporter.id}>{transporter.name}</option>)}
 							</select>
-						))}
+						), true, "transporter")}
 						{field("announcement-validity", "Announcement Validity Time", (
-							<select id="announcement-validity" value={form.validity} onChange={(event) => setForm({ ...form, validity: event.target.value, duration: event.target.value ? form.duration || "1" : "" })} className={inputClass(isDark)}>
+							<select id="announcement-validity" value={form.validity} onChange={(event) => { clearFieldError("validity"); clearFieldError("duration"); setForm({ ...form, validity: event.target.value, duration: event.target.value ? form.duration || "1" : "" }); }} aria-invalid={Boolean(fieldErrors.validity)} aria-describedby={fieldErrors.validity ? "announcement-validity-error" : undefined} className={inputClass(isDark)}>
 								<option value="">Select</option>
 								{validityOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
 							</select>
-						))}
+						), true, "validity")}
 						{form.validity && field("announcement-duration", `Announcement For (${form.validity === "hours" ? "Hours" : "Days"})`, (
 							<input
 								id="announcement-duration"
@@ -676,46 +693,45 @@ export default function Announcement() {
 								min="1"
 								step="1"
 								value={form.duration}
-								onChange={(event) => setForm({ ...form, duration: event.target.value })}
+								onChange={(event) => { clearFieldError("duration"); setForm({ ...form, duration: event.target.value }); }}
+								aria-invalid={Boolean(fieldErrors.duration)}
+								aria-describedby={fieldErrors.duration ? "announcement-duration-error" : undefined}
 								className={inputClass(isDark)}
 							/>
-						))}
+						), true, "duration")}
 						{field("announcement-type", "MESSAGE TYPE", (
-							<select id="announcement-type" value={form.messageType} onChange={(event) => updateMessageType(event.target.value)} className={inputClass(isDark)}>
+							<select id="announcement-type" value={form.messageType} onChange={(event) => updateMessageType(event.target.value)} aria-invalid={Boolean(fieldErrors.messageType)} aria-describedby={fieldErrors.messageType ? "announcement-type-error" : undefined} className={inputClass(isDark)}>
 								<option value="">Select</option>
 								{messageTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
 							</select>
-						))}
+						), true, "messageType")}
 						{form.messageType && field("announcement-title", "Message Title", (
-							<>
-								<input
-									id="announcement-title"
-									value={form.messageTitle}
-									placeholder="Message Title"
-									required
-									maxLength={MAX_TITLE_LENGTH}
-									aria-invalid={Boolean(titleError)}
-									aria-describedby={titleError ? "announcement-title-error" : undefined}
-									onChange={(event) => {
-										setTitleError("");
-										setForm({ ...form, messageTitle: event.target.value.slice(0, MAX_TITLE_LENGTH) });
-									}}
-									className={inputClass(isDark)}
-								/>
-								{titleError && (
-									<p id="announcement-title-error" role="alert" className={`mt-1 text-[11px] ${isDark ? "text-rose-300" : "text-rose-600"}`}>{titleError}</p>
-								)}
-							</>
-						))}
+							<input
+								id="announcement-title"
+								value={form.messageTitle}
+								placeholder="Message Title"
+								required
+								maxLength={MAX_TITLE_LENGTH}
+								aria-invalid={Boolean(fieldErrors.messageTitle)}
+								aria-describedby={fieldErrors.messageTitle ? "announcement-title-error" : undefined}
+								onChange={(event) => {
+									clearFieldError("messageTitle");
+									setForm({ ...form, messageTitle: event.target.value.slice(0, MAX_TITLE_LENGTH) });
+								}}
+								className={inputClass(isDark)}
+							/>
+						), true, "messageTitle")}
 						{form.messageType === "image" && field("announcement-image", "Message Image", (
 							<input
 								id="announcement-image"
 								type="file"
 								accept="image/*"
-								onChange={(event) => setForm({ ...form, messageImage: event.target.files?.[0] ?? null })}
+								onChange={(event) => { clearFieldError("messageImage"); setForm({ ...form, messageImage: event.target.files?.[0] ?? null }); }}
+								aria-invalid={Boolean(fieldErrors.messageImage)}
+								aria-describedby={fieldErrors.messageImage ? "announcement-image-error" : undefined}
 								className={`h-10 w-full rounded-lg border px-2 py-1 text-xs ${isDark ? "border-white/[0.08] bg-[#03091c]/70 text-slate-300 file:mr-2 file:rounded-md file:border-0 file:bg-white/[0.08] file:px-2 file:py-1 file:text-xs file:text-slate-200" : "border-slate-200 bg-white text-slate-600 file:mr-2 file:rounded-md file:border-0 file:bg-slate-100 file:px-2 file:py-1 file:text-xs file:text-slate-700"}`}
 							/>
-						), !editingId)}
+						), !editingId, "messageImage")}
 					</div>
 					{form.messageType === "text" && (
 						<div className="mt-4">
@@ -726,10 +742,13 @@ export default function Announcement() {
 										id="announcement-body"
 										value={form.messageBody}
 										config={editorConfig}
-										onChange={(messageBody) => setForm((current) => ({ ...current, messageBody }))}
+										onChange={(messageBody) => {
+											clearFieldError("messageBody");
+											setForm((current) => ({ ...current, messageBody }));
+										}}
 									/>
 								</div>
-							), false)}
+							), false, "messageBody")}
 						</div>
 					)}
 					<div className="mt-6 flex flex-col items-start gap-3">

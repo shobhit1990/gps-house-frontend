@@ -4,6 +4,8 @@ import { useTheme } from "next-themes";
 import { Download, LoaderCircle, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import {
 	useExportServiceMaintenanceDemoMutation,
 	useUploadServiceMaintenanceMutation,
@@ -19,11 +21,15 @@ export function BulkUploadDialog({ open, onOpenChange }: BulkUploadDialogProps) 
 	const isDark = theme !== "light";
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const [file, setFile] = useState<File | null>(null);
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors({
+		file: ["files", "excel", "excelFile"],
+	});
 	const [exportDemo, { isLoading: isExporting }] = useExportServiceMaintenanceDemoMutation();
 	const [uploadFile, { isLoading: isUploading }] = useUploadServiceMaintenanceMutation();
 
 	const resetFile = () => {
 		setFile(null);
+		clearFieldErrors();
 		if (fileInputRef.current) fileInputRef.current.value = "";
 	};
 
@@ -51,17 +57,19 @@ export function BulkUploadDialog({ open, onOpenChange }: BulkUploadDialogProps) 
 
 	const handleUpload = async () => {
 		if (!file) {
-			toast.error("Please select an Excel file to upload.");
+			setFieldError("file", "Please select an Excel file to upload.");
 			return;
 		}
 
+		clearFieldErrors();
 		try {
 			await uploadFile(file).unwrap();
 			toast.success("Service and maintenance records uploaded.");
 			resetFile();
 			onOpenChange(false);
 		} catch (error) {
-			toast.error(apiErrorMessage(error, "Unable to upload the selected file."));
+			const general = applyApiError(error, "Unable to upload the selected file.");
+			if (general) toast.error(general);
 		}
 	};
 
@@ -113,9 +121,14 @@ export function BulkUploadDialog({ open, onOpenChange }: BulkUploadDialogProps) 
 						type="file"
 						accept=".xlsx,.xls,.csv"
 						disabled={isUploading}
-						onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+						onChange={(event) => {
+							setFile(event.target.files?.[0] ?? null);
+							clearFieldError("file");
+						}}
+						aria-invalid={Boolean(fieldErrors.file)}
 						className={`mt-2 h-10 w-full rounded-lg border px-2 py-1 text-xs file:mr-3 file:h-7 file:cursor-pointer file:rounded-md file:px-3 file:text-xs file:font-medium disabled:opacity-60 ${inputClass}`}
 					/>
+					<FieldError message={fieldErrors.file} isDark={isDark} />
 					{file && <p className={`mt-1.5 truncate text-[11px] ${isDark ? "text-slate-400" : "text-slate-500"}`}>Selected: {file.name}</p>}
 
 					<div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

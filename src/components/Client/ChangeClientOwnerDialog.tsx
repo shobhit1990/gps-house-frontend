@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Loader2, X } from "lucide-react";
 import type { Client } from "@/interfaces/Client";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import { useUpdateClientMutation } from "@/store/services/api/Client";
 import { useGetOwnerMasterQuery } from "@/store/services/api/Master";
 
@@ -33,11 +34,15 @@ export function ChangeClientOwnerDialog({ isDark, client, onClose }: ChangeClien
 	);
 	const [ownerId, setOwnerId] = useState(initialOwnerId);
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors({
+		ownerId: ["owner_name", "ownerName", "owner"],
+	});
 
 	useEffect(() => {
 		setOwnerId(initialOwnerId);
 		setFormError("");
-	}, [initialOwnerId, client.externalId]);
+		clearFieldErrors();
+	}, [initialOwnerId, client.externalId, clearFieldErrors]);
 
 	const inputClass = `h-10 w-full rounded-lg border px-3 text-xs outline-none transition focus:ring-2 ${
 		isDark
@@ -54,14 +59,17 @@ export function ChangeClientOwnerDialog({ isDark, client, onClose }: ChangeClien
 	const resetForm = () => {
 		setOwnerId(initialOwnerId);
 		setFormError("");
+		clearFieldErrors();
 	};
 
 	const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (!ownerId.trim()) {
-			setFormError("Please select an owner.");
+			setFieldError("ownerId", "Please select an owner.");
 			return;
 		}
+		setFormError("");
+		clearFieldErrors();
 		try {
 			await updateClient({
 				externalId: client.externalId,
@@ -75,7 +83,8 @@ export function ChangeClientOwnerDialog({ isDark, client, onClose }: ChangeClien
 			onClose();
 		} catch (error) {
 			console.error("Failed to update client owner.", error);
-			setFormError(apiErrorMessage(error, "Could not update the client owner."));
+			const general = applyApiError(error, "Could not update the client owner.");
+			if (general) setFormError(general);
 		}
 	};
 
@@ -95,6 +104,7 @@ export function ChangeClientOwnerDialog({ isDark, client, onClose }: ChangeClien
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="client-owner-edit-title"
+				noValidate
 				onSubmit={(event) => void handleSubmit(event)}
 				className={`app-dialog-panel w-full max-w-xl overflow-hidden rounded-2xl border shadow-[0_24px_80px_rgba(0,0,0,0.5)] ${
 					isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"
@@ -156,7 +166,9 @@ export function ChangeClientOwnerDialog({ isDark, client, onClose }: ChangeClien
 								onChange={(event) => {
 									setOwnerId(event.target.value);
 									setFormError("");
+									clearFieldError("ownerId");
 								}}
+								aria-invalid={Boolean(fieldErrors.ownerId)}
 								disabled={ownersLoading || isSaving}
 								className={`${inputClass} appearance-none pr-9 disabled:opacity-60`}
 							>
@@ -178,6 +190,7 @@ export function ChangeClientOwnerDialog({ isDark, client, onClose }: ChangeClien
 								⌄
 							</span>
 						</span>
+						<FieldError message={fieldErrors.ownerId} isDark={isDark} />
 					</label>
 				</div>
 

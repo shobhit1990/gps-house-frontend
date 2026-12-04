@@ -14,12 +14,17 @@ import {
 import { masterOptionValue, resolveMasterSelect } from "@/lib/masterRef";
 import {
 	digitsOnly,
+	domainErrorMessage,
 	emailErrorMessage,
+	isValidDomain,
 	isValidEmail,
 	isValidPhone,
+	normalizeDomain,
 	PHONE_MAX_LENGTH,
 	phoneErrorMessage,
 } from "@/lib/formValidation";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 
 type ClientFormValues = {
 	owner_name: string;
@@ -48,6 +53,25 @@ type AddClientFormProps = {
 const fallbackTimezones = ["(GMT+5:30) Asia/Calcutta", "(GMT+0:00) UTC", "(GMT-5:00) America/New_York"];
 const fallbackLanguages = ["English", "Hindi"];
 const usernamePattern = /^[A-Za-z0-9_.*@-]+$/;
+
+/** Form field key -> backend field name(s), so API errors land under the right input. */
+const clientFieldAliases = {
+	owner_name: ["ownerName", "owner"],
+	userName: ["username", "user_name"],
+	password: [],
+	confirmPassword: ["confirm_password"],
+	companyName: ["company_name", "company"],
+	name: [],
+	email: [],
+	phone: ["mobile"],
+	address: [],
+	language: [],
+	domain: [],
+	maxVehicleCount: ["vehicle_count", "vehicleCount", "max_vehicle_count", "maxVehicleCount"],
+	timezone: [],
+	imageName: ["image"],
+} as const;
+type ClientFieldKey = keyof typeof clientFieldAliases;
 
 const emptyValues: ClientFormValues = {
 	owner_name: "",
@@ -78,7 +102,7 @@ const valuesFromClient = (client: Client): ClientFormValues => ({
 	address: client.address ?? "",
 	language: client.languageName || client.language || "",
 	domain: client.domain ?? "",
-	maxVehicleCount: client.maxVehicleCount != null ? String(client.maxVehicleCount) : "",
+	maxVehicleCount: client.vehicle_count != null ? String(client.vehicle_count) : client.vehicleCount != null ? String(client.vehicleCount) : "",
 	timezone: client.timezoneName || client.timezone || "",
 	active: client.active ?? true,
 });
@@ -94,19 +118,14 @@ const buildClientPayload = (values: ClientFormValues, image: string): CreateClie
 	phone: String(values.phone ?? "").trim() || undefined,
 	address: values.address.trim() || undefined,
 	language: values.language,
-	domain: values.domain.trim() || undefined,
-	maxVehicleCount: values.maxVehicleCount.trim() ? Number(values.maxVehicleCount) : undefined,
+	domain: normalizeDomain(values.domain) || undefined,
+	vehicle_count: values.maxVehicleCount.trim() === "" ? null : Number(values.maxVehicleCount),
 	timezone: values.timezone,
 	image: image || undefined,
 	active: values.active,
 	status: values.active ? Status.ACTIVE : Status.INACTIVE,
 	userType: UserType.USER,
 });
-
-const apiErrorMessage = (error: unknown, fallback: string) => {
-	const data = (error as { data?: { message?: string } })?.data;
-	return data?.message || fallback;
-};
 
 function cropToSquare(source: string) {
 	return new Promise<string>((resolve, reject) => {
@@ -161,6 +180,8 @@ export function AddClientForm({ client, onClose }: AddClientFormProps) {
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const [values, setValues] = useState<ClientFormValues>(() => (client ? valuesFromClient(client) : emptyValues));
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldErrors, setFieldError, clearFieldErrors, applyApiError } =
+		useFieldErrors<ClientFieldKey>(clientFieldAliases);
 	const [createClient, { isLoading: isCreating }] = useCreateClientMutation();
 	const [updateClient, { isLoading: isUpdating }] = useUpdateClientMutation();
 	const isSaving = isCreating || isUpdating;
@@ -229,12 +250,21 @@ export function AddClientForm({ client, onClose }: AddClientFormProps) {
 	const update = (name: keyof ClientFormValues, value: string | boolean) => {
 		setValues((current) => ({ ...current, [name]: value }));
 		setFormError("");
+		// The password pair is validated together, so editing either clears both messages.
+		const touched: ClientFieldKey[] =
+			name === "password" || name === "confirmPassword"
+				? ["password", "confirmPassword"]
+				: name === "active"
+					? []
+					: [name];
+		setFieldErrors((current) => (touched.some((key) => current[key]) ? Object.fromEntries(Object.entries(current).filter(([key]) => !touched.includes(key as ClientFieldKey))) : current));
 	};
 
 	const resetForm = () => {
 		setValues(client ? valuesFromClient(client) : emptyValues);
 		setImagePreview(client?.image ?? "");
 		setFormError("");
+		clearFieldErrors();
 		setShowPassword(false);
 		setShowConfirmPassword(false);
 		if (fileInputRef.current) fileInputRef.current.value = "";
@@ -243,7 +273,7 @@ export function AddClientForm({ client, onClose }: AddClientFormProps) {
 	const onFileChange = (file: File | undefined) => {
 		if (!file) return;
 		if (!file.type.startsWith("image/")) {
-			setFormError("Client image must be an image file.");
+			setFieldError("imageName", "Client image must be an image file.");
 			return;
 		}
 		const reader = new FileReader();
@@ -274,30 +304,21 @@ export function AddClientForm({ client, onClose }: AddClientFormProps) {
 
 	const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		if (!values.owner_name) {
-			setFormError("Owner Name is required.");
+		const errors: Partial<Record<ClientFieldKey, string>> = {};
+		if (!values.owner_name) errors.owner_name = "Owner Name is required.";
+		if (!usernamePattern.test(values.userName.trim())) errors.userName = "Username can only contain A-z, 0-9, _, -, *, and @.";
+		if (!isEdit && !values.password) errors.password = "Password is required.";
+		if (values.password !== values.confirmPassword) errors.confirmPassword = "Password and Confirm Password must match.";
+		if (!isValidEmail(values.email)) errors.email = emailErrorMessage;
+		if (!isValidPhone(String(values.phone ?? ""))) errors.phone = phoneErrorMessage;
+		if (values.domain.trim() && !isValidDomain(values.domain)) errors.domain = domainErrorMessage;
+		if (Object.keys(errors).length > 0) {
+			setFormError("");
+			setFieldErrors(errors);
 			return;
 		}
-		if (!usernamePattern.test(values.userName.trim())) {
-			setFormError("Username can only contain A-z, 0-9, _, -, *, and @.");
-			return;
-		}
-		if (!isEdit && !values.password) {
-			setFormError("Password is required.");
-			return;
-		}
-		if (values.password !== values.confirmPassword) {
-			setFormError("Password and Confirm Password must match.");
-			return;
-		}
-		if (!isValidEmail(values.email)) {
-			setFormError(emailErrorMessage);
-			return;
-		}
-		if (!isValidPhone(String(values.phone ?? ""))) {
-			setFormError(phoneErrorMessage);
-			return;
-		}
+		setFormError("");
+		clearFieldErrors();
 
 		const body = buildClientPayload(values, imagePreview);
 		try {
@@ -313,17 +334,18 @@ export function AddClientForm({ client, onClose }: AddClientFormProps) {
 			onClose();
 		} catch (error) {
 			console.error("Failed to save client.", error);
-			setFormError(apiErrorMessage(error, "Could not save the client. Please try again."));
+			setFormError(applyApiError(error, "Could not save the client. Please try again."));
 		}
 	};
 
-	const field = (label: string, control: ReactNode, hint?: string, required?: boolean, optional?: boolean) => (
+	const field = (label: string, control: ReactNode, hint?: string, required?: boolean, optional?: boolean, errorKey?: ClientFieldKey) => (
 		<label className={labelClass}>
 			<span className="mb-1.5 flex items-center gap-1">
 				{label}
 				{required ? <span className="text-rose-400">*</span> : optional ? <span className="font-normal text-slate-500">(Optional)</span> : null}
 			</span>
 			{control}
+			{errorKey && <FieldError message={fieldErrors[errorKey]} isDark={isDark} />}
 			{hint && <span className="mt-1 block text-[11px] font-normal text-slate-500">{hint}</span>}
 		</label>
 	);
@@ -378,12 +400,16 @@ export function AddClientForm({ client, onClose }: AddClientFormProps) {
 							</select>,
 							undefined,
 							true,
+							false,
+							"owner_name",
 						)}
 						{field(
 							"Username",
 							<input required value={values.userName} placeholder="Username" pattern="[A-Za-z0-9_.*@\-]+" onChange={(event) => update("userName", event.target.value)} className={inputClass} />,
 							"Only contains [ A-z, 0-9, _, -, *, @ ]",
 							true,
+							false,
+							"userName",
 						)}
 						{field(
 							"Password",
@@ -395,6 +421,8 @@ export function AddClientForm({ client, onClose }: AddClientFormProps) {
 							</span>,
 							undefined,
 							!isEdit,
+							false,
+							"password",
 						)}
 						{field(
 							"Confirm Password",
@@ -406,10 +434,12 @@ export function AddClientForm({ client, onClose }: AddClientFormProps) {
 							</span>,
 							undefined,
 							!isEdit,
+							false,
+							"confirmPassword",
 						)}
-						{field("Company Name", <input required value={values.companyName} placeholder="Company Name" onChange={(event) => update("companyName", event.target.value)} className={inputClass} />, undefined, true)}
-						{field("Name", <input value={values.name} placeholder="Name" onChange={(event) => update("name", event.target.value)} className={inputClass} />, undefined, false, true)}
-						{field("Email", <input type="email" value={values.email} placeholder="Email" onChange={(event) => update("email", event.target.value.trim())} className={inputClass} />, undefined, false, true)}
+						{field("Company Name", <input required value={values.companyName} placeholder="Company Name" onChange={(event) => update("companyName", event.target.value)} className={inputClass} />, undefined, true, false, "companyName")}
+						{field("Name", <input value={values.name} placeholder="Name" onChange={(event) => update("name", event.target.value)} className={inputClass} />, undefined, false, true, "name")}
+						{field("Email", <input type="email" value={values.email} placeholder="Email" onChange={(event) => update("email", event.target.value.trim())} className={inputClass} />, undefined, false, true, "email")}
 						{field(
 							"Phone",
 							<input
@@ -426,8 +456,9 @@ export function AddClientForm({ client, onClose }: AddClientFormProps) {
 							"Must be exactly 10 digits",
 							false,
 							true,
+							"phone",
 						)}
-						{field("Address", <input value={values.address} placeholder="Address" onChange={(event) => update("address", event.target.value)} className={inputClass} />, undefined, false, true)}
+						{field("Address", <input value={values.address} placeholder="Address" onChange={(event) => update("address", event.target.value)} className={inputClass} />, undefined, false, true, "address")}
 						{field(
 							"Language",
 							<select
@@ -445,9 +476,11 @@ export function AddClientForm({ client, onClose }: AddClientFormProps) {
 							</select>,
 							undefined,
 							true,
+							false,
+							"language",
 						)}
-						{field("Domain", <input value={values.domain} placeholder="Domain" onChange={(event) => update("domain", event.target.value)} className={inputClass} />, undefined, false, true)}
-						{field("Max Vehicle Count", <input type="text" inputMode="numeric" value={values.maxVehicleCount} placeholder="Max Vehicle Count" onChange={(event) => update("maxVehicleCount", digitsOnly(event.target.value))} className={inputClass} />)}
+						{field("Domain", <input value={values.domain} placeholder="example.com" autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(event) => update("domain", event.target.value)} onBlur={(event) => update("domain", normalizeDomain(event.target.value))} className={inputClass} />, "e.g. example.com (without https:// or www.)", false, true, "domain")}
+						{field("Max Vehicle Count", <input type="text" inputMode="numeric" value={values.maxVehicleCount} placeholder="Max Vehicle Count" onChange={(event) => update("maxVehicleCount", digitsOnly(event.target.value))} className={inputClass} />, undefined, false, false, "maxVehicleCount")}
 						{field(
 							"Timezone",
 							<select
@@ -465,6 +498,8 @@ export function AddClientForm({ client, onClose }: AddClientFormProps) {
 							</select>,
 							undefined,
 							true,
+							false,
+							"timezone",
 						)}
 						<label className={labelClass}>
 							<span className="mb-1.5 flex items-center gap-1">
@@ -486,6 +521,7 @@ export function AddClientForm({ client, onClose }: AddClientFormProps) {
 									Delete
 								</button>
 							</span>
+							<FieldError message={fieldErrors.imageName} isDark={isDark} />
 							{imagePreview && <img src={imagePreview} alt="Client preview" className="mt-2 h-16 w-16 rounded-lg object-cover" />}
 						</label>
 					</div>
