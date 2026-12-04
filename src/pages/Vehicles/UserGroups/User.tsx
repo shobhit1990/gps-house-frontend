@@ -26,6 +26,8 @@ import { UserType, userTypeLabel } from "@/enums/UserType";
 import type { User as UserEntity } from "@/interfaces/User";
 import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import { useGetGroupsQuery } from "@/store/services/api/Group";
 import { useGetTimezonesQuery } from "@/store/services/api/Master";
 import { useDeleteUserMutation, useGetUsersQuery, useUpdateUserMutation } from "@/store/services/api/User";
@@ -112,6 +114,10 @@ export default function User() {
 	const [pendingStatusUser, setPendingStatusUser] = useState<UserRecord | null>(null);
 	const [selectedStatus, setSelectedStatus] = useState<Status>(Status.ACTIVE);
 	const [statusReason, setStatusReason] = useState("");
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors<"status" | "reason">([
+		"status",
+		"reason",
+	]);
 	const rows = useMemo(() => {
 		const groupNames = new Map<string, string>();
 		for (const group of groups) {
@@ -191,25 +197,28 @@ export default function User() {
 		setPendingStatusUser(row);
 		setSelectedStatus(row.active ? Status.INACTIVE : Status.ACTIVE);
 		setStatusReason("");
+		clearFieldErrors();
 	};
 
 	const closeStatusDialog = () => {
 		if (isUpdatingStatus) return;
 		setPendingStatusUser(null);
 		setStatusReason("");
+		clearFieldErrors();
 	};
 
 	const confirmStatusChange = async () => {
 		if (!pendingStatusUser) return;
 		const currentStatus = pendingStatusUser.active ? Status.ACTIVE : Status.INACTIVE;
 		if (selectedStatus === currentStatus) {
-			toast.error("Select a different status to change.");
+			setFieldError("status", "Select a different status to change.");
 			return;
 		}
 		if (selectedStatus === Status.INACTIVE && !statusReason.trim()) {
-			toast.error("Please enter a reason when setting Inactive.");
+			setFieldError("reason", "Please enter a reason when setting Inactive.");
 			return;
 		}
+		clearFieldErrors();
 		const userType =
 			Object.values(UserType).find((type) => type === pendingStatusUser.rawUserType) ?? UserType.USER;
 		try {
@@ -226,7 +235,8 @@ export default function User() {
 			void refetch();
 		} catch (error) {
 			console.error("Failed to update user status.", error);
-			toast.error(apiErrorMessage(error, "Could not update the user status."));
+			const general = applyApiError(error, "Could not update the user status.");
+			if (general) toast.error(general);
 		}
 	};
 
@@ -661,12 +671,17 @@ export default function User() {
 							</span>
 							<select
 								value={selectedStatus}
-								onChange={(event) => setSelectedStatus(event.target.value as Status)}
+								onChange={(event) => {
+									setSelectedStatus(event.target.value as Status);
+									clearFieldError("status");
+								}}
+								aria-invalid={Boolean(fieldErrors.status)}
 								className={inputClass(isDark)}
 							>
 								<option value={Status.ACTIVE}>Active</option>
 								<option value={Status.INACTIVE}>Inactive</option>
 							</select>
+							<FieldError message={fieldErrors.status} isDark={isDark} />
 						</label>
 						{selectedStatus === Status.INACTIVE ? (
 							<label className="mt-4 block">
@@ -675,11 +690,16 @@ export default function User() {
 								</span>
 								<textarea
 									value={statusReason}
-									onChange={(event) => setStatusReason(event.target.value)}
+									onChange={(event) => {
+										setStatusReason(event.target.value);
+										clearFieldError("reason");
+									}}
 									rows={3}
 									placeholder={`Why is this user being set ${statusLabel(selectedStatus).toLowerCase()}?`}
+									aria-invalid={Boolean(fieldErrors.reason)}
 									className={`${inputClass(isDark)} h-auto resize-none py-2`}
 								/>
+								<FieldError message={fieldErrors.reason} isDark={isDark} />
 							</label>
 						) : null}
 						<div className="mt-5 flex justify-end gap-2">

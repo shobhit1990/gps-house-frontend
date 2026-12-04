@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { Loader2, X } from "lucide-react";
 import type { ExpenseType } from "@/interfaces/ExpenseType";
 import { useCreateExpenseTypeMutation, useUpdateExpenseTypeMutation } from "@/store/services/api/ExpenseType";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 
 type AddExpenseTypeDialogProps = {
 	isDark: boolean;
@@ -15,6 +16,9 @@ export function AddExpenseTypeDialog({ isDark, expenseType, onClose }: AddExpens
 	const isEdit = Boolean(expenseType);
 	const [name, setName] = useState(expenseType?.expenseName ?? "");
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors({
+		name: ["expense_name", "expenseName"],
+	});
 	const [createExpenseType, { isLoading: isCreating }] = useCreateExpenseTypeMutation();
 	const [updateExpenseType, { isLoading: isUpdating }] = useUpdateExpenseTypeMutation();
 	const isSaving = isCreating || isUpdating;
@@ -22,7 +26,8 @@ export function AddExpenseTypeDialog({ isDark, expenseType, onClose }: AddExpens
 	useEffect(() => {
 		setName(expenseType?.expenseName ?? "");
 		setFormError("");
-	}, [expenseType]);
+		clearFieldErrors();
+	}, [expenseType, clearFieldErrors]);
 
 	const inputClass = `h-[37px] w-full rounded-lg border px-3 text-[12px] outline-none transition focus:ring-2 ${
 		isDark
@@ -34,10 +39,12 @@ export function AddExpenseTypeDialog({ isDark, expenseType, onClose }: AddExpens
 		event.preventDefault();
 		const trimmed = name.trim();
 		if (!trimmed) {
-			setFormError("Expense name is required.");
+			setFieldError("name", "Expense name is required.");
 			return;
 		}
 
+		setFormError("");
+		clearFieldErrors();
 		try {
 			if (expenseType) {
 				await updateExpenseType({ externalId: expenseType.externalId, expenseName: trimmed }).unwrap();
@@ -49,7 +56,7 @@ export function AddExpenseTypeDialog({ isDark, expenseType, onClose }: AddExpens
 			onClose();
 		} catch (error) {
 			console.error("Failed to save expense type.", error);
-			setFormError(apiErrorMessage(error, "Could not save expense type. Please try again."));
+			setFormError(applyApiError(error, "Could not save expense type. Please try again."));
 		}
 	};
 
@@ -89,11 +96,13 @@ export function AddExpenseTypeDialog({ isDark, expenseType, onClose }: AddExpens
 							onChange={(event) => {
 								setName(event.target.value);
 								setFormError("");
+								clearFieldError("name");
 							}}
 							placeholder="Enter expense name"
-							aria-invalid={Boolean(formError)}
+							aria-invalid={Boolean(fieldErrors.name)}
 							className={inputClass}
 						/>
+						<FieldError message={fieldErrors.name} isDark={isDark} />
 					</label>
 					{formError && <p role="alert" className={`mt-2 text-[11px] ${isDark ? "text-rose-300" : "text-rose-600"}`}>{formError}</p>}
 				</div>

@@ -30,12 +30,41 @@ import { Shapes } from "@/enums/Shapes";
 import { toTransitTimeKey, toTransitTimeNumber, transitTimeOptions } from "@/enums/TransitTime";
 import type { CreateGeofenceRequest, Geofence } from "@/interfaces/Geofence";
 import { useGetGeofTypeMasterQuery } from "@/store/services/api/Master";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors, type ApplyApiError } from "@/hooks/useFieldErrors";
+
+type GeofenceFieldKey =
+	| "name"
+	| "type"
+	| "assignType"
+	| "transitTime"
+	| "shapes"
+	| "geoType"
+	| "latitude"
+	| "longitude"
+	| "radius"
+	| "geofenceCode"
+	| "reason";
+
+const geofenceFieldKeys: readonly GeofenceFieldKey[] = [
+	"name",
+	"type",
+	"assignType",
+	"transitTime",
+	"shapes",
+	"geoType",
+	"latitude",
+	"longitude",
+	"radius",
+	"geofenceCode",
+	"reason",
+];
 
 export type GeofenceFormValues = CreateGeofenceRequest;
 
 type AddGeofenceProps = {
 	onClose: () => void;
-	onSubmit: (values: GeofenceFormValues) => void | Promise<void>;
+	onSubmit: (values: GeofenceFormValues, applyApiError?: ApplyApiError) => void | Promise<void>;
 	initialValues?: Geofence;
 	isSaving?: boolean;
 };
@@ -114,7 +143,7 @@ export function AddGeofence({
 	const [reason, setReason] = useState(initialValues?.reason ?? "");
 	const [mapMode, setMapMode] = useState<"map" | "satellite">("map");
 	const [expanded, setExpanded] = useState(false);
-	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors<GeofenceFieldKey>(geofenceFieldKeys);
 	const [drawTool, setDrawTool] = useState<DrawTool>("pan");
 	const [drawnShape, setDrawnShape] = useState<DrawnShape | null>(() => {
 		const fromInitial = shapeFromInitial(initialValues);
@@ -160,13 +189,13 @@ export function AddGeofence({
 	}`;
 	const labelClass = `block min-w-0 text-[12px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`;
 
-	const clearError = () => setFormError("");
+	const clearError = (...keys: GeofenceFieldKey[]) => keys.forEach((key) => clearFieldError(key));
 
 	const applyCoordinates = (nextLat: number, nextLng: number) => {
 		setLatitude(nextLat.toFixed(6));
 		setLongitude(nextLng.toFixed(6));
 		setFollowMarker(true);
-		clearError();
+		clearError("latitude", "longitude");
 	};
 
 	const syncCircleAt = (nextLat: number, nextLng: number, radiusText: string) => {
@@ -190,6 +219,7 @@ export function AddGeofence({
 
 	const handleShapeChange = (next: DrawnShape | null) => {
 		setDrawnShape(next);
+		if (next) clearError("shapes");
 		const coords = coordsFromShape(next);
 		if (coords.center) applyCoordinates(coords.center[0], coords.center[1]);
 		if (next) {
@@ -202,7 +232,7 @@ export function AddGeofence({
 	/** Selecting a shape autofills radius (default 500m) and applies a circle at the current pin. */
 	const selectShape = (kind: Shapes) => {
 		setShapeKind(kind);
-		clearError();
+		clearError("shapes", "radius");
 		const meters = resolveRadiusMeters(radius);
 		setRadius(String(meters));
 
@@ -226,7 +256,7 @@ export function AddGeofence({
 
 	const applyRadius = (value: string) => {
 		setRadius(value);
-		clearError();
+		clearError("radius", "shapes");
 		const meters = Number(value);
 		if (!Number.isFinite(meters) || meters <= 0) return;
 		// Keep the currently selected shape; only resize it with the radius.
@@ -245,14 +275,14 @@ export function AddGeofence({
 		setRadius(String(DEFAULT_RADIUS_M));
 		setShapeKind(Shapes.CIRCLE);
 		stopDrawing();
-		clearError();
+		clearError("shapes", "radius");
 	};
 
 	const updateCoordField = (axis: "lat" | "lng", value: string) => {
 		if (axis === "lat") setLatitude(value);
 		else setLongitude(value);
 		setFollowMarker(true);
-		clearError();
+		clearError(axis === "lat" ? "latitude" : "longitude");
 
 		const nextLat = axis === "lat" ? parseCoord(value, DEFAULT_CENTER.lat) : parseCoord(latitude, DEFAULT_CENTER.lat);
 		const nextLng = axis === "lng" ? parseCoord(value, DEFAULT_CENTER.lng) : parseCoord(longitude, DEFAULT_CENTER.lng);
@@ -265,26 +295,26 @@ export function AddGeofence({
 		const centerLat = shapeCoords.center?.[0] ?? Number(latitude);
 		const centerLng = shapeCoords.center?.[1] ?? Number(longitude);
 
-		if (
-			!name.trim() ||
-			!type.trim() ||
-			!assignType.trim() ||
-			!geoType.trim() ||
-			!transitDays ||
-			!Number.isFinite(centerLat) ||
-			!Number.isFinite(centerLng)
-		) {
-			setFormError("Complete all required fields before saving.");
+		const errors: Partial<Record<GeofenceFieldKey, string>> = {};
+		if (!name.trim()) errors.name = "Name is required.";
+		if (!type.trim()) errors.type = "Geofence type is required.";
+		if (!assignType.trim()) errors.assignType = "Assign type is required.";
+		if (!geoType.trim()) errors.geoType = "Geo type is required.";
+		if (!transitDays) errors.transitTime = "Transit time is required.";
+		if (!Number.isFinite(centerLat)) errors.latitude = "Latitude is required.";
+		if (!Number.isFinite(centerLng)) errors.longitude = "Longitude is required.";
+		if (Object.keys(errors).length === 0) {
+			if (!drawnShape) {
+				errors.shapes = "Draw a shape or enter a radius before saving.";
+			} else if (drawnShape.kind === "circle" && shapeCoords.radius <= 0) {
+				errors.radius = "Enter a valid radius for the circle.";
+			}
+		}
+		if (Object.keys(errors).length > 0 || !drawnShape) {
+			setFieldErrors(errors);
 			return;
 		}
-		if (!drawnShape) {
-			setFormError("Draw a shape or enter a radius before saving.");
-			return;
-		}
-		if (drawnShape.kind === "circle" && shapeCoords.radius <= 0) {
-			setFormError("Enter a valid radius for the circle.");
-			return;
-		}
+		clearFieldErrors();
 
 		await onSubmit({
 			name: name.trim(),
@@ -299,11 +329,15 @@ export function AddGeofence({
 			...(geofenceCode.trim() ? { geofenceCode: geofenceCode.trim() } : {}),
 			...(status ? { status } : {}),
 			...(reason.trim() ? { reason: reason.trim() } : {}),
-		});
+		}, applyApiError);
 	};
 
-	const field = (label: ReactNode, control: ReactNode, className = "") => (
-		<label className={`${labelClass} ${className}`}>{label}{control}</label>
+	const field = (label: ReactNode, control: ReactNode, className = "", errorKey?: GeofenceFieldKey) => (
+		<label className={`${labelClass} ${className}`}>
+			{label}
+			{control}
+			{errorKey ? <FieldError message={fieldErrors[errorKey]} isDark={isDark} /> : null}
+		</label>
 	);
 
 	const requiredLabel = (text: string) => (
@@ -358,15 +392,6 @@ export function AddGeofence({
 				</header>
 
 				<div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
-					{formError ? (
-						<p
-							role="alert"
-							className={`mb-4 rounded-lg border px-3 py-2 text-[12px] ${isDark ? "border-rose-400/20 bg-rose-400/[0.08] text-rose-200" : "border-rose-200 bg-rose-50 text-rose-700"}`}
-						>
-							{formError}
-						</p>
-					) : null}
-
 					<div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
 						{/* Map */}
 						<div>
@@ -464,7 +489,9 @@ export function AddGeofence({
 						<div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2 lg:content-start">
 							{field(
 								requiredLabel("Name"),
-								<input required value={name} onChange={(event) => { setName(event.target.value); clearError(); }} className={inputClass} />,
+								<input required value={name} onChange={(event) => { setName(event.target.value); clearError("name"); }} aria-invalid={Boolean(fieldErrors.name)} className={inputClass} />,
+								"",
+								"name",
 							)}
 
 							{field(
@@ -474,7 +501,8 @@ export function AddGeofence({
 										required
 										value={type}
 										disabled={geoTypesLoading || geoTypesError || geoTypes.length === 0}
-										onChange={(event) => { setType(event.target.value); clearError(); }}
+										onChange={(event) => { setType(event.target.value); clearError("type"); }}
+										aria-invalid={Boolean(fieldErrors.type)}
 										className={`${inputClass} appearance-none pr-8 disabled:cursor-not-allowed disabled:opacity-60`}
 									>
 										<option value="">{geoTypePlaceholder}</option>
@@ -484,6 +512,8 @@ export function AddGeofence({
 									</select>
 									<ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 								</span>,
+								"",
+								"type",
 							)}
 
 							{field(
@@ -492,7 +522,8 @@ export function AddGeofence({
 									<select
 										required
 										value={assignType}
-										onChange={(event) => setAssignType(event.target.value as GeofAssignType)}
+										onChange={(event) => { setAssignType(event.target.value as GeofAssignType); clearError("assignType"); }}
+										aria-invalid={Boolean(fieldErrors.assignType)}
 										className={`${inputClass} appearance-none pr-8`}
 									>
 										{assignTypeOptions.map((option) => (
@@ -501,6 +532,8 @@ export function AddGeofence({
 									</select>
 									<ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 								</span>,
+								"",
+								"assignType",
 							)}
 
 							{field(
@@ -510,6 +543,7 @@ export function AddGeofence({
 										required
 										value={shapeKind}
 										onChange={(event) => selectShape(event.target.value as Shapes)}
+										aria-invalid={Boolean(fieldErrors.shapes)}
 										className={`${inputClass} appearance-none pr-8`}
 									>
 										{shapeOptions.map((option) => (
@@ -518,23 +552,29 @@ export function AddGeofence({
 									</select>
 									<ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 								</span>,
+								"",
+								"shapes",
 							)}
 
 							{field(
 								requiredLabel("Geo Type"),
 								<span className="relative block">
-									<select required value={geoType} onChange={(event) => setGeoType(event.target.value)} className={`${inputClass} appearance-none pr-8`}>
+									<select required value={geoType} onChange={(event) => { setGeoType(event.target.value); clearError("geoType"); }} aria-invalid={Boolean(fieldErrors.geoType)} className={`${inputClass} appearance-none pr-8`}>
 										{geoTypeOptions.map((option) => (
 											<option key={option} value={option}>{option}</option>
 										))}
 									</select>
 									<ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 								</span>,
+								"",
+								"geoType",
 							)}
 
 							{field(
 								optionalLabel("Geofence Code", "Optional"),
-								<input value={geofenceCode} onChange={(event) => { setGeofenceCode(event.target.value); clearError(); }} className={inputClass} />,
+								<input value={geofenceCode} onChange={(event) => { setGeofenceCode(event.target.value); clearError("geofenceCode"); }} aria-invalid={Boolean(fieldErrors.geofenceCode)} className={inputClass} />,
+								"",
+								"geofenceCode",
 							)}
 
 							{field(
@@ -543,7 +583,8 @@ export function AddGeofence({
 									<select
 										required
 										value={transitTime}
-										onChange={(event) => { setTransitTime(toTransitTimeKey(event.target.value)); clearError(); }}
+										onChange={(event) => { setTransitTime(toTransitTimeKey(event.target.value)); clearError("transitTime"); }}
+										aria-invalid={Boolean(fieldErrors.transitTime)}
 										className={`${inputClass} appearance-none pr-8`}
 									>
 										{transitTimeOptions.map((option) => (
@@ -552,6 +593,8 @@ export function AddGeofence({
 									</select>
 									<ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 								</span>,
+								"",
+								"transitTime",
 							)}
 
 							{field(
@@ -563,8 +606,11 @@ export function AddGeofence({
 									value={radius}
 									onChange={(event) => applyRadius(event.target.value)}
 									placeholder="e.g. 500"
+									aria-invalid={Boolean(fieldErrors.radius)}
 									className={inputClass}
 								/>,
+								"",
+								"radius",
 							)}
 
 							{field(
@@ -575,8 +621,11 @@ export function AddGeofence({
 									step="any"
 									value={latitude}
 									onChange={(event) => updateCoordField("lat", event.target.value)}
+									aria-invalid={Boolean(fieldErrors.latitude)}
 									className={inputClass}
 								/>,
+								"",
+								"latitude",
 							)}
 
 							{field(
@@ -587,8 +636,11 @@ export function AddGeofence({
 									step="any"
 									value={longitude}
 									onChange={(event) => updateCoordField("lng", event.target.value)}
+									aria-invalid={Boolean(fieldErrors.longitude)}
 									className={inputClass}
 								/>,
+								"",
+								"longitude",
 							)}
 
 							{field(
@@ -597,10 +649,12 @@ export function AddGeofence({
 									required
 									value={reason}
 									rows={3}
-									onChange={(event) => { setReason(event.target.value); clearError(); }}
+									onChange={(event) => { setReason(event.target.value); clearError("reason"); }}
+									aria-invalid={Boolean(fieldErrors.reason)}
 									className={`${inputClass} h-auto py-2`}
 								/>,
 								"sm:col-span-2",
+								"reason",
 							)}
 						</div>
 					</div>

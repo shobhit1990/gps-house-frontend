@@ -7,11 +7,14 @@ import { OwnedBy, ownedByLabels } from "@/enums/OwnedBy";
 import { VehicleBodyType } from "@/enums/VehicleBodyType";
 import { useGetClientMasterQuery, useGetDeviceMasterQuery, useGetTransporterMasterQuery } from "@/store/services/api/Master";
 import { digitsOnly } from "@/lib/formValidation";
+import { FieldError } from "@/components/common/FieldError";
 
 type AddVehicleProps = {
 	isDark: boolean;
 	values: Record<string, string>;
 	onChange: (name: string, value: string) => void;
+	/** Inline error text per field name, shown directly under each input. */
+	fieldErrors?: Partial<Record<string, string>>;
 };
 
 const ownedByOptions = Object.values(OwnedBy).map((value) => ({
@@ -49,8 +52,13 @@ const resolveSelectValue = (options: MasterOption[], selectedId: string): string
 	return match?.id ?? selectedId;
 };
 
-export function AddVehicle({ isDark, values, onChange }: AddVehicleProps) {
+export function AddVehicle({ isDark, values, onChange, fieldErrors = {} }: AddVehicleProps) {
 	const [detailOpen, setDetailOpen] = useState(false);
+	// A backend error on one of the collapsed detail fields must not stay hidden.
+	const detailHasError = Object.keys(vehicleDetailDefaults).some((name) => Boolean(fieldErrors[name]));
+	useEffect(() => {
+		if (detailHasError) setDetailOpen(true);
+	}, [detailHasError]);
 	const { data: clients = [] } = useGetClientMasterQuery();
 	const {
 		data: devices = [],
@@ -140,6 +148,7 @@ export function AddVehicle({ isDark, values, onChange }: AddVehicleProps) {
 								(field.name === "vehicleTransporter" && transportersLoading)
 							}
 							onChange={(event) => onChange(field.name, event.target.value)}
+							aria-invalid={Boolean(fieldErrors[field.name])}
 							className={`${inputClass} appearance-none pr-9`}
 						>
 							{field.name === "vehicleTransporter" ? (
@@ -170,9 +179,11 @@ export function AddVehicle({ isDark, values, onChange }: AddVehicleProps) {
 						required={field.required}
 						placeholder={field.placeholder}
 						onChange={(event) => onChange(field.name, event.target.value)}
+						aria-invalid={Boolean(fieldErrors[field.name])}
 						className={inputClass}
 					/>
 				)}
+				<FieldError message={fieldErrors[field.name]} isDark={isDark} />
 				{field.name === "vehicleDevice" && devicesError && (
 					<span role="alert" className="mt-1 block text-[11px] text-rose-500">
 						Could not load devices.
@@ -189,10 +200,11 @@ export function AddVehicle({ isDark, values, onChange }: AddVehicleProps) {
 
 	const detailValue = (name: keyof typeof vehicleDetailDefaults) => values[name] ?? vehicleDetailDefaults[name];
 
-	const detailField = (label: string, control: ReactNode) => (
+	const detailField = (label: string, control: ReactNode, name: keyof typeof vehicleDetailDefaults) => (
 		<label className="block min-w-0">
 			<span className={`mb-1.5 block text-[12px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>{label}</span>
 			{control}
+			<FieldError message={fieldErrors[name]} isDark={isDark} />
 		</label>
 	);
 
@@ -205,6 +217,7 @@ export function AddVehicle({ isDark, values, onChange }: AddVehicleProps) {
 			<select
 				value={detailValue(name)}
 				onChange={(event) => onChange(name, event.target.value)}
+				aria-invalid={Boolean(fieldErrors[name])}
 				className={`${inputClass} appearance-none pr-9`}
 			>
 				<option value="">{placeholder}</option>
@@ -252,52 +265,58 @@ export function AddVehicle({ isDark, values, onChange }: AddVehicleProps) {
 								value={detailValue("ownerName")}
 								placeholder="Owner Name"
 								onChange={(event) => onChange("ownerName", event.target.value)}
+								aria-invalid={Boolean(fieldErrors.ownerName)}
 								className={inputClass}
 							/>
-						))}
-						{detailField("Owned By", detailSelect("ownedBy", "Select", ownedByOptions))}
+						), "ownerName")}
+						{detailField("Owned By", detailSelect("ownedBy", "Select", ownedByOptions), "ownedBy")}
 						{detailField("Vehicle Brand", (
 							<input
 								value={detailValue("vehicleBrand")}
 								placeholder="Vehicle Brand"
 								onChange={(event) => onChange("vehicleBrand", event.target.value)}
+								aria-invalid={Boolean(fieldErrors.vehicleBrand)}
 								className={inputClass}
 							/>
-						))}
+						), "vehicleBrand")}
 						{detailField("Vehicle Model", (
 							<input
 								value={detailValue("vehicleModel")}
 								placeholder="Vehicle Model"
 								onChange={(event) => onChange("vehicleModel", event.target.value)}
+								aria-invalid={Boolean(fieldErrors.vehicleModel)}
 								className={inputClass}
 							/>
-						))}
-						{detailField("Vehicle Body", detailSelect("vehicleBody", "Select", bodyOptions))}
+						), "vehicleModel")}
+						{detailField("Vehicle Body", detailSelect("vehicleBody", "Select", bodyOptions), "vehicleBody")}
 						{detailField("Capacity", (
 							<input
 								type="text"
 								inputMode="numeric"
 								value={detailValue("capacity")}
 								onChange={(event) => onChange("capacity", digitsOnly(event.target.value))}
+								aria-invalid={Boolean(fieldErrors.capacity)}
 								className={inputClass}
 							/>
-						))}
+						), "capacity")}
 						{detailField("Manufacture Date", (
 							<input
 								type="date"
 								value={detailValue("manufactureDate")}
 								onChange={(event) => onChange("manufactureDate", event.target.value)}
+								aria-invalid={Boolean(fieldErrors.manufactureDate)}
 								className={inputClass}
 							/>
-						))}
+						), "manufactureDate")}
 						{detailField("Purchase Date", (
 							<input
 								type="date"
 								value={detailValue("purchaseDate")}
 								onChange={(event) => onChange("purchaseDate", event.target.value)}
+								aria-invalid={Boolean(fieldErrors.purchaseDate)}
 								className={inputClass}
 							/>
-						))}
+						), "purchaseDate")}
 					</div>
 				)}
 			</div>

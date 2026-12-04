@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { LockStatus } from "@/enums/LockStatus";
 import type { VehicleRow } from "@/components/data/vehicles";
 import type { VehicleHistoryVehiclesParams } from "@/interfaces/VehicleHistoryTracking";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import {
 	useGetClientMasterQuery,
 	useGetGeofenceMasterQuery,
@@ -67,8 +68,27 @@ export function DashboardFilterDialog({
 		skip: !values.enableGeofenceOnMap,
 	});
 	const [fetchVehicles, { isFetching }] = useLazyGetVehicleHistoryVehiclesQuery();
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors<
+		"clientId" | "transporterId" | "groupId" | "since" | "lockStatus" | "geofenceId"
+	>({
+		clientId: ["clientId", "client"],
+		transporterId: ["transporterId", "transporter"],
+		groupId: ["groupId", "group"],
+		since: [],
+		lockStatus: [],
+		geofenceId: ["geofence"],
+	});
 
 	const update = <K extends keyof DashboardFilterValues>(key: K, value: DashboardFilterValues[K]) => {
+		if (key === "clientId" || key === "transporterId" || key === "groupId") {
+			clearFieldError("clientId");
+			clearFieldError("transporterId");
+			clearFieldError("groupId");
+		} else if (key === "since" || key === "lockStatus" || key === "geofenceId") {
+			clearFieldError(key);
+		} else if (key === "enableGeofenceOnMap") {
+			clearFieldError("geofenceId");
+		}
 		setValues((current) => {
 			if (key === "clientId") {
 				return { ...current, clientId: value as string, transporterId: "", groupId: "" };
@@ -95,7 +115,10 @@ export function DashboardFilterDialog({
 		});
 	};
 
-	const reset = () => setValues(emptyValues());
+	const reset = () => {
+		setValues(emptyValues());
+		clearFieldErrors();
+	};
 
 	const submit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -103,17 +126,21 @@ export function DashboardFilterDialog({
 		const usingClientPath = Boolean(values.clientId || values.transporterId);
 
 		if (!usingGroup && !usingClientPath) {
-			toast.error("Select client & transporter, or a group.");
+			setFieldErrors({ clientId: "Select client & transporter, or a group." });
 			return;
 		}
 		if (!usingGroup && (!values.clientId || !values.transporterId)) {
-			toast.error("Select both client and transporter.");
+			setFieldErrors({
+				...(!values.clientId ? { clientId: "Select both client and transporter." } : {}),
+				...(!values.transporterId ? { transporterId: "Select both client and transporter." } : {}),
+			});
 			return;
 		}
 		if (values.enableGeofenceOnMap && !values.geofenceId) {
-			toast.error("Select a geofence.");
+			setFieldErrors({ geofenceId: "Select a geofence." });
 			return;
 		}
+		clearFieldErrors();
 
 		const params: VehicleHistoryVehiclesParams = {
 			...(usingGroup
@@ -133,7 +160,8 @@ export function DashboardFilterDialog({
 				toast.success(`Loaded ${vehicles.length} vehicle${vehicles.length === 1 ? "" : "s"}`);
 			}
 		} catch (error) {
-			toast.error(apiErrorMessage(error, "Could not load filtered vehicles."));
+			const general = applyApiError(error, "Could not load filtered vehicles.");
+			if (general) toast.error(general);
 		}
 	};
 
@@ -143,13 +171,14 @@ export function DashboardFilterDialog({
 			? "border-white/[0.09] bg-[#03091c]/70 text-slate-200 focus:border-cyan-300/35 focus:ring-cyan-300/[0.08]"
 			: "border-slate-200 bg-white text-slate-700 focus:border-cyan-400 focus:ring-cyan-100"
 	}`;
-	const selectField = (label: string, select: ReactNode) => (
+	const selectField = (label: string, select: ReactNode, error?: string) => (
 		<label className="min-w-0">
 			<span className={labelClass}>{label}</span>
 			<div className="relative">
 				{select}
 				<ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" aria-hidden />
 			</div>
+			<FieldError message={error} isDark={isDark} />
 		</label>
 	);
 
@@ -200,6 +229,7 @@ export function DashboardFilterDialog({
 								value={values.clientId}
 								onChange={(event) => update("clientId", event.target.value)}
 								disabled={Boolean(values.groupId) || isFetching}
+								aria-invalid={Boolean(fieldErrors.clientId)}
 								className={selectClass}
 							>
 								<option value="">{clientsLoading ? "Loading clients…" : "Select Client"}</option>
@@ -209,6 +239,7 @@ export function DashboardFilterDialog({
 									</option>
 								))}
 							</select>,
+							fieldErrors.clientId,
 						)}
 						{selectField(
 							"Transporter",
@@ -217,6 +248,7 @@ export function DashboardFilterDialog({
 								value={values.transporterId}
 								onChange={(event) => update("transporterId", event.target.value)}
 								disabled={Boolean(values.groupId) || isFetching || transportersLoading}
+								aria-invalid={Boolean(fieldErrors.transporterId)}
 								className={selectClass}
 							>
 								<option value="">
@@ -234,6 +266,7 @@ export function DashboardFilterDialog({
 									</option>
 								))}
 							</select>,
+							fieldErrors.transporterId,
 						)}
 					</div>
 
@@ -252,6 +285,7 @@ export function DashboardFilterDialog({
 							value={values.groupId}
 							onChange={(event) => update("groupId", event.target.value)}
 							disabled={Boolean(values.clientId || values.transporterId) || isFetching || groupsLoading}
+							aria-invalid={Boolean(fieldErrors.groupId)}
 							className={selectClass}
 						>
 							<option value="">{groupsLoading ? "Loading groups…" : groups.length === 0 ? "No groups found" : "Select Group"}</option>
@@ -261,6 +295,7 @@ export function DashboardFilterDialog({
 								</option>
 							))}
 						</select>,
+						fieldErrors.groupId,
 					)}
 
 					<div className="grid gap-3 sm:grid-cols-2">
@@ -280,6 +315,7 @@ export function DashboardFilterDialog({
 									</option>
 								))}
 							</select>,
+							fieldErrors.since,
 						)}
 						{selectField(
 							"Lock Status",
@@ -297,6 +333,7 @@ export function DashboardFilterDialog({
 									</option>
 								))}
 							</select>,
+							fieldErrors.lockStatus,
 						)}
 					</div>
 
@@ -319,6 +356,7 @@ export function DashboardFilterDialog({
 								value={values.geofenceId}
 								onChange={(event) => update("geofenceId", event.target.value)}
 								disabled={isFetching || geofencesLoading}
+								aria-invalid={Boolean(fieldErrors.geofenceId)}
 								className={selectClass}
 							>
 								<option value="">
@@ -336,6 +374,7 @@ export function DashboardFilterDialog({
 									</option>
 								))}
 							</select>,
+							fieldErrors.geofenceId,
 						)}
 				</div>
 

@@ -41,7 +41,6 @@ type DeviceRecord = {
 	operator: string;
 	type: string;
 	client: string;
-	password: string;
 	status: DeviceStatus;
 	reason: string;
 	ignitionWire: "C" | "P";
@@ -59,7 +58,6 @@ const columns: { key: ColumnKey; label: string }[] = [
 	{ key: "operator", label: "Operator" },
 	{ key: "type", label: "Type" },
 	{ key: "client", label: "Client" },
-	{ key: "password", label: "Password" },
 	{ key: "status", label: "Status" },
 	{ key: "reason", label: "Reason" },
 	{ key: "ignitionWire", label: "Ign Wire" },
@@ -156,7 +154,6 @@ export default function Devices() {
 				operator: device.simOperator || "—",
 				type: deviceTypeNameById.get(typeId) || typeId || "—",
 				client: clientNameById.get(clientId) || clientId || "—",
-				password: device.password || "",
 				status: inactive ? "Inactive" : "Active",
 				reason: inactive ? String(device.reason ?? "").trim() : "",
 				ignitionWire: device.ignitionWireConnected ? "C" : "P",
@@ -175,7 +172,7 @@ export default function Devices() {
 		return rows.filter((row) => {
 			const matchesSearch =
 				!query ||
-				[row.imei, row.sim, row.operator, row.type, row.client, row.password, row.reason]
+				[row.imei, row.sim, row.operator, row.type, row.client, row.reason]
 					.join(" ")
 					.toLowerCase()
 					.includes(query);

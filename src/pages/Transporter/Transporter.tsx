@@ -19,6 +19,7 @@ import { Status, statusLabel } from "@/enums/Status";
 import type { PaymentDetails } from "@/interfaces/PaymentDetails";
 import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import type { ApplyApiError } from "@/hooks/useFieldErrors";
 import { indexMasterNames, masterLabel } from "@/lib/masterRef";
 import {
 	useGetClientMasterQuery,
@@ -307,7 +308,8 @@ export default function Transporter() {
 				selectedTransporter?.id,
 				selectedTransporter?.externalId,
 				selectedTransporter?.name,
-				// transporterMasterLabel is "username (company)" — also match bare username from table rows
+				// transporterMasterLabel is the bare username — also match the username
+				// part and any legacy "username (company)" suffix from table rows
 				selectedTransporter?.name?.match(/^([^(]+)/)?.[1],
 				selectedTransporter?.name?.match(/\(([^)]+)\)\s*$/)?.[1],
 			]
@@ -376,7 +378,7 @@ export default function Transporter() {
 		}
 	};
 
-	const savePayment = async (values: PaymentFormValues) => {
+	const savePayment = async (values: PaymentFormValues, applyApiError?: ApplyApiError) => {
 		try {
 			if (editingPayment?.externalId) {
 				await updatePaymentDetails({
@@ -391,7 +393,11 @@ export default function Transporter() {
 			closePaymentDialog();
 		} catch (error) {
 			console.error("Failed to save payment details.", error);
-			toast.error(apiErrorMessage(error, "Could not save payment details."));
+			// Field-related backend errors render under their inputs in the form; only the rest is toasted.
+			const message = applyApiError
+				? applyApiError(error, "Could not save payment details.")
+				: apiErrorMessage(error, "Could not save payment details.");
+			if (message) toast.error(message);
 		}
 	};
 

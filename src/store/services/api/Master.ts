@@ -93,7 +93,9 @@ function clientMasterLabel(item: ClientMaster): string | undefined {
   );
 }
 
-/** Transporter dropdown: username first, then company — e.g. `shobhit (GPS House)`. */
+/** Transporter dropdowns show only login `userName` (e.g. transporter02), like client dropdowns.
+ *  Company is NOT appended here — the Driver Detail list showed `transporter02 (ttttt)`
+ *  because this label was reused as the table display name. */
 function transporterMasterLabel(item: TransporterMaster): string | undefined {
   const username = asTrimmedText(
     item.userName ??
@@ -101,13 +103,13 @@ function transporterMasterLabel(item: TransporterMaster): string | undefined {
     item.name ??
     item.transporterName,
   );
-  const company = asTrimmedText(
+  if (username) return username;
+  // Fallback only when username is missing so the option is not dropped.
+  return asTrimmedText(
     item.companyName ??
     item.company ??
     item.transporterName,
   );
-  if (username && company && username !== company) return `${username} (${company})`;
-  return username || company || undefined;
 }
 
 /** Extra match keys — QA often stores transporter.client as name/username, not UUID. */

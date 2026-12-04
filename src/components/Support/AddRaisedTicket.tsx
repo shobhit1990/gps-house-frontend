@@ -3,7 +3,8 @@ import { ChevronDown, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Status } from "@/enums/Status";
 import { ticketTypes } from "@/interfaces/RaiseTicket";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import { useGetClientMasterQuery, useGetTransporterMasterQuery, useGetVehicleMasterQuery } from "@/store/services/api/Master";
 import { useCreateRaiseTicketMutation } from "@/store/services/api/RaiseTicket";
 
@@ -23,6 +24,13 @@ export function AddRaisedTicket({ isDark, onClose, onSaved }: AddRaisedTicketPro
   const [ticketType, setTicketType] = useState("");
   const [description, setDescription] = useState("");
   const [formError, setFormError] = useState("");
+  const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors({
+    client: ["clientId", "client_id"],
+    transporter: ["transporterId", "transporter_id"],
+    vehicle: ["vehicleId", "vehicle_id"],
+    ticketType: ["ticket_type", "type"],
+    description: ["description"],
+  });
 
   const {
     data: transporters = [],
@@ -55,11 +63,21 @@ export function AddRaisedTicket({ isDark, onClose, onSaved }: AddRaisedTicketPro
     setClient(next);
     setTransporter("");
     setVehicle("");
+    clearFieldError("client");
+    clearFieldError("transporter");
+    clearFieldError("vehicle");
   };
 
   const onTransporterChange = (next: string) => {
     setTransporter(next);
     setVehicle("");
+    clearFieldError("transporter");
+    clearFieldError("vehicle");
+  };
+
+  const onVehicleChange = (next: string) => {
+    setVehicle(next);
+    clearFieldError("vehicle");
   };
 
   const inputClass = `h-9 w-full appearance-none rounded-md border px-3 pr-8 text-[12px] outline-none transition focus:ring-2 ${
@@ -74,9 +92,15 @@ export function AddRaisedTicket({ isDark, onClose, onSaved }: AddRaisedTicketPro
     event.preventDefault();
     if (isSaving) return;
     if (!ticketType || !description.trim()) {
-      setFormError("Select a ticket type and describe the issue.");
+      const errors: { ticketType?: string; description?: string } = {};
+      if (!ticketType) errors.ticketType = "Select a ticket type.";
+      if (!description.trim()) errors.description = "Describe the issue.";
+      setFormError("");
+      setFieldErrors(errors);
       return;
     }
+    setFormError("");
+    clearFieldErrors();
     try {
       await createTicket({
         client: client || undefined,
@@ -90,7 +114,7 @@ export function AddRaisedTicket({ isDark, onClose, onSaved }: AddRaisedTicketPro
       toast.success("Ticket raised.");
       onSaved();
     } catch (error) {
-      setFormError(apiErrorMessage(error, "Could not raise the ticket. Please try again."));
+      setFormError(applyApiError(error, "Could not raise the ticket. Please try again."));
     }
   };
 
@@ -160,16 +184,19 @@ export function AddRaisedTicket({ isDark, onClose, onSaved }: AddRaisedTicketPro
             <label className="block min-w-0">
               <span className={labelClass}>Client <span className="font-normal text-slate-500">(Optional)</span></span>
               {selectField(client, onClientChange, "Select Client", clients, clientsLoading, clientsError, "Loading clients...", "Could not load clients")}
+              <FieldError message={fieldErrors.client} isDark={isDark} />
             </label>
 
             <label className="block min-w-0">
               <span className={labelClass}>Transporter <span className="font-normal text-slate-500">(Optional)</span></span>
               {selectField(transporter, onTransporterChange, "Select Transporter", transporters, transportersLoading, transportersError, "Loading transporters...", "Could not load transporters")}
+              <FieldError message={fieldErrors.transporter} isDark={isDark} />
             </label>
 
             <label className="block min-w-0">
               <span className={labelClass}>Vehicle <span className="font-normal text-slate-500">(Optional)</span></span>
-              {selectField(vehicle, setVehicle, "Select Vehicle", vehicles, vehiclesLoading, vehiclesError, "Loading vehicles...", "Could not load vehicles")}
+              {selectField(vehicle, onVehicleChange, "Select Vehicle", vehicles, vehiclesLoading, vehiclesError, "Loading vehicles...", "Could not load vehicles")}
+              <FieldError message={fieldErrors.vehicle} isDark={isDark} />
             </label>
 
             <label className="block min-w-0">
@@ -180,8 +207,9 @@ export function AddRaisedTicket({ isDark, onClose, onSaved }: AddRaisedTicketPro
                   onChange={(event) => {
                     setTicketType(event.target.value);
                     setFormError("");
+                    clearFieldError("ticketType");
                   }}
-                  aria-invalid={Boolean(formError && !ticketType)}
+                  aria-invalid={Boolean(fieldErrors.ticketType)}
                   className={inputClass}
                 >
                   <option value="">Select</option>
@@ -189,6 +217,7 @@ export function AddRaisedTicket({ isDark, onClose, onSaved }: AddRaisedTicketPro
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
               </span>
+              <FieldError message={fieldErrors.ticketType} isDark={isDark} />
             </label>
 
             <label className="block min-w-0 sm:col-span-2">
@@ -198,8 +227,9 @@ export function AddRaisedTicket({ isDark, onClose, onSaved }: AddRaisedTicketPro
                 onChange={(event) => {
                   setDescription(event.target.value);
                   setFormError("");
+                  clearFieldError("description");
                 }}
-                aria-invalid={Boolean(formError && !description.trim())}
+                aria-invalid={Boolean(fieldErrors.description)}
                 rows={4}
                 placeholder="Describe your issue..."
                 className={`w-full resize-y rounded-md border px-3 py-2 text-[12px] outline-none transition focus:ring-2 ${
@@ -208,6 +238,7 @@ export function AddRaisedTicket({ isDark, onClose, onSaved }: AddRaisedTicketPro
                     : "border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:border-cyan-400 focus:ring-cyan-100"
                 }`}
               />
+              <FieldError message={fieldErrors.description} isDark={isDark} />
             </label>
           </div>
         </div>
@@ -229,6 +260,7 @@ export function AddRaisedTicket({ isDark, onClose, onSaved }: AddRaisedTicketPro
               setTicketType("");
               setDescription("");
               setFormError("");
+              clearFieldErrors();
             }}
             className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition ${isDark ? "border-violet-300/20 bg-violet-300/[0.10] text-violet-100 hover:bg-violet-300/[0.16]" : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"}`}
           >

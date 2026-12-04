@@ -5,8 +5,24 @@ import { AssignType } from "@/enums/AssignType";
 import { InventoryType } from "@/enums/InventoryType";
 import { SimOperator } from "@/enums/SimOperator";
 import { useGetClientMasterQuery, useGetDeviceTypeMasterQuery, useGetTechnicianMasterQuery } from "@/store/services/api/Master";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { digitsOnly as keepDigits } from "@/lib/formValidation";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
+
+/** Form field key -> backend field name(s), so API errors land under the right input. */
+const inventoryFieldAliases = {
+	inventoryType: ["inventory_type"],
+	imei: [],
+	sim: ["simNumber", "sim_number"],
+	operator: ["simOperator", "sim_operator"],
+	secondarySim: ["secondarySimNumber", "secondary_sim_number"],
+	secondarySimOperator: ["secondary_sim_operator"],
+	deviceType: ["device_type"],
+	assignType: ["assign_type"],
+	client: [],
+	technician: [],
+} as const;
+type InventoryFieldKey = keyof typeof inventoryFieldAliases;
 
 export type InventoryFormValues = {
 	inventoryType: string;
@@ -102,6 +118,8 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 	};
 	const [values, setValues] = useState<InventoryFormValues>(() => mergeValues(initialValues));
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } =
+		useFieldErrors<InventoryFieldKey>(inventoryFieldAliases);
 	const deviceTypes = deviceTypeMaster
 		.map((deviceType) => ({
 			value: String(deviceType.externalId ?? deviceType.id ?? ""),
@@ -133,6 +151,11 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 			return { ...current, [key]: value };
 		});
 		setFormError("");
+		if (key in inventoryFieldAliases) clearFieldError(key as InventoryFieldKey);
+		if (key === "assignType") {
+			clearFieldError("client");
+			clearFieldError("technician");
+		}
 	};
 
 	const select = (
@@ -143,7 +166,7 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 		disabled = false,
 	) => (
 		<span className="relative block">
-			<select required={required} disabled={disabled} value={String(values[key])} onChange={(event) => update(key, event.target.value)} className={`${inputClass} appearance-none pr-8 disabled:cursor-not-allowed disabled:opacity-60`}>
+			<select required={required} disabled={disabled} value={String(values[key])} aria-invalid={Boolean(fieldErrors[key as InventoryFieldKey])} onChange={(event) => update(key, event.target.value)} className={`${inputClass} appearance-none pr-8 disabled:cursor-not-allowed disabled:opacity-60`}>
 				<option value="">{placeholder}</option>
 				{options.map((option) => (
 					<option key={option.value} value={option.value}>{option.label}</option>
@@ -153,7 +176,7 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 		</span>
 	);
 
-	const field = (label: string, control: ReactNode, required = false, hint?: string, optional = false) => (
+	const field = (label: string, control: ReactNode, required = false, hint?: string, optional = false, errorKey?: InventoryFieldKey) => (
 		<label className="block min-w-0">
 			<span className={labelClass}>
 				{label}
@@ -161,6 +184,7 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 				{optional && <span className="ml-1 font-normal text-slate-500">(Optional)</span>}
 			</span>
 			{control}
+			{errorKey && <FieldError message={fieldErrors[errorKey]} isDark={isDark} />}
 			{hint && <span className={hintClass}>{hint}</span>}
 		</label>
 	);
@@ -169,14 +193,29 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 		event.preventDefault();
 		const assigneeLabel = values.assignType === AssignType.TECHNICIAN ? "Technician" : "Client";
 		const assigneeMissing = values.assignType === AssignType.TECHNICIAN ? !values.technician : !values.client;
-		if (!values.inventoryType || !values.operator || !values.deviceType || !values.assignType || assigneeMissing) {
-			setFormError(`Inventory Type, Sim Operator, Device Type, Assign Type, and ${assigneeLabel} are required.`);
+		const errors: Partial<Record<InventoryFieldKey, string>> = {};
+		if (!values.inventoryType) errors.inventoryType = "Inventory Type is required.";
+		if (!values.operator) errors.operator = "Sim Operator is required.";
+		if (!values.deviceType) errors.deviceType = "Device Type is required.";
+		if (!values.assignType) errors.assignType = "Assign Type is required.";
+		else if (assigneeMissing) errors[values.assignType === AssignType.TECHNICIAN ? "technician" : "client"] = `${assigneeLabel} is required.`;
+		if (Object.keys(errors).length > 0) {
+			setFormError("");
+			setFieldErrors(errors);
 			return;
 		}
+		// Same rule the page enforces before saving; shown here so it sits under the field.
+		if (values.secondarySim.trim() && values.secondarySim.trim().length !== 24) {
+			setFormError("");
+			setFieldErrors({ secondarySim: "Secondary Sim Number must contain exactly 24 digits." });
+			return;
+		}
+		setFormError("");
+		clearFieldErrors();
 		try {
 			await onSubmit(values);
 		} catch (error) {
-			setFormError(apiErrorMessage(error, "Could not save inventory. Please try again."));
+			setFormError(applyApiError(error, "Could not save inventory. Please try again."));
 		}
 	};
 
@@ -214,12 +253,12 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 						</p>
 					)}
 					<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
-						{field("Inventory Type", select("inventoryType", "Inventory Type", inventoryTypes, true), true)}
-						{field("Imei", <input value={values.imei ?? ""} inputMode="numeric" maxLength={30} placeholder="Device Imei" onChange={(event) => update("imei", digitsOnly(event.target.value, 30))} className={inputClass} />, false, "Max 24 digits allowed")}
-						{field("Sim Number", <input value={values.sim ?? ""} inputMode="numeric" maxLength={24} placeholder="Sim Number" onChange={(event) => update("sim", digitsOnly(event.target.value))} className={inputClass} />, false, "Only contains 24 digit")}
-						{field("Sim Operator", select("operator", "Select", operators, true), true)}
-						{field("Secondary Sim Number", <input value={values.secondarySim ?? ""} inputMode="numeric" maxLength={24} placeholder="Sim Number" onChange={(event) => update("secondarySim", digitsOnly(event.target.value))} className={inputClass} />, false, "Only contains 24 digit")}
-						{field("Secondary Sim Operator", select("secondarySimOperator", "Select", operators))}
+						{field("Inventory Type", select("inventoryType", "Inventory Type", inventoryTypes, true), true, undefined, false, "inventoryType")}
+						{field("Imei", <input value={values.imei ?? ""} inputMode="numeric" maxLength={30} placeholder="Device Imei" aria-invalid={Boolean(fieldErrors.imei)} onChange={(event) => update("imei", digitsOnly(event.target.value, 30))} className={inputClass} />, false, "Max 24 digits allowed", false, "imei")}
+						{field("Sim Number", <input value={values.sim ?? ""} inputMode="numeric" maxLength={24} placeholder="Sim Number" aria-invalid={Boolean(fieldErrors.sim)} onChange={(event) => update("sim", digitsOnly(event.target.value))} className={inputClass} />, false, "Only contains 24 digit", false, "sim")}
+						{field("Sim Operator", select("operator", "Select", operators, true), true, undefined, false, "operator")}
+						{field("Secondary Sim Number", <input value={values.secondarySim ?? ""} inputMode="numeric" maxLength={24} placeholder="Sim Number" aria-invalid={Boolean(fieldErrors.secondarySim)} onChange={(event) => update("secondarySim", digitsOnly(event.target.value))} className={inputClass} />, false, "Only contains 24 digit", false, "secondarySim")}
+						{field("Secondary Sim Operator", select("secondarySimOperator", "Select", operators), false, undefined, false, "secondarySimOperator")}
 						{field(
 							"Device Type",
 							select(
@@ -235,8 +274,10 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 								: !isLoadingDeviceTypes && deviceTypes.length === 0
 									? "No active device types found."
 									: undefined,
+							false,
+							"deviceType",
 						)}
-						{field("Select Assign Type", select("assignType", "Select", assignTypes, true), true)}
+						{field("Select Assign Type", select("assignType", "Select", assignTypes, true), true, undefined, false, "assignType")}
 						{values.assignType === AssignType.CLIENT &&
 							field(
 								"Client",
@@ -253,6 +294,8 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 									: !isLoadingClients && clients.length === 0
 										? "No clients found."
 										: undefined,
+								false,
+								"client",
 							)}
 						{values.assignType === AssignType.TECHNICIAN &&
 							field(
@@ -270,6 +313,8 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 									: !isLoadingTechnicians && technicians.length === 0
 										? "No technicians found."
 										: undefined,
+								false,
+								"technician",
 							)}
 					</div>
 					<div className="mt-5 flex flex-col gap-2.5">
@@ -280,7 +325,7 @@ export function AddInventory({ onClose, onSubmit, isSaving = false, initialValue
 				</div>
 
 				<footer className={`flex shrink-0 flex-col-reverse items-stretch gap-2 border-t px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-5 ${isDark ? "border-white/[0.08] bg-[#08142e]/70" : "border-slate-200 bg-white"}`}>
-					<button type="button" onClick={() => { setValues(mergeValues(initialValues)); setFormError(""); }} className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition ${isDark ? "border-violet-300/20 bg-violet-300/[0.10] text-violet-100 hover:bg-violet-300/[0.16]" : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"}`}>
+					<button type="button" onClick={() => { setValues(mergeValues(initialValues)); setFormError(""); clearFieldErrors(); }} className={`h-9 rounded-lg border px-4 text-[12px] font-medium transition ${isDark ? "border-violet-300/20 bg-violet-300/[0.10] text-violet-100 hover:bg-violet-300/[0.16]" : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"}`}>
 						Reset
 					</button>
 					<button type="submit" disabled={isSaving} className={`inline-flex h-9 items-center gap-2 rounded-lg border px-4 text-[12px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${isDark ? "border-cyan-300/25 bg-cyan-300/[0.10] text-cyan-100 hover:bg-cyan-300/[0.16]" : "border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100"}`}>

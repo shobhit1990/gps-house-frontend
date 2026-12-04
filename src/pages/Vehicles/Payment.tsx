@@ -34,6 +34,8 @@ import { Status, statusLabel } from "@/enums/Status";
 import type { PaymentDetails } from "@/interfaces/PaymentDetails";
 import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors, type ApplyApiError } from "@/hooks/useFieldErrors";
 import { useGetTransporterMasterQuery, useGetVehicleMasterQuery } from "@/store/services/api/Master";
 import {
 	useCreatePaymentDetailsMutation,
@@ -106,6 +108,10 @@ export default function Payment() {
 	const [pendingStatusPayment, setPendingStatusPayment] = useState<PaymentDetails | null>(null);
 	const [selectedStatus, setSelectedStatus] = useState<Status>(Status.ACTIVE);
 	const [statusReason, setStatusReason] = useState("");
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors<"status" | "reason">([
+		"status",
+		"reason",
+	]);
 	const isSaving = isCreating || isUpdating;
 	const isUpdatingStatus = isUpdating && Boolean(pendingStatusPayment);
 
@@ -175,7 +181,7 @@ export default function Payment() {
 		setEditingPayment(null);
 	};
 
-	const savePayment = async (values: PaymentFormValues) => {
+	const savePayment = async (values: PaymentFormValues, applyApiError?: ApplyApiError) => {
 		try {
 			if (editingPayment?.externalId) {
 				await updatePaymentDetails({
@@ -192,7 +198,11 @@ export default function Payment() {
 			closeDialog();
 		} catch (error) {
 			console.error("Failed to save payment details.", error);
-			toast.error(apiErrorMessage(error, "Could not save payment details."));
+			// Field-related backend errors render under their inputs in the form; only the rest is toasted.
+			const message = applyApiError
+				? applyApiError(error, "Could not save payment details.")
+				: apiErrorMessage(error, "Could not save payment details.");
+			if (message) toast.error(message);
 		}
 	};
 
@@ -230,12 +240,14 @@ export default function Payment() {
 		setPendingStatusPayment(row);
 		setSelectedStatus(status === Status.ACTIVE ? Status.INACTIVE : Status.ACTIVE);
 		setStatusReason("");
+		clearFieldErrors();
 	};
 
 	const closeStatusDialog = () => {
 		if (isUpdatingStatus) return;
 		setPendingStatusPayment(null);
 		setStatusReason("");
+		clearFieldErrors();
 	};
 
 	const confirmStatusChange = async () => {
@@ -245,13 +257,14 @@ export default function Payment() {
 		}
 		const existing = currentStatus(pendingStatusPayment.status);
 		if (selectedStatus === existing) {
-			toast.error("Select a different status to change.");
+			setFieldError("status", "Select a different status to change.");
 			return;
 		}
 		if (selectedStatus === Status.INACTIVE && !statusReason.trim()) {
-			toast.error("Please enter a reason when setting Inactive.");
+			setFieldError("reason", "Please enter a reason when setting Inactive.");
 			return;
 		}
+		clearFieldErrors();
 		try {
 			await updatePaymentDetails({
 				externalId: pendingStatusPayment.externalId,
@@ -267,7 +280,8 @@ export default function Payment() {
 			setStatusReason("");
 		} catch (error) {
 			console.error("Failed to update payment status.", error);
-			toast.error(apiErrorMessage(error, "Could not update the payment status."));
+			const general = applyApiError(error, "Could not update the payment status.");
+			if (general) toast.error(general);
 		}
 	};
 
@@ -746,12 +760,17 @@ export default function Payment() {
 							</span>
 							<select
 								value={selectedStatus}
-								onChange={(event) => setSelectedStatus(event.target.value as Status)}
+								onChange={(event) => {
+									setSelectedStatus(event.target.value as Status);
+									clearFieldError("status");
+								}}
+								aria-invalid={Boolean(fieldErrors.status)}
 								className={`h-9 w-full rounded-md border px-3 text-[12px] outline-none ${isDark ? "border-white/[0.09] bg-[#03091c]/70 text-white [color-scheme:dark]" : "border-slate-200 bg-white text-slate-900"}`}
 							>
 								<option value={Status.ACTIVE}>Active</option>
 								<option value={Status.INACTIVE}>Inactive</option>
 							</select>
+							<FieldError message={fieldErrors.status} isDark={isDark} />
 						</label>
 						{selectedStatus === Status.INACTIVE ? (
 							<label className="mt-3 block">
@@ -760,11 +779,16 @@ export default function Payment() {
 								</span>
 								<textarea
 									value={statusReason}
-									onChange={(event) => setStatusReason(event.target.value)}
+									onChange={(event) => {
+										setStatusReason(event.target.value);
+										clearFieldError("reason");
+									}}
 									rows={3}
 									placeholder={`Why is this payment being set ${statusLabel(selectedStatus).toLowerCase()}?`}
+									aria-invalid={Boolean(fieldErrors.reason)}
 									className={`w-full resize-none rounded-md border px-3 py-2 text-[12px] outline-none ${isDark ? "border-white/[0.09] bg-[#03091c]/70 text-white placeholder:text-slate-500" : "border-slate-200 bg-white text-slate-900 placeholder:text-slate-400"}`}
 								/>
+								<FieldError message={fieldErrors.reason} isDark={isDark} />
 							</label>
 						) : null}
 						<div className="mt-5 flex justify-end gap-2">

@@ -13,6 +13,8 @@ import { OwnedBy, ownedByLabels } from "@/enums/OwnedBy";
 import { Status, statusLabel } from "@/enums/Status";
 import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors, type ApplyApiError } from "@/hooks/useFieldErrors";
 import type { ServiceMaintenance, ServiceMaintenanceVehicle } from "@/interfaces/ServiceMaintenance";
 import type { CreateVehicleDetailRequest, VehicleDetail } from "@/interfaces/VehicleDetail";
 import { useCreateServiceMaintenanceMutation, useLazyGetServiceMaintenancesByVehicleIdQuery } from "@/store/services/api/ServiceMaintenance";
@@ -218,6 +220,10 @@ export default function VehicleDetail() {
 	const [pendingStatusRow, setPendingStatusRow] = useState<VehicleDetailRecord | null>(null);
 	const [selectedStatus, setSelectedStatus] = useState<Status>(Status.ACTIVE);
 	const [statusReason, setStatusReason] = useState("");
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors<"status" | "reason">([
+		"status",
+		"reason",
+	]);
 	const { data: vehicleDetails = [], isLoading, isFetching, isError, refetch } = useGetVehicleDetailsQuery();
 	const [createVehicleDetail] = useCreateVehicleDetailMutation();
 	const [createService] = useCreateServiceMaintenanceMutation();
@@ -291,25 +297,28 @@ export default function VehicleDetail() {
 		setPendingStatusRow(row);
 		setSelectedStatus(row.active ? Status.INACTIVE : Status.ACTIVE);
 		setStatusReason("");
+		clearFieldErrors();
 	};
 
 	const closeStatusDialog = () => {
 		if (isUpdatingStatus) return;
 		setPendingStatusRow(null);
 		setStatusReason("");
+		clearFieldErrors();
 	};
 
 	const confirmStatusChange = async () => {
 		if (!pendingStatusRow) return;
 		const currentStatus = pendingStatusRow.active ? Status.ACTIVE : Status.INACTIVE;
 		if (selectedStatus === currentStatus) {
-			toast.error("Select a different status to change.");
+			setFieldError("status", "Select a different status to change.");
 			return;
 		}
 		if (selectedStatus === Status.INACTIVE && !statusReason.trim()) {
-			toast.error("Please enter a reason when setting Inactive.");
+			setFieldError("reason", "Please enter a reason when setting Inactive.");
 			return;
 		}
+		clearFieldErrors();
 		const externalId = pendingStatusRow.vehicleExternalId || pendingStatusRow.vehicleId || "";
 		try {
 			if (externalId) {
@@ -336,7 +345,8 @@ export default function VehicleDetail() {
 			closeStatusDialog();
 		} catch (error) {
 			console.error("Failed to update vehicle detail status.", error);
-			toast.error(apiErrorMessage(error, "Could not update the vehicle status."));
+			const general = applyApiError(error, "Could not update the vehicle status.");
+			if (general) toast.error(general);
 		}
 	};
 
@@ -395,7 +405,7 @@ export default function VehicleDetail() {
 		setPendingDelete(null);
 	};
 
-	const saveService = async (values: ServiceMaintenanceValues) => {
+	const saveService = async (values: ServiceMaintenanceValues, applyApiError?: ApplyApiError) => {
 		const optionalNumber = (value: string) => (value.trim() && Number.isFinite(Number(value)) ? Number(value) : undefined);
 		const isTemplate = values.mode === "template";
 		try {
@@ -425,7 +435,11 @@ export default function VehicleDetail() {
 			toast.success("Service saved.");
 			closeForm();
 		} catch (error) {
-			toast.error(apiErrorMessage(error, "Could not save the service."));
+			// Field-related backend errors render under their inputs in the form; only the rest is toasted.
+			const message = applyApiError
+				? applyApiError(error, "Could not save the service.")
+				: apiErrorMessage(error, "Could not save the service.");
+			if (message) toast.error(message);
 		}
 	};
 
@@ -687,12 +701,17 @@ export default function VehicleDetail() {
 							</span>
 							<select
 								value={selectedStatus}
-								onChange={(event) => setSelectedStatus(event.target.value as Status)}
+								onChange={(event) => {
+									setSelectedStatus(event.target.value as Status);
+									clearFieldError("status");
+								}}
+								aria-invalid={Boolean(fieldErrors.status)}
 								className={`${inputClass(isDark)} ${isDark ? "[color-scheme:dark]" : ""}`}
 							>
 								<option value={Status.ACTIVE}>Active</option>
 								<option value={Status.INACTIVE}>Inactive</option>
 							</select>
+							<FieldError message={fieldErrors.status} isDark={isDark} />
 						</label>
 						{selectedStatus === Status.INACTIVE ? (
 							<label className="mt-4 block">
@@ -701,11 +720,16 @@ export default function VehicleDetail() {
 								</span>
 								<textarea
 									value={statusReason}
-									onChange={(event) => setStatusReason(event.target.value)}
+									onChange={(event) => {
+										setStatusReason(event.target.value);
+										clearFieldError("reason");
+									}}
 									rows={3}
 									placeholder={`Why is this vehicle being set ${statusLabel(selectedStatus).toLowerCase()}?`}
+									aria-invalid={Boolean(fieldErrors.reason)}
 									className={`${inputClass(isDark)} h-auto resize-none py-2`}
 								/>
+								<FieldError message={fieldErrors.reason} isDark={isDark} />
 							</label>
 						) : null}
 						<div className="mt-5 flex justify-end gap-2">

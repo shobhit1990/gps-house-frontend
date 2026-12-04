@@ -1,4 +1,6 @@
 import { VehicleType } from "@/enums/VehicleType";
+import { Hours } from "@/enums/Hours";
+import { Minutes } from "@/enums/Minutes";
 
 /** Display names for the vehicle types the backend accepts. */
 const vehicleTypeLabels: Record<string, string> = {
@@ -34,11 +36,11 @@ export const addVehicleFields: VehicleFieldConfig[] = [
 	{ name: "mileage", label: "Mileage", type: "number", required: true },
 	{ name: "vehicleType", label: "Vehicle Type", type: "select", required: true, options: ["Select Vehicle Type", ...Object.values(VehicleType)], optionLabels: vehicleTypeLabels },
 	{ name: "overspeed", label: "Overspeed", type: "number", required: true },
-	{ name: "idleTimeHour", label: "Idle Time (Hour)", type: "select", options: ["Select Hour", ...Array.from({ length: 24 }, (_, hour) => String(hour))] },
-	{ name: "idleTimeMinute", label: "Idle Time (Minute)", type: "select", options: ["Select Minute", ...Array.from({ length: 60 }, (_, minute) => String(minute + 1))] },
+	{ name: "idleTimeHour", label: "Idle Time (Hour)", type: "select", options: ["Select Hour", ...Object.values(Hours)] },
+	{ name: "idleTimeMinute", label: "Idle Time (Minute)", type: "select", options: ["Select Minute", ...Object.values(Minutes)] },
 	{ name: "vehicleClient", label: "Client", type: "select", required: true, options: ["Select Client"] },
-	{ name: "vehicleDevice", label: "Device", type: "select", optional: true, options: ["Select Device"] },
-	{ name: "vehicleTransporter", label: "Transporter", type: "select", optional: true, options: ["Select Transporter"] },
+	{ name: "vehicleDevice", label: "Device", type: "select", required: true, options: ["Select Device"] },
+	{ name: "vehicleTransporter", label: "Transporter", type: "select", required: true, options: ["Select Transporter"] },
 	{ name: "subscriptionStart", label: "Subscription Start Date", type: "date", required: true },
 	{ name: "subscriptionDue", label: "Subscription Due Date", type: "date", required: true },
 	{ name: "fuelType", label: "Fuel Type", type: "select", options: ["Select Fuel Type", "Diesel", "Petrol", "CNG", "LPG", "Other"] },

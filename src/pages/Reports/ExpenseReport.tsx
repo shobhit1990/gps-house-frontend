@@ -30,6 +30,7 @@ import {
 import type { CreateExpenseRequest, Expense } from "@/interfaces/Expense";
 import type { MasterOption } from "@/interfaces/EntityMaster";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import type { ApplyApiError } from "@/hooks/useFieldErrors";
 
 type ExpenseRecord = ExpenseFormValues & Pick<Expense, "id" | "externalId"> & {
 	expenseTypeName: string;
@@ -486,7 +487,7 @@ export default function ExpenseReport() {
 		setPage(0);
 	};
 
-	const saveExpense = async (values: ExpenseFormValues) => {
+	const saveExpense = async (values: ExpenseFormValues, applyApiError?: ApplyApiError) => {
 		const body = buildExpensePayload(values);
 		try {
 			if (editing) {
@@ -501,7 +502,10 @@ export default function ExpenseReport() {
 			setEditing(null);
 			setShowForm(false);
 		} catch (error) {
-			toast.error(apiErrorMessage(error, `Could not ${editing ? "update" : "add"} the expense.`));
+			const fallback = `Could not ${editing ? "update" : "add"} the expense.`;
+			// Field-related backend errors render under their inputs in the form; only the rest is toasted.
+			const message = applyApiError ? applyApiError(error, fallback) : apiErrorMessage(error, fallback);
+			if (message) toast.error(message);
 		}
 	};
 

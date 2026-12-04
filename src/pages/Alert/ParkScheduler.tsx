@@ -34,6 +34,21 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Status, statusLabel } from "@/enums/Status";
 import type { ParkedScheduleFrequency } from "@/interfaces/ParkedSchedule";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
+
+/** Form field key -> backend field name(s), so API errors land under the right input. */
+const parkFieldAliases = {
+	client: [],
+	transporter: [],
+	vehicle: [],
+	scheduled: [],
+	startDate: [],
+	endDate: [],
+	from: ["scheduledFrom"],
+	till: ["scheduledTill"],
+} as const;
+type ParkFieldKey = keyof typeof parkFieldAliases;
 
 type ParkedRow = {
 	id: string;
@@ -147,6 +162,8 @@ export default function ParkScheduler() {
 	const [formOpen, setFormOpen] = useState(false);
 	const [editingId, setEditingId] = useState<string | null>(null);
 	const [form, setForm] = useState(emptyForm);
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } =
+		useFieldErrors<ParkFieldKey>(parkFieldAliases);
 	/** Unscoped list for table name resolution only. */
 	const { data: allTransporters = [] } = useGetTransporterMasterQuery();
 	const {
@@ -235,11 +252,13 @@ export default function ParkScheduler() {
 		setFormOpen(false);
 		setEditingId(null);
 		setForm(emptyForm);
+		clearFieldErrors();
 	};
 
 	const openAddForm = () => {
 		setEditingId(null);
 		setForm(emptyForm);
+		clearFieldErrors();
 		setFormOpen(true);
 	};
 
@@ -263,6 +282,7 @@ export default function ParkScheduler() {
 			from: toTimeInput(record.scheduledFrom),
 			till: toTimeInput(record.scheduledTill),
 		});
+		clearFieldErrors();
 		setFormOpen(true);
 	};
 
@@ -270,22 +290,23 @@ export default function ParkScheduler() {
 		if (isSaving) return;
 		const scheduled = normalizeFrequency(form.scheduled);
 		const isDaily = isDailySchedule(scheduled);
-		if (
-			!form.client ||
-			!form.transporter ||
-			!form.vehicle ||
-			!scheduled ||
-			!form.from ||
-			!form.till ||
-			(!isDaily && (!form.startDate || !form.endDate))
-		) {
-			toast.error("Please fill all required fields.");
+		const errors: Partial<Record<ParkFieldKey, string>> = {};
+		if (!form.client) errors.client = "Client is required.";
+		if (!form.transporter) errors.transporter = "Transporter is required.";
+		if (!form.vehicle) errors.vehicle = "Vehicle is required.";
+		if (!scheduled) errors.scheduled = "Scheduled is required.";
+		if (!form.from) errors.from = "Scheduled From is required.";
+		if (!form.till) errors.till = "Scheduled Till is required.";
+		if (!isDaily && !form.startDate) errors.startDate = "Parked Start Date is required.";
+		if (!isDaily && !form.endDate) errors.endDate = "Parked End Date is required.";
+		if (Object.keys(errors).length === 0 && !isDaily && form.endDate < form.startDate) {
+			errors.endDate = "Parked End Date cannot be before Parked Start Date.";
+		}
+		if (Object.keys(errors).length > 0) {
+			setFieldErrors(errors);
 			return;
 		}
-		if (!isDaily && form.endDate < form.startDate) {
-			toast.error("Parked End Date cannot be before Parked Start Date.");
-			return;
-		}
+		clearFieldErrors();
 		const body = {
 			client: form.client,
 			transporter: form.transporter,
@@ -313,7 +334,8 @@ export default function ParkScheduler() {
 			closeForm();
 			setPage(0);
 		} catch (error) {
-			toast.error(apiErrorMessage(error, "Could not save the parked schedule."));
+			const general = applyApiError(error, "Could not save the parked schedule.");
+			if (general) toast.error(general);
 		}
 	};
 
@@ -358,12 +380,13 @@ export default function ParkScheduler() {
 		}
 	};
 
-	const field = (id: string, label: string, control: ReactNode) => (
+	const field = (id: string, label: string, control: ReactNode, errorKey?: ParkFieldKey) => (
 		<div>
 			<label htmlFor={id} className={labelClass(isDark)}>
 				{label} <span className="text-rose-400">*</span>
 			</label>
 			{control}
+			{errorKey && <FieldError message={fieldErrors[errorKey]} isDark={isDark} />}
 		</div>
 	);
 
@@ -568,6 +591,7 @@ export default function ParkScheduler() {
 										return;
 									}
 									setForm(emptyForm);
+									clearFieldErrors();
 								}}
 								className={secondaryButtonClass(isDark)}
 							>
@@ -586,9 +610,11 @@ export default function ParkScheduler() {
 							<select
 								id="park-client"
 								value={form.client}
-								onChange={(event) =>
-									setForm({ ...form, client: event.target.value, transporter: "", vehicle: "" })
-								}
+								aria-invalid={Boolean(fieldErrors.client)}
+								onChange={(event) => {
+									clearFieldError("client");
+									setForm({ ...form, client: event.target.value, transporter: "", vehicle: "" });
+								}}
 								className={inputClass(isDark)}
 							>
 								<option value="">Select Client</option>
@@ -598,6 +624,7 @@ export default function ParkScheduler() {
 									</option>
 								))}
 							</select>,
+							"client",
 						)}
 						{field(
 							"park-transporter",
@@ -606,9 +633,11 @@ export default function ParkScheduler() {
 								id="park-transporter"
 								value={form.transporter}
 								disabled={transportersLoading || transportersFetching}
-								onChange={(event) =>
-									setForm({ ...form, transporter: event.target.value, vehicle: "" })
-								}
+								aria-invalid={Boolean(fieldErrors.transporter)}
+								onChange={(event) => {
+									clearFieldError("transporter");
+									setForm({ ...form, transporter: event.target.value, vehicle: "" });
+								}}
 								className={`${inputClass(isDark)} disabled:cursor-not-allowed disabled:opacity-55`}
 							>
 								<option value="">
@@ -624,6 +653,7 @@ export default function ParkScheduler() {
 									</option>
 								))}
 							</select>,
+							"transporter",
 						)}
 						{field(
 							"park-vehicle",
@@ -632,7 +662,11 @@ export default function ParkScheduler() {
 								id="park-vehicle"
 								value={form.vehicle}
 								disabled={false}
-								onChange={(event) => setForm({ ...form, vehicle: event.target.value })}
+								aria-invalid={Boolean(fieldErrors.vehicle)}
+								onChange={(event) => {
+									clearFieldError("vehicle");
+									setForm({ ...form, vehicle: event.target.value });
+								}}
 								className={`${inputClass(isDark)} disabled:cursor-not-allowed disabled:opacity-55`}
 							>
 								<option value="">Select Vehicle</option>
@@ -642,6 +676,7 @@ export default function ParkScheduler() {
 									</option>
 								))}
 							</select>,
+							"vehicle",
 						)}
 						{field(
 							"park-scheduled",
@@ -649,8 +684,14 @@ export default function ParkScheduler() {
 							<select
 								id="park-scheduled"
 								value={form.scheduled}
+								aria-invalid={Boolean(fieldErrors.scheduled)}
 								onChange={(event) => {
 									const scheduled = normalizeFrequency(event.target.value);
+									clearFieldError("scheduled");
+									if (isDailySchedule(scheduled)) {
+										clearFieldError("startDate");
+										clearFieldError("endDate");
+									}
 									setForm({
 										...form,
 										scheduled,
@@ -665,6 +706,7 @@ export default function ParkScheduler() {
 									</option>
 								))}
 							</select>,
+							"scheduled",
 						)}
 						{!isDailySchedule(form.scheduled) &&
 							field(
@@ -674,9 +716,14 @@ export default function ParkScheduler() {
 									id="park-start-date"
 									type="date"
 									value={form.startDate}
-									onChange={(event) => setForm({ ...form, startDate: event.target.value })}
+									aria-invalid={Boolean(fieldErrors.startDate)}
+									onChange={(event) => {
+										clearFieldError("startDate");
+										setForm({ ...form, startDate: event.target.value });
+									}}
 									className={inputClass(isDark)}
 								/>,
+								"startDate",
 							)}
 						{!isDailySchedule(form.scheduled) &&
 							field(
@@ -687,9 +734,14 @@ export default function ParkScheduler() {
 									type="date"
 									min={form.startDate || undefined}
 									value={form.endDate}
-									onChange={(event) => setForm({ ...form, endDate: event.target.value })}
+									aria-invalid={Boolean(fieldErrors.endDate)}
+									onChange={(event) => {
+										clearFieldError("endDate");
+										setForm({ ...form, endDate: event.target.value });
+									}}
 									className={inputClass(isDark)}
 								/>,
+								"endDate",
 							)}
 						{field(
 							"park-from",
@@ -698,9 +750,14 @@ export default function ParkScheduler() {
 								id="park-from"
 								type="time"
 								value={form.from}
-								onChange={(event) => setForm({ ...form, from: event.target.value })}
+								aria-invalid={Boolean(fieldErrors.from)}
+								onChange={(event) => {
+									clearFieldError("from");
+									setForm({ ...form, from: event.target.value });
+								}}
 								className={inputClass(isDark)}
 							/>,
+							"from",
 						)}
 						{field(
 							"park-till",
@@ -709,9 +766,14 @@ export default function ParkScheduler() {
 								id="park-till"
 								type="time"
 								value={form.till}
-								onChange={(event) => setForm({ ...form, till: event.target.value })}
+								aria-invalid={Boolean(fieldErrors.till)}
+								onChange={(event) => {
+									clearFieldError("till");
+									setForm({ ...form, till: event.target.value });
+								}}
 								className={inputClass(isDark)}
 							/>,
+							"till",
 						)}
 					</div>
 				</AlertModal>

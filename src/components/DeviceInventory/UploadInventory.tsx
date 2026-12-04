@@ -4,7 +4,17 @@ import { ChevronDown, Loader2, X } from "lucide-react";
 import { AssignType } from "@/enums/AssignType";
 import { InventoryType } from "@/enums/InventoryType";
 import { useGetClientMasterQuery, useGetTechnicianMasterQuery } from "@/store/services/api/Master";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
+
+/** Form field key -> backend field name(s), so API errors land under the right input. */
+const uploadFieldAliases = {
+	assignType: ["assign_type"],
+	assigneeId: ["client", "technician"],
+	inventoryType: ["inventory_type"],
+	file: ["files"],
+} as const;
+type UploadFieldKey = keyof typeof uploadFieldAliases;
 
 export type UploadInventoryValues = {
 	assignType: AssignType;
@@ -43,6 +53,8 @@ export function UploadInventory({ onClose, onSubmit, isSaving = false }: UploadI
 	const [inventoryType, setInventoryType] = useState<InventoryType | "">("");
 	const [file, setFile] = useState<File | null>(null);
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } =
+		useFieldErrors<UploadFieldKey>(uploadFieldAliases);
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
@@ -76,13 +88,14 @@ export function UploadInventory({ onClose, onSubmit, isSaving = false }: UploadI
 	}`;
 	const labelClass = `mb-1.5 block text-[12px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`;
 
-	const field = (label: string, control: ReactNode, required = false) => (
+	const field = (label: string, control: ReactNode, required = false, errorKey?: UploadFieldKey) => (
 		<label className="block min-w-0">
 			<span className={labelClass}>
 				{label}
 				{required && <span className="ml-0.5 text-rose-400">*</span>}
 			</span>
 			{control}
+			{errorKey && <FieldError message={fieldErrors[errorKey]} isDark={isDark} />}
 		</label>
 	);
 
@@ -117,22 +130,20 @@ export function UploadInventory({ onClose, onSubmit, isSaving = false }: UploadI
 
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
-		if (!assignType) {
-			setFormError("Select Assign Type is required.");
+		const errors: Partial<Record<UploadFieldKey, string>> = {};
+		if (!assignType) errors.assignType = "Select Assign Type is required.";
+		// The assignee select only exists once an assign type is chosen.
+		if (assignType && !assigneeId) errors.assigneeId = `${assigneeLabel} is required.`;
+		if (!inventoryType) errors.inventoryType = "Inventory Type is required.";
+		if (!file) errors.file = "Please choose a file to upload.";
+		if (Object.keys(errors).length > 0) {
+			setFormError("");
+			setFieldErrors(errors);
 			return;
 		}
-		if (!assigneeId) {
-			setFormError(`${assigneeLabel} is required.`);
-			return;
-		}
-		if (!inventoryType) {
-			setFormError("Inventory Type is required.");
-			return;
-		}
-		if (!file) {
-			setFormError("Please choose a file to upload.");
-			return;
-		}
+		setFormError("");
+		clearFieldErrors();
+		if (!assignType || !file || !inventoryType) return;
 
 		const assigneeName = assigneeOptions.find((option) => option.value === assigneeId)?.label ?? "";
 		try {
@@ -144,7 +155,7 @@ export function UploadInventory({ onClose, onSubmit, isSaving = false }: UploadI
 				file,
 			});
 		} catch (error) {
-			setFormError(apiErrorMessage(error, "Could not upload inventory. Please try again."));
+			setFormError(applyApiError(error, "Could not upload inventory. Please try again."));
 		}
 	};
 
@@ -207,30 +218,48 @@ export function UploadInventory({ onClose, onSubmit, isSaving = false }: UploadI
 					<div className={`grid grid-cols-1 gap-x-6 gap-y-5 ${assignType ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
 						{field(
 							"Select Assign Type",
-							selectControl(assignType, (value) => setAssignType(value as AssignType | ""), "Select", assignTypes),
+							selectControl(
+								assignType,
+								(value) => {
+									setAssignType(value as AssignType | "");
+									clearFieldError("assignType");
+									clearFieldError("assigneeId");
+								},
+								"Select",
+								assignTypes,
+							),
 							true,
+							"assignType",
 						)}
 						{(assignType === AssignType.CLIENT || assignType === AssignType.TECHNICIAN) &&
 							field(
 								assigneeLabel,
 								selectControl(
 									assigneeId,
-									setAssigneeId,
+									(value) => {
+										setAssigneeId(value);
+										clearFieldError("assigneeId");
+									},
 									assigneeLoading ? `Loading ${assigneeLabel.toLowerCase()}s...` : assigneePlaceholder,
 									assigneeOptions,
 									assigneeLoading,
 								),
 								true,
+								"assigneeId",
 							)}
 						{field(
 							"Inventory Type",
 							selectControl(
 								inventoryType,
-								(value) => setInventoryType(value as InventoryType | ""),
+								(value) => {
+									setInventoryType(value as InventoryType | "");
+									clearFieldError("inventoryType");
+								},
 								"Inventory Type",
 								inventoryTypes,
 							),
 							true,
+							"inventoryType",
 						)}
 					</div>
 
@@ -247,6 +276,7 @@ export function UploadInventory({ onClose, onSubmit, isSaving = false }: UploadI
 									onChange={(event) => {
 										setFile(event.target.files?.[0] ?? null);
 										setFormError("");
+										clearFieldError("file");
 									}}
 									className={`${inputClass} max-w-md cursor-pointer file:mr-3 file:rounded-md file:border-0 file:px-3 file:py-1.5 file:text-[11px] file:font-semibold ${
 										isDark
@@ -261,6 +291,7 @@ export function UploadInventory({ onClose, onSubmit, isSaving = false }: UploadI
 								)}
 							</div>,
 							true,
+							"file",
 						)}
 					</div>
 				</div>

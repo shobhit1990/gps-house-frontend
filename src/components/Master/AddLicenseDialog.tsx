@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { Loader2, X } from "lucide-react";
 import type { License } from "@/interfaces/License";
 import { useCreateLicenseMutation, useUpdateLicenseMutation } from "@/store/services/api/License";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 
 type AddLicenseDialogProps = {
 	isDark: boolean;
@@ -15,6 +16,9 @@ export function AddLicenseDialog({ isDark, license, onClose }: AddLicenseDialogP
 	const isEdit = Boolean(license);
 	const [value, setValue] = useState(license?.license ?? "");
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors({
+		license: ["license", "name"],
+	});
 	const [createLicense, { isLoading: isCreating }] = useCreateLicenseMutation();
 	const [updateLicense, { isLoading: isUpdating }] = useUpdateLicenseMutation();
 	const isSaving = isCreating || isUpdating;
@@ -22,7 +26,8 @@ export function AddLicenseDialog({ isDark, license, onClose }: AddLicenseDialogP
 	useEffect(() => {
 		setValue(license?.license ?? "");
 		setFormError("");
-	}, [license]);
+		clearFieldErrors();
+	}, [license, clearFieldErrors]);
 
 	const inputClass = `h-[37px] w-full rounded-lg border px-3 text-[12px] outline-none transition focus:ring-2 ${
 		isDark
@@ -34,10 +39,12 @@ export function AddLicenseDialog({ isDark, license, onClose }: AddLicenseDialogP
 		event.preventDefault();
 		const trimmed = value.trim();
 		if (!trimmed) {
-			setFormError("License name is required.");
+			setFieldError("license", "License name is required.");
 			return;
 		}
 
+		setFormError("");
+		clearFieldErrors();
 		try {
 			if (license) {
 				await updateLicense({ externalId: license.externalId, license: trimmed }).unwrap();
@@ -49,7 +56,7 @@ export function AddLicenseDialog({ isDark, license, onClose }: AddLicenseDialogP
 			onClose();
 		} catch (error) {
 			console.error("Failed to save license.", error);
-			setFormError(apiErrorMessage(error, "Could not save license. Please try again."));
+			setFormError(applyApiError(error, "Could not save license. Please try again."));
 		}
 	};
 
@@ -89,11 +96,13 @@ export function AddLicenseDialog({ isDark, license, onClose }: AddLicenseDialogP
 							onChange={(event) => {
 								setValue(event.target.value);
 								setFormError("");
+								clearFieldError("license");
 							}}
 							placeholder="Enter license (e.g. Transport License)"
-							aria-invalid={Boolean(formError)}
+							aria-invalid={Boolean(fieldErrors.license)}
 							className={inputClass}
 						/>
+						<FieldError message={fieldErrors.license} isDark={isDark} />
 					</label>
 					{formError && <p role="alert" className={`mt-2 text-[11px] ${isDark ? "text-rose-300" : "text-rose-600"}`}>{formError}</p>}
 				</div>

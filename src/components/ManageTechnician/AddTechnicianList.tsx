@@ -6,6 +6,8 @@ import { ChevronDown, Eye, EyeOff, Loader2, X } from "lucide-react";
 import { Status } from "@/enums/Status";
 import type { Technician } from "@/interfaces/Technician";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import {
 	digitsOnly,
 	emailErrorMessage,
@@ -93,6 +95,18 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 		technician ? valuesFromTechnician(technician) : emptyValues(),
 	);
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors<keyof TechnicianFormValues>({
+		username: ["userName", "username"],
+		password: "password",
+		confirmPassword: "confirmPassword",
+		company: ["companyName", "company"],
+		timezone: "timezone",
+		client: "client",
+		name: "name",
+		email: "email",
+		phone: "phone",
+		address: "address",
+	});
 	const [showPassword, setShowPassword] = useState(false);
 	const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 	const { data: timezones = [], isLoading: timezonesLoading } = useGetTimezonesQuery();
@@ -159,9 +173,10 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 	const update = <K extends keyof TechnicianFormValues>(key: K, value: TechnicianFormValues[K]) => {
 		setValues((current) => ({ ...current, [key]: value }));
 		setFormError("");
+		clearFieldError(key);
 	};
 
-	const field = (label: string, control: ReactNode, required = false, optionalField = false, hint?: string) => (
+	const field = (label: string, control: ReactNode, required = false, optionalField = false, hint?: string, errorKey?: keyof TechnicianFormValues) => (
 		<label className="block min-w-0">
 			<span className={labelClass}>
 				{label}
@@ -169,6 +184,7 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 				{optionalField && <span className="ml-1 font-normal text-slate-500">(Optional)</span>}
 			</span>
 			{control}
+			{errorKey ? <FieldError message={fieldErrors[errorKey]} isDark={isDark} /> : null}
 			{hint && <span className="mt-1 block text-[11px] text-slate-500">{hint}</span>}
 		</label>
 	);
@@ -176,38 +192,31 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
 		const passwordRequired = !isEditMode;
+		const errors: Partial<Record<keyof TechnicianFormValues, string>> = {};
+		if (!values.username.trim()) errors.username = "Username is required.";
+		else if (!usernamePattern.test(values.username.trim())) {
+			errors.username = "Username can only contain A-z, 0-9, _, -, ., *, and @.";
+		}
+		if (passwordRequired && !values.password) errors.password = "Password is required.";
+		if (passwordRequired && !values.confirmPassword) errors.confirmPassword = "Confirm Password is required.";
 		if (
-			!values.username.trim() ||
-			(passwordRequired && (!values.password || !values.confirmPassword)) ||
-			!values.company.trim() ||
-			!values.timezone ||
-			!values.client
+			(values.password || values.confirmPassword) &&
+			values.password !== values.confirmPassword &&
+			!errors.confirmPassword
 		) {
-			setFormError(
-				isEditMode
-					? "Username, Company Name, Timezone, and Client are required."
-					: "Username, Password, Confirm Password, Company Name, Timezone, and Client are required.",
-			);
+			errors.confirmPassword = "Password and Confirm Password must match.";
+		}
+		if (!values.company.trim()) errors.company = "Company Name is required.";
+		if (!values.timezone) errors.timezone = "Timezone is required.";
+		if (!values.client) errors.client = "Client is required.";
+		if (!isValidEmail(values.email)) errors.email = emailErrorMessage;
+		if (!isValidPhone(values.phone)) errors.phone = phoneErrorMessage;
+		if (Object.keys(errors).length > 0) {
+			setFieldErrors(errors);
 			return;
 		}
-		if (!usernamePattern.test(values.username.trim())) {
-			setFormError("Username can only contain A-z, 0-9, _, -, ., *, and @.");
-			return;
-		}
-		if (values.password || values.confirmPassword) {
-			if (values.password !== values.confirmPassword) {
-				setFormError("Password and Confirm Password must match.");
-				return;
-			}
-		}
-		if (!isValidEmail(values.email)) {
-			setFormError(emailErrorMessage);
-			return;
-		}
-		if (!isValidPhone(values.phone)) {
-			setFormError(phoneErrorMessage);
-			return;
-		}
+		setFormError("");
+		clearFieldErrors();
 
 		const phone = values.phone.trim();
 		const body = {
@@ -244,9 +253,8 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 			onSaved();
 		} catch (error) {
 			console.error(`Failed to ${isEditMode ? "update" : "create"} technician.`, error);
-			setFormError(
-				apiErrorMessage(error, `Could not ${isEditMode ? "update" : "save"} the technician. Please try again.`),
-			);
+			const general = applyApiError(error, `Could not ${isEditMode ? "update" : "save"} the technician. Please try again.`);
+			if (general) setFormError(general);
 		}
 	};
 
@@ -255,6 +263,7 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 			<button type="button" aria-label="Close technician form" className="absolute inset-0 bg-[#020617]/75 backdrop-blur-[2px]" onClick={onClose} />
 			<form
 				onSubmit={submit}
+				noValidate
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby={titleId}
@@ -317,11 +326,13 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 								value={values.username}
 								placeholder="Username"
 								onChange={(event) => update("username", event.target.value)}
+								aria-invalid={Boolean(fieldErrors.username)}
 								className={inputClass}
 							/>,
 							true,
 							false,
 							"Only contains [ A-z, 0-9, _, -, ., *, @ ]",
+							"username",
 						)}
 						{field(
 							"Password",
@@ -332,6 +343,7 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 									value={values.password}
 									placeholder={isEditMode ? "Leave blank to keep current" : "Password"}
 									onChange={(event) => update("password", event.target.value)}
+									aria-invalid={Boolean(fieldErrors.password)}
 									className={`${inputClass} pr-10`}
 								/>
 								<button
@@ -345,6 +357,8 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 							</span>,
 							!isEditMode,
 							isEditMode,
+							undefined,
+							"password",
 						)}
 						{field(
 							"Confirm Password",
@@ -355,6 +369,7 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 									value={values.confirmPassword}
 									placeholder="Confirm Password"
 									onChange={(event) => update("confirmPassword", event.target.value)}
+									aria-invalid={Boolean(fieldErrors.confirmPassword)}
 									className={`${inputClass} pr-10`}
 								/>
 								<button
@@ -368,6 +383,8 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 							</span>,
 							!isEditMode,
 							isEditMode,
+							undefined,
+							"confirmPassword",
 						)}
 						{field(
 							"Company Name",
@@ -376,9 +393,13 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 								value={values.company}
 								placeholder="Company Name"
 								onChange={(event) => update("company", event.target.value)}
+								aria-invalid={Boolean(fieldErrors.company)}
 								className={inputClass}
 							/>,
 							true,
+							false,
+							undefined,
+							"company",
 						)}
 						<label className="block min-w-0">
 							<span className={labelClass}>
@@ -390,6 +411,7 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 									value={values.timezone}
 									disabled={timezonesLoading}
 									onChange={(event) => update("timezone", event.target.value)}
+									aria-invalid={Boolean(fieldErrors.timezone)}
 									className={`${inputClass} appearance-none pr-8`}
 								>
 									<option value="">{timezonesLoading ? "Loading timezones…" : "Select Timezone"}</option>
@@ -405,6 +427,7 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 								</select>
 								<ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 							</span>
+							<FieldError message={fieldErrors.timezone} isDark={isDark} />
 						</label>
 						<label className="block min-w-0">
 							<span className={labelClass}>
@@ -416,6 +439,7 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 									value={values.client}
 									disabled={clientsLoading}
 									onChange={(event) => update("client", event.target.value)}
+									aria-invalid={Boolean(fieldErrors.client)}
 									className={`${inputClass} appearance-none pr-8`}
 								>
 									<option value="">{clientsLoading ? "Loading clients…" : "Select Client"}</option>
@@ -427,6 +451,7 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 								</select>
 								<ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
 							</span>
+							<FieldError message={fieldErrors.client} isDark={isDark} />
 						</label>
 						{field(
 							"Name",
@@ -434,10 +459,13 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 								value={values.name}
 								placeholder="Name"
 								onChange={(event) => update("name", event.target.value)}
+								aria-invalid={Boolean(fieldErrors.name)}
 								className={inputClass}
 							/>,
 							false,
 							true,
+							undefined,
+							"name",
 						)}
 						{field(
 							"Email",
@@ -446,10 +474,13 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 								value={values.email}
 								placeholder="Email"
 								onChange={(event) => update("email", event.target.value.trim())}
+								aria-invalid={Boolean(fieldErrors.email)}
 								className={inputClass}
 							/>,
 							false,
 							true,
+							undefined,
+							"email",
 						)}
 						{field(
 							"Phone",
@@ -460,10 +491,13 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 								value={values.phone}
 								placeholder="10 digit phone"
 								onChange={(event) => update("phone", digitsOnly(event.target.value, PHONE_MAX_LENGTH))}
+								aria-invalid={Boolean(fieldErrors.phone)}
 								className={inputClass}
 							/>,
 							false,
 							true,
+							undefined,
+							"phone",
 						)}
 						<label className="block min-w-0 sm:col-span-2">
 							<span className={labelClass}>
@@ -473,8 +507,10 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 								value={values.address}
 								placeholder="Address"
 								onChange={(event) => update("address", event.target.value)}
+								aria-invalid={Boolean(fieldErrors.address)}
 								className={inputClass}
 							/>
+							<FieldError message={fieldErrors.address} isDark={isDark} />
 						</label>
 					</div>
 				</div>
@@ -489,6 +525,7 @@ export function AddTechnicianList({ onClose, onSaved, technician }: AddTechnicia
 						onClick={() => {
 							setValues(technician ? valuesFromTechnician(technician) : emptyValues());
 							setFormError("");
+							clearFieldErrors();
 							setShowPassword(false);
 							setShowConfirmPassword(false);
 						}}

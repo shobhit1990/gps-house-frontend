@@ -11,6 +11,20 @@ import {
 } from "@/store/services/api/AddDevice";
 import { useGetClientMasterQuery, useGetDeviceTypeMasterQuery } from "@/store/services/api/Master";
 import { buildDevicePayload } from "@/components/VehicleForm/vehiclePayloads";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
+
+/** Form field key -> backend field name(s), so API errors land under the right input. */
+const deviceFieldAliases = {
+    imei: [],
+    sim: ["simNumber", "sim_number"],
+    simOperator: ["sim_operator"],
+    secondarySim: ["secondarySimNumber", "secondary_sim_number"],
+    secondarySimOperator: ["secondary_sim_operator"],
+    deviceType: ["device_type"],
+    deviceClient: ["client"],
+} as const;
+type DeviceFieldKey = keyof typeof deviceFieldAliases;
 
 type AddDeviceDialogProps = {
     isDark: boolean;
@@ -69,6 +83,8 @@ export function AddDeviceDialog({ isDark, onClose, onSaved, deviceId }: AddDevic
     const isSaving = creatingDevice || updatingDevice;
     const [values, setValues] = useState<Record<string, string>>(emptyValues);
     const [formError, setFormError] = useState("");
+    const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } =
+        useFieldErrors<DeviceFieldKey>(deviceFieldAliases);
 
     const deviceTypeOptions = useMemo(
         () =>
@@ -109,17 +125,22 @@ export function AddDeviceDialog({ isDark, onClose, onSaved, deviceId }: AddDevic
 
     const save = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        const missing = addDeviceFields.find((field) => field.required && !values[field.name]?.trim());
-        if (missing) {
-            setFormError(`${missing.label} is required.`);
-            return;
-        }
+        const errors: Partial<Record<DeviceFieldKey, string>> = {};
+        addDeviceFields.forEach((field) => {
+            if (field.required && !values[field.name]?.trim()) errors[field.name as DeviceFieldKey] = `${field.label} is required.`;
+        });
 
         const secondarySim = values.secondarySim?.trim() ?? "";
         if (secondarySim && secondarySim.length !== 24) {
-            setFormError("Secondary Sim Number must contain exactly 24 digits.");
+            errors.secondarySim = "Secondary Sim Number must contain exactly 24 digits.";
+        }
+        if (Object.keys(errors).length > 0) {
+            setFormError("");
+            setFieldErrors(errors);
             return;
         }
+        setFormError("");
+        clearFieldErrors();
 
         try {
             const body = buildDevicePayload(values);
@@ -136,7 +157,7 @@ export function AddDeviceDialog({ isDark, onClose, onSaved, deviceId }: AddDevic
         } catch (error) {
             console.error(`Failed to ${isEditMode ? "update" : "create"} device.`, error);
             setFormError(
-                apiErrorMessage(error, `Could not ${isEditMode ? "update" : "create"} the device. Please try again.`),
+                applyApiError(error, `Could not ${isEditMode ? "update" : "create"} the device. Please try again.`),
             );
         }
     };
@@ -189,7 +210,9 @@ export function AddDeviceDialog({ isDark, onClose, onSaved, deviceId }: AddDevic
                                         onChange={(event) => {
                                             setValues((current) => ({ ...current, [field.name]: event.target.value }));
                                             setFormError("");
+                                            clearFieldError(field.name as DeviceFieldKey);
                                         }}
+                                        aria-invalid={Boolean(fieldErrors[field.name as DeviceFieldKey])}
                                         className={inputClass}
                                     >
                                         {field.name === "deviceType" && (
@@ -217,10 +240,13 @@ export function AddDeviceDialog({ isDark, onClose, onSaved, deviceId }: AddDevic
                                         onChange={(event) => {
                                             setValues((current) => ({ ...current, [field.name]: event.target.value }));
                                             setFormError("");
+                                            clearFieldError(field.name as DeviceFieldKey);
                                         }}
+                                        aria-invalid={Boolean(fieldErrors[field.name as DeviceFieldKey])}
                                         className={inputClass}
                                     />
                                 )}
+                                <FieldError message={fieldErrors[field.name as DeviceFieldKey]} isDark={isDark} />
                             </label>
                         ))}
                     </div>

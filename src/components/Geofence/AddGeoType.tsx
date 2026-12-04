@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { Loader2, X } from "lucide-react";
 import type { GeoType } from "@/interfaces/GeoType";
 import { useCreateGeoTypeMutation, useUpdateGeoTypeMutation } from "@/store/services/api/GeoType";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 
 type AddGeoTypeDialogProps = {
 	isDark: boolean;
@@ -15,6 +16,9 @@ export function AddGeoTypeDialog({ isDark, geoType, onClose }: AddGeoTypeDialogP
 	const isEdit = Boolean(geoType);
 	const [geofType, setGeofType] = useState(geoType?.geofType ?? "");
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors({
+		geofType: ["geof_type", "geoType", "geo_type", "name"],
+	});
 	const [createGeoType, { isLoading: isCreating }] = useCreateGeoTypeMutation();
 	const [updateGeoType, { isLoading: isUpdating }] = useUpdateGeoTypeMutation();
 	const isSaving = isCreating || isUpdating;
@@ -22,7 +26,8 @@ export function AddGeoTypeDialog({ isDark, geoType, onClose }: AddGeoTypeDialogP
 	useEffect(() => {
 		setGeofType(geoType?.geofType ?? "");
 		setFormError("");
-	}, [geoType]);
+		clearFieldErrors();
+	}, [geoType, clearFieldErrors]);
 
 	const inputClass = `h-[37px] w-full rounded-lg border px-3 text-[12px] outline-none transition focus:ring-2 ${
 		isDark
@@ -34,10 +39,12 @@ export function AddGeoTypeDialog({ isDark, geoType, onClose }: AddGeoTypeDialogP
 		event.preventDefault();
 		const trimmed = geofType.trim();
 		if (!trimmed) {
-			setFormError("Geo type name is required.");
+			setFieldError("geofType", "Geo type name is required.");
 			return;
 		}
 
+		setFormError("");
+		clearFieldErrors();
 		try {
 			if (geoType) {
 				await updateGeoType({ externalId: geoType.externalId, geofType: trimmed }).unwrap();
@@ -49,7 +56,7 @@ export function AddGeoTypeDialog({ isDark, geoType, onClose }: AddGeoTypeDialogP
 			onClose();
 		} catch (error) {
 			console.error("Failed to save geo type.", error);
-			setFormError(apiErrorMessage(error, "Could not save geo type. Please try again."));
+			setFormError(applyApiError(error, "Could not save geo type. Please try again."));
 		}
 	};
 
@@ -89,11 +96,13 @@ export function AddGeoTypeDialog({ isDark, geoType, onClose }: AddGeoTypeDialogP
 							onChange={(event) => {
 								setGeofType(event.target.value);
 								setFormError("");
+								clearFieldError("geofType");
 							}}
 							placeholder="Enter geo type (e.g. ATM, Bank)"
-							aria-invalid={Boolean(formError)}
+							aria-invalid={Boolean(fieldErrors.geofType)}
 							className={inputClass}
 						/>
+						<FieldError message={fieldErrors.geofType} isDark={isDark} />
 					</label>
 					{formError && <p role="alert" className={`mt-2 text-[11px] ${isDark ? "text-rose-300" : "text-rose-600"}`}>{formError}</p>}
 				</div>

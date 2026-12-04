@@ -12,12 +12,27 @@ import {
 	formFromPayment,
 	type PaymentFormState,
 } from "@/components/Payment/paymentFormHelpers";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors, type ApplyApiError } from "@/hooks/useFieldErrors";
+
+const paymentFieldKeys: readonly (keyof PaymentFormState)[] = [
+	"type",
+	"transporter",
+	"vehicle",
+	"sellingPrice",
+	"paymentTerm",
+	"installationDate",
+	"rentalDueDate",
+	"technicianName",
+	"rental",
+	"remark",
+];
 
 export type PaymentFormValues = CreatePaymentDetailsRequest;
 
 type AddPaymentProps = {
 	onClose: () => void;
-	onSubmit: (values: PaymentFormValues) => void | Promise<void>;
+	onSubmit: (values: PaymentFormValues, applyApiError?: ApplyApiError) => void | Promise<void>;
 	initialValues?: PaymentDetails;
 	/** Prefill transporter (and type) when opening Add for a specific transporter. */
 	seedTransporterId?: string;
@@ -54,7 +69,8 @@ export function AddPayment({
 	const [form, setForm] = useState<PaymentFormState>(() =>
 		initialValues ? formFromPayment(initialValues, transporterMaster, vehicleMaster) : seededForm(),
 	);
-	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } =
+		useFieldErrors<keyof PaymentFormState>(paymentFieldKeys);
 
 	const isVehicleType = form.type === PaymentDetailsType.VEHICLE;
 
@@ -86,7 +102,8 @@ export function AddPayment({
 			if (key === "transporter") next.vehicle = "";
 			return next;
 		});
-		setFormError("");
+		clearFieldError(key);
+		if (key === "type" || key === "transporter") clearFieldError("vehicle");
 	};
 
 	const hydrate = (payment?: PaymentDetails) => {
@@ -95,7 +112,7 @@ export function AddPayment({
 				? formFromPayment(payment, transporterMaster, vehicleMaster)
 				: seededForm(),
 		);
-		setFormError("");
+		clearFieldErrors();
 	};
 
 	useEffect(() => {
@@ -126,7 +143,13 @@ export function AddPayment({
 	}`;
 	const labelClass = `mb-1.5 block text-[12px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`;
 
-	const field = (label: string, control: ReactNode, required = false, optional = false) => (
+	const field = (
+		label: string,
+		control: ReactNode,
+		required = false,
+		optional = false,
+		errorKey?: keyof PaymentFormState,
+	) => (
 		<label className="block min-w-0">
 			<span className={labelClass}>
 				{label}
@@ -134,6 +157,7 @@ export function AddPayment({
 				{optional ? <span className="ml-1 font-normal text-slate-500">(Optional)</span> : null}
 			</span>
 			{control}
+			{errorKey ? <FieldError message={fieldErrors[errorKey]} isDark={isDark} /> : null}
 		</label>
 	);
 
@@ -149,6 +173,7 @@ export function AddPayment({
 				value={String(form[key] ?? "")}
 				disabled={disabled}
 				onChange={(event) => update(key, event.target.value as PaymentFormState[typeof key])}
+				aria-invalid={Boolean(fieldErrors[key])}
 				className={`${inputClass} appearance-none pr-8 disabled:opacity-60`}
 			>
 				<option value="">{placeholder}</option>
@@ -164,10 +189,11 @@ export function AddPayment({
 		event.preventDefault();
 		const result = buildPaymentPayload(form);
 		if (result.error) {
-			setFormError(result.error);
+			setFieldErrors(result.fields ?? {});
 			return;
 		}
-		await onSubmit(result.payload);
+		clearFieldErrors();
+		await onSubmit(result.payload, applyApiError);
 	};
 
 	return (
@@ -208,17 +234,8 @@ export function AddPayment({
 				</header>
 
 				<div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6 sm:py-6">
-					{formError ? (
-						<p
-							role="alert"
-							className={`mb-5 rounded-lg border px-3 py-2 text-[12px] ${isDark ? "border-rose-400/20 bg-rose-400/[0.08] text-rose-200" : "border-rose-200 bg-rose-50 text-rose-700"}`}
-						>
-							{formError}
-						</p>
-					) : null}
-
 					<div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
-						{field("Type", selectControl("type", "Select", paymentDetailsTypeOptions), true)}
+						{field("Type", selectControl("type", "Select", paymentDetailsTypeOptions), true, false, "type")}
 						{field(
 							"Transporter",
 							selectControl(
@@ -228,6 +245,8 @@ export function AddPayment({
 								transportersLoading,
 							),
 							true,
+							false,
+							"transporter",
 						)}
 						{isVehicleType
 							? field(
@@ -245,6 +264,8 @@ export function AddPayment({
 										vehiclesLoading,
 									),
 									true,
+									false,
+									"vehicle",
 								)
 							: null}
 						{field(
@@ -254,18 +275,26 @@ export function AddPayment({
 								inputMode="decimal"
 								value={form.sellingPrice}
 								onChange={(event) => update("sellingPrice", decimalOnly(event.target.value))}
+								aria-invalid={Boolean(fieldErrors.sellingPrice)}
 								className={inputClass}
 							/>,
+							false,
+							false,
+							"sellingPrice",
 						)}
-						{field("Payment Term", selectControl("paymentTerm", "Select", paymentTermOptions), true)}
+						{field("Payment Term", selectControl("paymentTerm", "Select", paymentTermOptions), true, false, "paymentTerm")}
 						{field(
 							"Installation Date",
 							<input
 								type="date"
 								value={form.installationDate}
 								onChange={(event) => update("installationDate", event.target.value)}
+								aria-invalid={Boolean(fieldErrors.installationDate)}
 								className={inputClass}
 							/>,
+							false,
+							false,
+							"installationDate",
 						)}
 						{field(
 							"Rental Due Date",
@@ -273,8 +302,12 @@ export function AddPayment({
 								type="date"
 								value={form.rentalDueDate}
 								onChange={(event) => update("rentalDueDate", event.target.value)}
+								aria-invalid={Boolean(fieldErrors.rentalDueDate)}
 								className={inputClass}
 							/>,
+							false,
+							false,
+							"rentalDueDate",
 						)}
 						{field(
 							"Technician Name",
@@ -282,10 +315,12 @@ export function AddPayment({
 								value={form.technicianName}
 								placeholder="Technician Name"
 								onChange={(event) => update("technicianName", event.target.value)}
+								aria-invalid={Boolean(fieldErrors.technicianName)}
 								className={inputClass}
 							/>,
 							false,
 							true,
+							"technicianName",
 						)}
 						{field(
 							"Rental",
@@ -295,10 +330,12 @@ export function AddPayment({
 								value={form.rental}
 								placeholder="Rental"
 								onChange={(event) => update("rental", decimalOnly(event.target.value))}
+								aria-invalid={Boolean(fieldErrors.rental)}
 								className={inputClass}
 							/>,
 							false,
 							true,
+							"rental",
 						)}
 
 						<label className="block min-w-0 sm:col-span-2 xl:col-span-4">
@@ -310,8 +347,10 @@ export function AddPayment({
 								maxLength={50}
 								placeholder="Remark"
 								onChange={(event) => update("remark", event.target.value)}
+								aria-invalid={Boolean(fieldErrors.remark)}
 								className={inputClass}
 							/>
+							<FieldError message={fieldErrors.remark} isDark={isDark} />
 							<span className="mt-1 block text-[11px] text-slate-500">Max 50 chars</span>
 						</label>
 					</div>

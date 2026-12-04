@@ -75,6 +75,7 @@ export function AddDevice({
 
 	useEffect(() => {
 		setSelectedDeviceValue(selectedDeviceId);
+		if (selectedDeviceId) setFormOpen(true);
 	}, [selectedDeviceId]);
 
 	const inputClass = `h-9 w-full rounded-md border px-3 text-[12px] font-normal outline-none transition focus:ring-2 ${
@@ -298,9 +299,23 @@ export function AddDevice({
 	return (
 		<section aria-label="Add device">
 			<div className="mb-2 max-w-[250px]">
-				<label htmlFor="device-master-select" className={`text-[12px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>
-					Device
-				</label>
+				<div className="flex items-center gap-4">
+					<label htmlFor="device-add-btn" className={`text-[12px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>
+						Device
+					</label>
+					<button
+						id="device-add-btn"
+						type="button"
+						onClick={startNewDevice}
+						className={`text-[12px] font-medium underline underline-offset-2 transition ${
+							isDark ? "text-cyan-300 hover:text-cyan-200" : "text-cyan-700 hover:text-cyan-800"
+						}`}
+					>
+						Add Device
+					</button>
+				</div>
+				{/* TODO: Device dropdown temporarily disabled — abhi ke liye sirf Add hoga.
+				    Dropdown wala code bas comment kiya hai, hataya nahi hai. Wapas lana ho to is comment block ko hatakar select ko render kar do.
 				<div className="flex justify-end">
 					<button
 						type="button"
@@ -340,6 +355,7 @@ export function AddDevice({
 						Could not load devices from master.
 					</span>
 				)}
+				*/}
 				{deviceError && (
 					<span role="alert" className="mt-1 block text-[11px] text-rose-500">
 						{deviceError}

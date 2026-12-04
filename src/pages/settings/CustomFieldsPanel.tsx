@@ -4,6 +4,8 @@ import { Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { DeleteConfirmDialog } from "@/components/common/DeleteConfirmDialog";
 import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import { useSelector } from "@/store/hooks";
 import { selectCurrentUser } from "@/store/slices/authSlice";
 import { vehicles } from "@/components/data/vehicles";
@@ -16,6 +18,8 @@ const actionButtonClass =
 const viewOnOptions = ["Vehicle list", "Vehicle detail", "Dashboard", "Reports", "Certificate"];
 const entityOptions = ["Vehicle", "Device", "Transporter", "Driver"];
 const blankField = (): CustomFieldDraft => ({ fieldName: "", viewOn: "" });
+type CustomFieldKey = "client" | "username" | "entity" | "fieldName";
+const customFieldKeys: readonly CustomFieldKey[] = ["client", "username", "entity", "fieldName"];
 
 export function CustomFieldsPanel({
   section,
@@ -35,6 +39,7 @@ export function CustomFieldsPanel({
   const [fields, setFields] = useState<CustomFieldDraft[]>([blankField()]);
   const [search, setSearch] = useState("");
   const [pendingDelete, setPendingDelete] = useState<CustomFieldRecord | null>(null);
+  const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors } = useFieldErrors<CustomFieldKey>(customFieldKeys);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -45,15 +50,17 @@ export function CustomFieldsPanel({
   }, [draft.customFields, search]);
 
   const saveFields = () => {
-    if (!client || !username || !entity) {
-      toast.error("Choose who the fields are for");
-      return;
-    }
     const ready = fields.filter((field) => field.fieldName.trim());
-    if (ready.length === 0) {
-      toast.error("Add at least one field name");
+    if (!client || !username || !entity || ready.length === 0) {
+      const errors: Partial<Record<CustomFieldKey, string>> = {};
+      if (!client) errors.client = "Choose a client";
+      if (!username) errors.username = "Choose a username";
+      if (!entity) errors.entity = "Choose what the fields are for";
+      if (ready.length === 0) errors.fieldName = "Add at least one field name";
+      setFieldErrors(errors);
       return;
     }
+    clearFieldErrors();
     const createdBy = currentUser?.name || currentUser?.username || "demo";
     update("customFields", [
       ...ready.map((field) => ({
@@ -82,26 +89,50 @@ export function CustomFieldsPanel({
         />
         <div className="grid gap-4 lg:grid-cols-3">
           <Field label="Custom fields for" required>
-            <SelectInput value={client} onChange={(event) => setClient(event.target.value)}>
+            <SelectInput
+              value={client}
+              aria-invalid={Boolean(fieldErrors.client)}
+              onChange={(event) => {
+                setClient(event.target.value);
+                clearFieldError("client");
+              }}
+            >
               <option value="">Select client</option>
               {clients.map((name) => (
                 <option key={name} value={name}>{name}</option>
               ))}
             </SelectInput>
+            <FieldError message={fieldErrors.client} isDark={isDark} />
           </Field>
           <Field label="Create for" required>
-            <SelectInput value={username} onChange={(event) => setUsername(event.target.value)}>
+            <SelectInput
+              value={username}
+              aria-invalid={Boolean(fieldErrors.username)}
+              onChange={(event) => {
+                setUsername(event.target.value);
+                clearFieldError("username");
+              }}
+            >
               <option value="">Select username</option>
               <option value={currentUser?.username || "demo"}>{currentUser?.username || "demo"}</option>
             </SelectInput>
+            <FieldError message={fieldErrors.username} isDark={isDark} />
           </Field>
           <Field label="For" required>
-            <SelectInput value={entity} onChange={(event) => setEntity(event.target.value)}>
+            <SelectInput
+              value={entity}
+              aria-invalid={Boolean(fieldErrors.entity)}
+              onChange={(event) => {
+                setEntity(event.target.value);
+                clearFieldError("entity");
+              }}
+            >
               <option value="">Select</option>
               {entityOptions.map((option) => (
                 <option key={option} value={option}>{option}</option>
               ))}
             </SelectInput>
+            <FieldError message={fieldErrors.entity} isDark={isDark} />
           </Field>
         </div>
         <button
@@ -119,10 +150,13 @@ export function CustomFieldsPanel({
                 <TextInput
                   value={field.fieldName}
                   placeholder="Field name"
-                  onChange={(event) =>
-                    setFields((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, fieldName: event.target.value } : item)))
-                  }
+                  aria-invalid={index === 0 && Boolean(fieldErrors.fieldName)}
+                  onChange={(event) => {
+                    clearFieldError("fieldName");
+                    setFields((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, fieldName: event.target.value } : item)));
+                  }}
                 />
+                {index === 0 && <FieldError message={fieldErrors.fieldName} isDark={isDark} />}
               </Field>
               <Field label="View on" required>
                 <SelectInput

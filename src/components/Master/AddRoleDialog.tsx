@@ -3,7 +3,8 @@ import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Status } from "@/enums/Status";
 import type { CreateRoleRequest, RoleRecord } from "@/interfaces/RoleManagement";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import { useCreateRoleMutation, useUpdateRoleMutation } from "@/store/services/api/Role";
 
 type AddRoleDialogProps = {
@@ -20,6 +21,10 @@ export function AddRoleDialog({ isDark, role, onClose }: AddRoleDialogProps) {
 		status: role?.status ?? Status.ACTIVE,
 	});
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors({
+		roleCode: ["role_code", "code"],
+		name: ["role_name", "roleName"],
+	});
 	const [createRole, { isLoading: isCreating }] = useCreateRoleMutation();
 	const [updateRole, { isLoading: isUpdating }] = useUpdateRoleMutation();
 	const isSaving = isCreating || isUpdating;
@@ -31,7 +36,8 @@ export function AddRoleDialog({ isDark, role, onClose }: AddRoleDialogProps) {
 			status: role?.status ?? Status.ACTIVE,
 		});
 		setFormError("");
-	}, [role]);
+		clearFieldErrors();
+	}, [role, clearFieldErrors]);
 
 	const inputClass = `h-[37px] w-full rounded-lg border px-3 text-[12px] outline-none transition focus:ring-2 ${
 		isDark
@@ -47,10 +53,15 @@ export function AddRoleDialog({ isDark, role, onClose }: AddRoleDialogProps) {
 			status: values.status,
 		};
 		if (!payload.roleCode || !payload.name) {
-			setFormError("Role Code and Name are required.");
+			const errors: { roleCode?: string; name?: string } = {};
+			if (!payload.roleCode) errors.roleCode = "Role Code is required.";
+			if (!payload.name) errors.name = "Name is required.";
+			setFieldErrors(errors);
 			return;
 		}
 
+		setFormError("");
+		clearFieldErrors();
 		try {
 			if (role) {
 				await updateRole({ externalId: role.externalId, ...payload }).unwrap();
@@ -62,7 +73,7 @@ export function AddRoleDialog({ isDark, role, onClose }: AddRoleDialogProps) {
 			onClose();
 		} catch (error) {
 			console.error("Failed to save role.", error);
-			setFormError(apiErrorMessage(error, "Could not save the role. Please try again."));
+			setFormError(applyApiError(error, "Could not save the role. Please try again."));
 		}
 	};
 
@@ -87,11 +98,13 @@ export function AddRoleDialog({ isDark, role, onClose }: AddRoleDialogProps) {
 				<div className="space-y-4 px-5 py-5">
 					<label className="block">
 						<span className={`mb-1.5 block text-[12px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>Role Code<span className="text-rose-400"> *</span></span>
-						<input autoFocus value={values.roleCode} onChange={(event) => { setValues((current) => ({ ...current, roleCode: event.target.value })); setFormError(""); }} placeholder="Enter role code" aria-invalid={Boolean(formError)} className={inputClass} />
+						<input autoFocus value={values.roleCode} onChange={(event) => { setValues((current) => ({ ...current, roleCode: event.target.value })); setFormError(""); clearFieldError("roleCode"); }} placeholder="Enter role code" aria-invalid={Boolean(fieldErrors.roleCode)} className={inputClass} />
+						<FieldError message={fieldErrors.roleCode} isDark={isDark} />
 					</label>
 					<label className="block">
 						<span className={`mb-1.5 block text-[12px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>Name<span className="text-rose-400"> *</span></span>
-						<input value={values.name} onChange={(event) => { setValues((current) => ({ ...current, name: event.target.value })); setFormError(""); }} placeholder="Enter role name" aria-invalid={Boolean(formError)} className={inputClass} />
+						<input value={values.name} onChange={(event) => { setValues((current) => ({ ...current, name: event.target.value })); setFormError(""); clearFieldError("name"); }} placeholder="Enter role name" aria-invalid={Boolean(fieldErrors.name)} className={inputClass} />
+						<FieldError message={fieldErrors.name} isDark={isDark} />
 					</label>
 					{/* <label className="block">
 						<span className={`mb-1.5 block text-[12px] font-medium ${isDark ? "text-slate-300" : "text-slate-700"}`}>Status</span>

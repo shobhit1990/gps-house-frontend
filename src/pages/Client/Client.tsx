@@ -13,6 +13,8 @@ import { UserType } from "@/enums/UserType";
 import type { Client as ClientEntity } from "@/interfaces/Client";
 import { actionIconButtonClass } from "@/lib/actionIconButtonClass";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import { indexMasterNames, masterLabel } from "@/lib/masterRef";
 import { useDeleteClientMutation, useGetClientsQuery, useUpdateClientMutation } from "@/store/services/api/Client";
 import { useGetLanguagesQuery, useGetOwnerMasterQuery, useGetTimezonesQuery } from "@/store/services/api/Master";
@@ -182,6 +184,10 @@ export default function Client() {
 	const [pendingStatusClient, setPendingStatusClient] = useState<ClientRecord | null>(null);
 	const [selectedStatus, setSelectedStatus] = useState<Status>(Status.ACTIVE);
 	const [statusReason, setStatusReason] = useState("");
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors<"status" | "reason">([
+		"status",
+		"reason",
+	]);
 	const [suspendingId, setSuspendingId] = useState<string | null>(null);
 
 	const visibleColumns = columns.filter((column) => !hiddenColumns.includes(column.key));
@@ -218,25 +224,28 @@ export default function Client() {
 		setPendingStatusClient(row);
 		setSelectedStatus(row.active ? Status.INACTIVE : Status.ACTIVE);
 		setStatusReason("");
+		clearFieldErrors();
 	};
 
 	const closeStatusDialog = () => {
 		if (isUpdatingStatus) return;
 		setPendingStatusClient(null);
 		setStatusReason("");
+		clearFieldErrors();
 	};
 
 	const confirmStatusChange = async () => {
 		if (!pendingStatusClient) return;
 		const currentStatus = pendingStatusClient.active ? Status.ACTIVE : Status.INACTIVE;
 		if (selectedStatus === currentStatus) {
-			toast.error("Select a different status to change.");
+			setFieldError("status", "Select a different status to change.");
 			return;
 		}
 		if (selectedStatus === Status.INACTIVE && !statusReason.trim()) {
-			toast.error("Please enter a reason when setting Inactive.");
+			setFieldError("reason", "Please enter a reason when setting Inactive.");
 			return;
 		}
+		clearFieldErrors();
 		try {
 			await updateClient({
 				externalId: pendingStatusClient.id,
@@ -253,7 +262,8 @@ export default function Client() {
 			void refetch();
 		} catch (error) {
 			console.error("Failed to update client status.", error);
-			toast.error(apiErrorMessage(error, "Could not update the client status."));
+			const general = applyApiError(error, "Could not update the client status.");
+			if (general) toast.error(general);
 		}
 	};
 
@@ -550,12 +560,17 @@ export default function Client() {
 							</span>
 							<select
 								value={selectedStatus}
-								onChange={(event) => setSelectedStatus(event.target.value as Status)}
+								onChange={(event) => {
+									setSelectedStatus(event.target.value as Status);
+									clearFieldError("status");
+								}}
+								aria-invalid={Boolean(fieldErrors.status)}
 								className={`${inputClass(isDark)} ${isDark ? "[color-scheme:dark]" : ""}`}
 							>
 								<option value={Status.ACTIVE}>Active</option>
 								<option value={Status.INACTIVE}>Inactive</option>
 							</select>
+							<FieldError message={fieldErrors.status} isDark={isDark} />
 						</label>
 						{selectedStatus === Status.INACTIVE ? (
 							<label className="mt-4 block">
@@ -564,11 +579,16 @@ export default function Client() {
 								</span>
 								<textarea
 									value={statusReason}
-									onChange={(event) => setStatusReason(event.target.value)}
+									onChange={(event) => {
+										setStatusReason(event.target.value);
+										clearFieldError("reason");
+									}}
 									rows={3}
 									placeholder={`Why is this client being set ${statusLabel(selectedStatus).toLowerCase()}?`}
+									aria-invalid={Boolean(fieldErrors.reason)}
 									className={`${inputClass(isDark)} h-auto resize-none py-2`}
 								/>
+								<FieldError message={fieldErrors.reason} isDark={isDark} />
 							</label>
 						) : null}
 						<div className="mt-5 flex justify-end gap-2">

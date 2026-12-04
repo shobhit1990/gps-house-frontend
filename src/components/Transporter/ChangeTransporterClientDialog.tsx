@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import { useGetClientMasterQuery } from "@/store/services/api/Master";
 import { useUpdateTransporterMutation } from "@/store/services/api/Transporter";
 
@@ -26,15 +27,20 @@ export function ChangeTransporterClientDialog({
 	const [updateTransporter, { isLoading: isSaving }] = useUpdateTransporterMutation();
 	const [client, setClient] = useState(clientId);
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldError, clearFieldError, clearFieldErrors, applyApiError } = useFieldErrors({
+		client: ["client", "clientId"],
+	});
 
 	useEffect(() => {
 		setClient(clientId);
 		setFormError("");
-	}, [clientId, transporterId]);
+		clearFieldErrors();
+	}, [clientId, transporterId, clearFieldErrors]);
 
 	const resetForm = () => {
 		setClient(clientId);
 		setFormError("");
+		clearFieldErrors();
 	};
 
 	const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -44,9 +50,11 @@ export function ChangeTransporterClientDialog({
 			return;
 		}
 		if (!client.trim()) {
-			setFormError("Please select a client.");
+			setFieldError("client", "Please select a client.");
 			return;
 		}
+		setFormError("");
+		clearFieldErrors();
 		try {
 			await updateTransporter({
 				externalId: transporterId,
@@ -61,7 +69,8 @@ export function ChangeTransporterClientDialog({
 			onClose();
 		} catch (error) {
 			console.error("Failed to update transporter client.", error);
-			setFormError(apiErrorMessage(error, "Could not update the transporter client."));
+			const general = applyApiError(error, "Could not update the transporter client.");
+			if (general) setFormError(general);
 		}
 	};
 
@@ -93,6 +102,7 @@ export function ChangeTransporterClientDialog({
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="change-transporter-client-title"
+				noValidate
 				onSubmit={(event) => void handleSubmit(event)}
 				className={`app-dialog-panel w-full max-w-xl overflow-hidden rounded-2xl border shadow-[0_24px_80px_rgba(0,0,0,0.5)] ${
 					isDark ? "border-white/[0.10] bg-[#0a1630]" : "border-slate-200 bg-white"
@@ -149,7 +159,9 @@ export function ChangeTransporterClientDialog({
 								onChange={(event) => {
 									setClient(event.target.value);
 									setFormError("");
+									clearFieldError("client");
 								}}
+								aria-invalid={Boolean(fieldErrors.client)}
 								disabled={clientsLoading || isSaving}
 								className={`${inputClass} appearance-none pr-9 disabled:opacity-60`}
 							>
@@ -168,6 +180,7 @@ export function ChangeTransporterClientDialog({
 								⌄
 							</span>
 						</span>
+						<FieldError message={fieldErrors.client} isDark={isDark} />
 					</label>
 				</div>
 

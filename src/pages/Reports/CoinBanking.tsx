@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { useAuth } from "@/contexts/AuthContext";
 import { Status } from "@/enums/Status";
-import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { FieldError } from "@/components/common/FieldError";
+import { useFieldErrors } from "@/hooks/useFieldErrors";
 import type { MasterOption } from "@/interfaces/EntityMaster";
 import type { TransferCoin } from "@/interfaces/TransferCoin";
 import { useGetClientMasterQuery, useGetTransporterMasterQuery } from "@/store/services/api/Master";
@@ -38,6 +39,14 @@ const assignTypes = ["Transporter", "Client"] as const;
 type AssignType = (typeof assignTypes)[number];
 
 const houseAccount = "gpshouse";
+
+/** Form field key -> backend field name(s), so API errors land under the right input. */
+const transferFieldAliases = {
+	assignType: ["assignTo"],
+	assignee: ["client", "transporter"],
+	coins: [],
+} as const;
+type TransferFieldKey = keyof typeof transferFieldAliases;
 
 const formatAdded = (value?: string | number | null) => {
 	const text = value == null ? "" : String(value).trim();
@@ -93,6 +102,8 @@ export default function CoinBanking() {
 	const [assignee, setAssignee] = useState("");
 	const [coins, setCoins] = useState("0");
 	const [formError, setFormError] = useState("");
+	const { fieldErrors, setFieldErrors, clearFieldError, clearFieldErrors, applyApiError } =
+		useFieldErrors<TransferFieldKey>(transferFieldAliases);
 
 	const rows = useMemo(() => transfers.map((transfer) => toCoinRecord(transfer, clients, transporters)), [transfers, clients, transporters]);
 	const houseBalance = useMemo(() => {
@@ -137,6 +148,7 @@ export default function CoinBanking() {
 		setAssignee("");
 		setCoins("0");
 		setFormError("");
+		clearFieldErrors();
 	};
 
 	const saveTransfer = async (event: FormEvent) => {
@@ -145,17 +157,22 @@ export default function CoinBanking() {
 		const amount = Number(coins);
 		const selected = assigneeOptions.find((option) => option.id === assignee);
 		if (!selected) {
-			setFormError(assignType === "Client" ? "Select a client." : "Select a transporter.");
+			setFormError("");
+			setFieldErrors({ assignee: assignType === "Client" ? "Select a client." : "Select a transporter." });
 			return;
 		}
 		if (!Number.isInteger(amount) || amount <= 0) {
-			setFormError("No. of Coins must be a whole number greater than 0.");
+			setFormError("");
+			setFieldErrors({ coins: "No. of Coins must be a whole number greater than 0." });
 			return;
 		}
 		if (amount > houseBalance && houseBalance > 0) {
-			setFormError("Not enough coins.");
+			setFormError("");
+			setFieldErrors({ coins: "Not enough coins." });
 			return;
 		}
+		setFormError("");
+		clearFieldErrors();
 
 		const assignTo = assignType === "Client" ? "client" : "transporter";
 		try {
@@ -173,7 +190,7 @@ export default function CoinBanking() {
 			resetTransfer();
 			setShowTransfer(false);
 		} catch (error) {
-			setFormError(apiErrorMessage(error, "Could not transfer coins. Please try again."));
+			setFormError(applyApiError(error, "Could not transfer coins. Please try again."));
 		}
 	};
 
@@ -319,24 +336,31 @@ export default function CoinBanking() {
 								</p>
 							)}
 							<div className="flex flex-col gap-4">
-								<label className="relative block">
-									<span className="sr-only">Assign type</span>
-									<select aria-label="Assign type" value={assignType} onChange={(event) => { setAssignType(event.target.value as AssignType); setAssignee(""); setFormError(""); }} className={`${inputClass} h-10 appearance-none pr-8`}>
-										{assignTypes.map((type) => <option key={type} value={type}>{type}</option>)}
-									</select>
-									<ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-								</label>
-								<label className="relative block">
-									<span className="sr-only">Select {assignType}</span>
-									<select required aria-label={`Select ${assignType}`} value={assignee} onChange={(event) => { setAssignee(event.target.value); setFormError(""); }} className={`${inputClass} h-10 appearance-none pr-8`}>
-										<option value="">Select {assignType}</option>
-										{assigneeOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
-									</select>
-									<ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-								</label>
+								<div>
+									<label className="relative block">
+										<span className="sr-only">Assign type</span>
+										<select aria-label="Assign type" value={assignType} aria-invalid={Boolean(fieldErrors.assignType)} onChange={(event) => { setAssignType(event.target.value as AssignType); setAssignee(""); setFormError(""); clearFieldError("assignType"); clearFieldError("assignee"); }} className={`${inputClass} h-10 appearance-none pr-8`}>
+											{assignTypes.map((type) => <option key={type} value={type}>{type}</option>)}
+										</select>
+										<ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+									</label>
+									<FieldError message={fieldErrors.assignType} isDark={isDark} />
+								</div>
+								<div>
+									<label className="relative block">
+										<span className="sr-only">Select {assignType}</span>
+										<select required aria-label={`Select ${assignType}`} value={assignee} aria-invalid={Boolean(fieldErrors.assignee)} onChange={(event) => { setAssignee(event.target.value); setFormError(""); clearFieldError("assignee"); }} className={`${inputClass} h-10 appearance-none pr-8`}>
+											<option value="">Select {assignType}</option>
+											{assigneeOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+										</select>
+										<ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+									</label>
+									<FieldError message={fieldErrors.assignee} isDark={isDark} />
+								</div>
 								<label className="block">
 									<span className={labelClass}>No. of Coins <span className="text-rose-400">*</span></span>
-									<input required inputMode="numeric" aria-label="No. of Coins" value={coins} onChange={(event) => { setCoins(event.target.value.replace(/\D/g, "")); setFormError(""); }} className={`${inputClass} h-10`} />
+									<input required inputMode="numeric" aria-label="No. of Coins" value={coins} aria-invalid={Boolean(fieldErrors.coins)} onChange={(event) => { setCoins(event.target.value.replace(/\D/g, "")); setFormError(""); clearFieldError("coins"); }} className={`${inputClass} h-10`} />
+									<FieldError message={fieldErrors.coins} isDark={isDark} />
 								</label>
 							</div>
 							<div className="mt-5 flex justify-end">
