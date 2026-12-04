@@ -262,7 +262,11 @@ export const vehicleApi = api.injectEndpoints({
         body,
       }),
       transformResponse: (response: ApiEnvelope<VehicleApiRecord>) => normalizeVehicle(unwrapResponse(response)),
-      invalidatesTags: [{ type: "Vehicles", id: "LIST" }],
+      invalidatesTags: [
+        { type: "Vehicles", id: "LIST" },
+        { type: "Devices", id: "LIST" },
+        { type: "Master", id: "DEVICE" },
+      ],
     }),
 
     updateVehicle: builder.mutation<Vehicle, { externalId: string; body: UpdateVehicleRequest }>({
@@ -275,6 +279,8 @@ export const vehicleApi = api.injectEndpoints({
       invalidatesTags: (_result, _error, { externalId }) => [
         { type: "Vehicles", id: externalId },
         { type: "Vehicles", id: "LIST" },
+        { type: "Devices", id: "LIST" },
+        { type: "Master", id: "DEVICE" },
       ],
     }),
 
@@ -303,6 +309,8 @@ export const vehicleApi = api.injectEndpoints({
       invalidatesTags: (_result, _error, externalId) => [
         { type: "Vehicles", id: externalId },
         { type: "Vehicles", id: "LIST" },
+        { type: "Devices", id: "LIST" },
+        { type: "Master", id: "DEVICE" },
       ],
     }),
   }),

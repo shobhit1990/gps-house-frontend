@@ -804,6 +804,7 @@ export function AddVehicleForm({ onClose, onSubmit, vehicleId, relationSeed }: A
         setValues((current) => ({
             ...current,
             vehicleDevice: device.externalId,
+            vehicleDeviceLabel: device.imei || current.vehicleDeviceLabel || "",
         }));
         setFormError("");
     };
