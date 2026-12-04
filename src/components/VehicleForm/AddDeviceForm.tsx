@@ -53,7 +53,7 @@ export function AddDevice({
 		data: deviceMaster = [],
 		isLoading: devicesLoading,
 		isError: devicesError,
-	} = useGetDeviceMasterQuery();
+	} = useGetDeviceMasterQuery({ refetchOnMountOrArgChange: true });
 	const {
 		data: deviceTypeMaster = [],
 		isLoading: deviceTypesLoading,

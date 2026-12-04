@@ -63,7 +63,7 @@ export const deviceApi = api.injectEndpoints({
 			}),
 			transformResponse: (response: ApiEnvelope<DeviceApiRecord>) =>
 				normalizeDevice(requireResponse(response, "device")),
-			invalidatesTags: [{ type: "Devices", id: "LIST" }],
+			invalidatesTags: [{ type: "Devices", id: "LIST" }, { type: "Master", id: "DEVICE" }],
 		}),
 
 		updateDevice: builder.mutation<Device, { externalId: string; body: UpdateDeviceRequest }>({
@@ -77,6 +77,7 @@ export const deviceApi = api.injectEndpoints({
 			invalidatesTags: (_result, _error, { externalId }) => [
 				{ type: "Devices", id: externalId },
 				{ type: "Devices", id: "LIST" },
+				{ type: "Master", id: "DEVICE" },
 			],
 		}),
 
@@ -101,6 +102,7 @@ export const deviceApi = api.injectEndpoints({
 			invalidatesTags: (_result, _error, { externalId }) => [
 				{ type: "Devices", id: externalId },
 				{ type: "Devices", id: "LIST" },
+				{ type: "Master", id: "DEVICE" },
 			],
 		}),
 
@@ -112,6 +114,7 @@ export const deviceApi = api.injectEndpoints({
 			invalidatesTags: (_result, _error, externalId) => [
 				{ type: "Devices", id: externalId },
 				{ type: "Devices", id: "LIST" },
+				{ type: "Master", id: "DEVICE" },
 			],
 		}),
 

@@ -64,7 +64,7 @@ export function AddVehicle({ isDark, values, onChange, fieldErrors = {} }: AddVe
 		data: devices = [],
 		isLoading: devicesLoading,
 		isError: devicesError,
-	} = useGetDeviceMasterQuery();
+	} = useGetDeviceMasterQuery({ refetchOnMountOrArgChange: true });
 	const clientId = values.vehicleClient?.trim() ?? "";
 	const {
 		data: transporters = [],
