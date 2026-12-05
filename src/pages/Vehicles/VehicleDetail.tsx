@@ -19,7 +19,7 @@ import type { ServiceMaintenance, ServiceMaintenanceVehicle } from "@/interfaces
 import type { CreateVehicleDetailRequest, VehicleDetail } from "@/interfaces/VehicleDetail";
 import { useCreateServiceMaintenanceMutation, useLazyGetServiceMaintenancesByVehicleIdQuery } from "@/store/services/api/ServiceMaintenance";
 import { useUpdateVehicleStatusMutation } from "@/store/services/api/Vehicle";
-import { useCreateVehicleDetailMutation, useGetVehicleDetailsQuery } from "@/store/services/api/VehicleDetail";
+import { useCreateVehicleDetailMutation, useDeleteVehicleDetailMutation, useGetVehicleDetailsQuery } from "@/store/services/api/VehicleDetail";
 
 type VehicleDetailRecord = {
 	id: string;
@@ -226,6 +226,7 @@ export default function VehicleDetail() {
 	]);
 	const { data: vehicleDetails = [], isLoading, isFetching, isError, refetch } = useGetVehicleDetailsQuery();
 	const [createVehicleDetail] = useCreateVehicleDetailMutation();
+	const [deleteVehicleDetail, { isLoading: isDeletingDetail }] = useDeleteVehicleDetailMutation();
 	const [createService] = useCreateServiceMaintenanceMutation();
 	const [fetchServicesByVehicle, { isFetching: isServiceLoading }] = useLazyGetServiceMaintenancesByVehicleIdQuery();
 	const [updateVehicleStatus, { isLoading: isUpdatingStatus }] = useUpdateVehicleStatusMutation();
@@ -398,11 +399,21 @@ export default function VehicleDetail() {
 		toast.success("Vehicle detail saved.");
 	};
 
-	const confirmDelete = () => {
-		if (!pendingDelete) return;
-		setRows((current) => current.filter((row) => row.id !== pendingDelete.id));
-		toast.success(`${pendingDelete.vehicleNo} deleted.`);
-		setPendingDelete(null);
+	const confirmDelete = async () => {
+		if (!pendingDelete || isDeletingDetail) return;
+		const externalId = pendingDelete.id;
+		if (!externalId || externalId.startsWith("row-")) {
+			toast.error("This vehicle detail does not have a valid ID.");
+			return;
+		}
+		try {
+			await deleteVehicleDetail(externalId).unwrap();
+			toast.success(`${pendingDelete.vehicleNo} deleted.`);
+			setPendingDelete(null);
+		} catch (error) {
+			console.error("Failed to delete vehicle detail.", error);
+			toast.error(apiErrorMessage(error, `Could not delete ${pendingDelete.vehicleNo}.`));
+		}
 	};
 
 	const saveService = async (values: ServiceMaintenanceValues, applyApiError?: ApplyApiError) => {
@@ -773,8 +784,11 @@ export default function VehicleDetail() {
 						list.
 					</>
 				}
-				onCancel={() => setPendingDelete(null)}
-				onConfirm={confirmDelete}
+				isSubmitting={isDeletingDetail}
+				onCancel={() => {
+					if (!isDeletingDetail) setPendingDelete(null);
+				}}
+				onConfirm={() => void confirmDelete()}
 				titleId="vehicle-detail-delete-title"
 				zIndexClassName="z-[810]"
 			/>
