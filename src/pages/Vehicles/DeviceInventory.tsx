@@ -118,6 +118,15 @@ const assignTypeLabel = (value?: string) => {
 	return value ?? "";
 };
 
+/** Client assignment sends only `client`. Technician assignment sends only `technician`. */
+const assignmentPayload = (assignType: string, clientId: string, technicianId: string) => {
+	const type = assignType.trim().toLowerCase();
+	if (type === AssignType.TECHNICIAN) {
+		return { assignType: AssignType.TECHNICIAN, technician: technicianId.trim() || clientId.trim() };
+	}
+	return { assignType: type, client: clientId.trim() };
+};
+
 export default function DeviceInventory() {
 	const { data: clientMaster = [] } = useGetClientMasterQuery();
 	const { data: deviceTypeMaster = [] } = useGetDeviceTypeMasterQuery();
@@ -267,9 +276,7 @@ export default function DeviceInventory() {
 					}
 				: {}),
 			deviceType: text(values.deviceType),
-			assignType: text(values.assignType).toLowerCase(),
-			client: text(values.assignType).toLowerCase() === AssignType.TECHNICIAN ? "" : text(values.client),
-			technician: text(values.assignType).toLowerCase() === AssignType.TECHNICIAN ? text(values.technician) : null,
+			...assignmentPayload(text(values.assignType), text(values.client), text(values.technician)),
 			ignitionWireConnected: Boolean(values.ignitionWire),
 			airConditionWireConnected: Boolean(values.airConditionWire),
 			analogSensor: Boolean(values.analogSensor),
@@ -404,9 +411,11 @@ export default function DeviceInventory() {
 								}
 							: {}),
 						deviceType: source.deviceType,
-						assignType: source.assignType,
-						client: source.client,
-						...(source.technician ? { technician: source.technician } : {}),
+						...assignmentPayload(
+							source.assignType ?? "",
+							source.client ?? "",
+							source.technician ?? "",
+						),
 						password: source.password,
 						ignitionWireConnected: Boolean(source.ignitionWireConnected),
 						airConditionWireConnected: Boolean(source.airConditionWireConnected),

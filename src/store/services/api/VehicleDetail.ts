@@ -140,8 +140,20 @@ export const vehicleDetailApi = api.injectEndpoints({
 			transformResponse: normalizeCreateResponse,
 			invalidatesTags: [{ type: "VehicleDetails", id: "LIST" }],
 		}),
+
+		deleteVehicleDetail: builder.mutation<void, string>({
+			query: (externalId) => ({
+				url: `/vehicleDetail/delete/${encodeURIComponent(externalId)}`,
+				method: "DELETE",
+			}),
+			invalidatesTags: (_result, _error, externalId) => [
+				{ type: "VehicleDetails", id: externalId },
+				{ type: "VehicleDetails", id: "LIST" },
+				{ type: "Vehicles", id: "LIST" },
+			],
+		}),
 	}),
 	overrideExisting: false,
 });
 
-export const { useGetVehicleDetailsQuery, useCreateVehicleDetailMutation } = vehicleDetailApi;
+export const { useGetVehicleDetailsQuery, useCreateVehicleDetailMutation, useDeleteVehicleDetailMutation } = vehicleDetailApi;

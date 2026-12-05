@@ -20,8 +20,10 @@ export interface CreateInventoryRequest {
 	secondarySimOperator?: string;
 	deviceType: string;
 	assignType: string;
-	client: string;
-	technician?: string | null;
+	/** Only when assignType is client. Omit for a technician assignment. */
+	client?: string;
+	/** Only when assignType is technician. Omit for a client assignment. */
+	technician?: string;
 	password?: string;
 	ignitionWireConnected: boolean;
 	airConditionWireConnected: boolean;
@@ -32,9 +34,11 @@ export interface CreateInventoryRequest {
 
 export type UpdateInventoryRequest = Partial<CreateInventoryRequest>;
 
-export interface Inventory extends CreateInventoryRequest {
+export interface Inventory extends Omit<CreateInventoryRequest, "client" | "technician"> {
 	id?: string | number;
 	externalId: string;
+	client: string;
+	technician?: string | null;
 	/** Resolved display labels from nested API refs (when present). */
 	clientName?: string;
 	technicianName?: string;
